@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DOMAIN_IDS } from "@/config/domains";
 import { interestLevel } from "@/lib/interest";
 
 /**
@@ -17,7 +18,7 @@ import { interestLevel } from "@/lib/interest";
  *
  * Bump PROMPT_VERSION whenever this schema or the prompts change.
  */
-export const PROMPT_VERSION = "2026-12-v3";
+export const PROMPT_VERSION = "2026-12-v4";
 
 /** Maximum length of one evidence quote, in characters. */
 export const QUOTE_MAX_CHARS = 300;
@@ -146,6 +147,91 @@ export const DealAgentSchema = ModelOutputSchema.omit({ missed_opportunities: tr
     .describe("Questions the customer asked, in order, with a verbatim quote of each from the customer's turn."),
 });
 export type DealAgentOutput = z.infer<typeof DealAgentSchema>;
+
+/*
+ * The deal analysis is split across two sub-agents (Claude's structured
+ * outputs reject one schema this large): signals reads what the customer
+ * wants and how interested they are; follow-up writes the summary, the
+ * customer's questions, next steps and the email. Their outputs merge back
+ * into DealAgentOutput.
+ */
+export const SignalsAgentSchema = DealAgentSchema.pick({
+  customer_needs: true,
+  pain_points: true,
+  buying_signals: true,
+  objections: true,
+  competitor_mentions: true,
+  interest: true,
+});
+export type SignalsAgentOutput = z.infer<typeof SignalsAgentSchema>;
+
+export const FollowUpAgentSchema = DealAgentSchema.pick({
+  summary: true,
+  speakers: true,
+  customer_questions: true,
+  next_steps: true,
+  follow_up_email: true,
+  data_quality: true,
+});
+export type FollowUpAgentOutput = z.infer<typeof FollowUpAgentSchema>;
+
+/** Domain specialist: which service domain this is, and how well discovery covered that domain's playbook. */
+export const DomainAgentSchema = z.object({
+  domain: z.enum(DOMAIN_IDS).describe("The seller's service domain, from the playbook list."),
+  domain_rationale: text("One sentence: what in the conversation shows the domain."),
+  coverage: z
+    .array(
+      z.object({
+        topic_id: text("A topic id from the chosen domain's playbook."),
+        status: z.enum(["covered", "partial", "missing"]),
+        summary: text("What was learned, or what is missing, in one sentence."),
+        evidence: z.array(EvidenceSchema),
+        suggested_question: text("A question that would cover it next time. Empty if fully covered."),
+      })
+    )
+    .describe("One entry per topic in the chosen domain's playbook, in playbook order."),
+  talking_points: z
+    .array(
+      z.object({
+        point: text("A domain-specific point the seller should bring to the next conversation."),
+        why: text("Why it matters for this customer, tied to what they said."),
+      })
+    )
+    .describe("Up to 3 domain-specific talking points for the next conversation."),
+});
+export type DomainAgentOutput = z.infer<typeof DomainAgentSchema>;
+
+export const DEAL_STAGES = ["discovery", "qualification", "solution", "proposal", "negotiation", "closing"] as const;
+
+/** Lead strategist (Opus): reads the transcript and the sub-agents' verified findings, writes the deal brief. */
+export const LeadAgentSchema = z.object({
+  headline: text("The deal in one sentence, under 20 words."),
+  outlook: z.object({
+    label: z.enum(["strong", "promising", "uncertain", "at_risk"]).describe("Where this deal stands after this conversation."),
+    rationale: text("Two sentences: why, citing the strongest evidence for and against."),
+  }),
+  priorities: z
+    .array(
+      z.object({
+        action: text("A specific action, starting with a verb."),
+        why: text("Why it matters most right now, tied to the findings."),
+        owner: z.enum(["rep", "manager", "customer", "both"]),
+        timing: text("When, if a timeframe is clear; otherwise empty."),
+      })
+    )
+    .describe("The 3 most important actions, most important first."),
+  strategy: text("Two or three sentences: how to win this deal from here."),
+  watch_outs: z.array(text("A risk or blind spot to watch, in one sentence.")).describe("Up to 3."),
+  crm: z.object({
+    stage: z.enum(DEAL_STAGES).describe("The deal stage this conversation suggests."),
+    next_step: text("The single agreed next step, with date if one was given."),
+    close_timeframe: text("Expected decision or start timeframe as discussed; empty if unknown."),
+    budget: text("Budget as discussed; empty if unknown."),
+    decision_maker: text("Who signs off, with title; empty if unknown."),
+    competition: text("Competitors or alternatives named; empty if none."),
+  }),
+});
+export type LeadAgentOutput = z.infer<typeof LeadAgentSchema>;
 
 const DimensionSchema = z.object({
   score: z.number().int().min(0).max(10).describe("0–10 against the rubric in the instructions."),
@@ -286,6 +372,9 @@ export const VerificationMetaSchema = z.object({
       deal: z.literal("ok"),
       coach: z.enum(["ok", "failed"]),
       dynamics: z.enum(["ok", "failed"]),
+      // v4 additions.
+      domain: z.enum(["ok", "failed"]).optional(),
+      lead: z.enum(["ok", "failed", "skipped"]).optional(),
     })
     .optional(),
 });
@@ -310,6 +399,9 @@ export const AnalysisResultSchema = ModelOutputSchema.extend({
   // v3 additions.
   customer_questions: z.array(CustomerQuestionSchema).optional(),
   stakeholders: z.array(StakeholderSchema).optional(),
+  // v4 additions.
+  domain: DomainAgentSchema.optional(),
+  brief: LeadAgentSchema.optional(),
   sentiment: DynamicsAgentSchema.shape.sentiment.optional(),
   key_moments: DynamicsAgentSchema.shape.key_moments.optional(),
   qualification: DynamicsAgentSchema.shape.qualification.optional(),
@@ -387,6 +479,14 @@ export function capDynamicsOutput(o: DynamicsAgentOutput): DynamicsAgentOutput {
     risks: o.risks.slice(0, LIMITS.risks).map(capEvidence),
     stakeholders: o.stakeholders.slice(0, LIMITS.stakeholders).map(capEvidence),
   };
+}
+
+export function capDomainOutput(o: DomainAgentOutput): DomainAgentOutput {
+  return { ...o, coverage: o.coverage.slice(0, 10).map(capEvidence), talking_points: o.talking_points.slice(0, 3) };
+}
+
+export function capLeadOutput(o: LeadAgentOutput): LeadAgentOutput {
+  return { ...o, priorities: o.priorities.slice(0, 3), watch_outs: o.watch_outs.slice(0, 3) };
 }
 
 /** Call score 0–100: the mean of the five 0–10 dimension scores, × 10. Computed in code. */

@@ -72,6 +72,14 @@ async function main() {
         const roles = result.metrics.speakers.map((x) => `${x.role}:${x.words}w/${x.questions}q`).join(" ");
         console.log(`  metrics: ${result.metrics.total_turns} turns ~${result.metrics.estimated_minutes} min · talk share ${JSON.stringify(result.metrics.talk_share)} · ${roles}`);
       }
+      if (result.domain) {
+        const cov = result.domain.coverage.map((c) => `${c.topic_id}=${c.status[0]}`).join(" ");
+        console.log(`  domain: ${result.domain.domain} · ${cov} · talking points ${result.domain.talking_points.length}`);
+      }
+      console.log(`  questions: ${result.customer_questions?.map((q) => q.status).join(",") || "none"} · stakeholders: ${result.stakeholders?.map((p) => `${p.buying_role}/${p.stance}`).join(", ") || "none"}`);
+      if (result.brief) {
+        console.log(`  brief: outlook ${result.brief.outlook.label} · stage ${result.brief.crm.stage} · priorities ${result.brief.priorities.length} · watch-outs ${result.brief.watch_outs.length}`);
+      }
       if (result.competitor_mentions.length) {
         console.log(`  competitors named: ${result.competitor_mentions.map((c) => c.competitor).join(", ")}`);
       }

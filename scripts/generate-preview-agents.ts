@@ -35,6 +35,7 @@ async function main() {
   const all = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : {};
   all[sample.id] = {
     speakers: result.speakers,
+    customer_questions: result.customer_questions ?? [],
     coach: {
       dimensions: result.call_score.dimensions,
       coaching_summary: result.call_score.coaching_summary,
@@ -45,12 +46,16 @@ async function main() {
       key_moments: result.key_moments ?? [],
       qualification: result.qualification,
       risks: result.risks ?? [],
+      stakeholders: result.stakeholders ?? [],
     },
+    domain: result.domain ?? null,
+    brief: result.brief ?? null,
   };
   writeFileSync(out, JSON.stringify(all, null, 2) + "\n");
   console.log(
     `${sample.id}: call score ${result.call_score.score}, ${result.sentiment.segments.length} segments, ` +
-      `${result.key_moments?.length} key moments, ${result.risks?.length} risks, quotes ${result.meta.quotes_verified}/${result.meta.quotes_total}`
+      `${result.key_moments?.length} key moments, ${result.risks?.length} risks, domain ${result.domain?.domain ?? "none"}, ` +
+      `brief ${result.brief ? "yes" : "no"}, quotes ${result.meta.quotes_verified}/${result.meta.quotes_total}`
   );
 }
 

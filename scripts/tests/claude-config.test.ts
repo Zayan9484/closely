@@ -3,20 +3,18 @@ import { test } from "node:test";
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import { agentConfig, claudeConfigProblem, DEFAULT_MODEL, providerDiagnostic, scrubForLog } from "@/lib/ai/claude";
+import { agentConfig, claudeConfigProblem, DEFAULT_LEAD_MODEL, DEFAULT_SUBAGENT_MODEL, providerDiagnostic, scrubForLog } from "@/lib/ai/claude";
 import { capModelOutput, LIMITS, type ModelOutput } from "@/lib/ai/schema";
 
+const AGENTS = ["signals", "followup", "coach", "dynamics", "domain", "lead", "ask"] as const;
 const VARS = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_AUTH_TOKEN",
-  "CLAUDE_MODEL",
-  "CLAUDE_MODEL_DEAL",
-  "CLAUDE_MODEL_COACH",
-  "CLAUDE_MODEL_DYNAMICS",
-  "CLAUDE_EFFORT",
-  "CLAUDE_EFFORT_DEAL",
-  "CLAUDE_EFFORT_COACH",
-  "CLAUDE_EFFORT_DYNAMICS",
+  "CLAUDE_SUBAGENT_MODEL",
+  "CLAUDE_SUBAGENT_EFFORT",
+  "CLAUDE_LEAD_MODEL",
+  "CLAUDE_LEAD_EFFORT",
+  ...AGENTS.flatMap((a) => [`CLAUDE_MODEL_${a.toUpperCase()}`, `CLAUDE_EFFORT_${a.toUpperCase()}`]),
   "CLAUDE_MAX_RETRIES",
   "CLAUDE_REFUSAL_FALLBACK",
   "ANTHROPIC_PROFILE",
@@ -38,25 +36,36 @@ function withEnv(env: Record<string, string>, fn: () => void) {
   }
 }
 
-test("defaults to Claude Sonnet 5.5 with medium effort and the refusal fallback for every agent", () => {
+test("defaults: Opus 5.5 lead and Sonnet 5.5 sub-agents, medium effort, refusal fallback on", () => {
   withEnv({ ANTHROPIC_API_KEY: "test-key" }, () => {
-    assert.equal(DEFAULT_MODEL, "claude-sonnet-5-5");
-    for (const agent of ["deal", "coach", "dynamics"] as const) {
+    assert.equal(DEFAULT_LEAD_MODEL, "claude-opus-5-5");
+    assert.equal(DEFAULT_SUBAGENT_MODEL, "claude-sonnet-5-5");
+    assert.deepEqual(agentConfig("lead"), { model: "claude-opus-5-5", effort: "medium", fallback: true });
+    for (const agent of ["signals", "followup", "coach", "dynamics", "domain", "ask"] as const) {
       assert.deepEqual(agentConfig(agent), { model: "claude-sonnet-5-5", effort: "medium", fallback: true });
     }
     assert.equal(claudeConfigProblem(), null);
   });
 });
 
-test("per-agent settings override the shared ones", () => {
+test("per-agent settings override the role settings", () => {
   withEnv(
-    { ANTHROPIC_API_KEY: "k", CLAUDE_MODEL: "claude-opus-5-5", CLAUDE_MODEL_COACH: "claude-haiku-5-5", CLAUDE_EFFORT: "high", CLAUDE_EFFORT_DYNAMICS: "low" },
+    {
+      ANTHROPIC_API_KEY: "k",
+      CLAUDE_SUBAGENT_MODEL: "claude-opus-5-5",
+      CLAUDE_MODEL_COACH: "claude-haiku-5-5",
+      CLAUDE_SUBAGENT_EFFORT: "high",
+      CLAUDE_EFFORT_DYNAMICS: "low",
+      CLAUDE_LEAD_EFFORT: "xhigh",
+    },
     () => {
-      assert.equal(agentConfig("deal").model, "claude-opus-5-5");
-      assert.equal(agentConfig("deal").effort, "high");
+      assert.equal(agentConfig("signals").model, "claude-opus-5-5");
+      assert.equal(agentConfig("signals").effort, "high");
       assert.equal(agentConfig("coach").model, "claude-haiku-5-5");
       assert.equal(agentConfig("coach").fallback, false, "no server-side fallback for models that don't support it");
       assert.equal(agentConfig("dynamics").effort, "low");
+      assert.equal(agentConfig("lead").model, "claude-opus-5-5");
+      assert.equal(agentConfig("lead").effort, "xhigh");
       assert.equal(claudeConfigProblem(), null);
     }
   );
@@ -64,19 +73,19 @@ test("per-agent settings override the shared ones", () => {
 
 test("the refusal fallback can be turned off", () => {
   withEnv({ ANTHROPIC_API_KEY: "k", CLAUDE_REFUSAL_FALLBACK: "off" }, () => {
-    assert.equal(agentConfig("deal").fallback, false);
+    assert.equal(agentConfig("lead").fallback, false);
   });
 });
 
 test("config problems name the variable, never its value", () => {
-  withEnv({ ANTHROPIC_CONFIG_DIR: "/nonexistent/closely-test" }, () => assert.equal(claudeConfigProblem(), "ANTHROPIC_API_KEY is not set"));
+  withEnv({}, () => assert.equal(claudeConfigProblem(), "ANTHROPIC_API_KEY is not set"));
   withEnv({ ANTHROPIC_PROFILE: "work" }, () => assert.equal(claudeConfigProblem(), null, "an ant auth profile is enough locally"));
-  withEnv({ ANTHROPIC_API_KEY: "secret-value", CLAUDE_MODEL_DEAL: "CLAUDE_MODEL_DEAL=claude-sonnet-5-5" }, () => {
+  withEnv({ ANTHROPIC_API_KEY: "secret-value", CLAUDE_MODEL_SIGNALS: "CLAUDE_MODEL_SIGNALS=claude-sonnet-5-5" }, () => {
     const p = claudeConfigProblem() ?? "";
-    assert.match(p, /CLAUDE_MODEL_DEAL is malformed.*repeated/);
+    assert.match(p, /CLAUDE_MODEL_SIGNALS is malformed.*repeated/);
     assert.ok(!p.includes("secret-value"));
   });
-  withEnv({ ANTHROPIC_API_KEY: "k", CLAUDE_EFFORT: "turbo" }, () => assert.match(claudeConfigProblem() ?? "", /CLAUDE_EFFORT must be one of/));
+  withEnv({ ANTHROPIC_API_KEY: "k", CLAUDE_LEAD_EFFORT: "turbo" }, () => assert.match(claudeConfigProblem() ?? "", /CLAUDE_LEAD_EFFORT must be one of/));
   withEnv({ ANTHROPIC_API_KEY: "k", CLAUDE_MAX_RETRIES: "two" }, () => assert.match(claudeConfigProblem() ?? "", /CLAUDE_MAX_RETRIES/));
   withEnv({ ANTHROPIC_API_KEY: " k" }, () => assert.match(claudeConfigProblem() ?? "", /whitespace/));
 });

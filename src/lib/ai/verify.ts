@@ -1,3 +1,4 @@
+import { domainPlaybooks } from "@/config/domains";
 import type { Turn } from "@/lib/ai/preprocess";
 import {
   CALL_DIMENSIONS,
@@ -10,6 +11,7 @@ import {
   type CoachAgentOutput,
   type ConversationMetrics,
   type DealAgentOutput,
+  type DomainAgentOutput,
   type DynamicsAgentOutput,
   type Evidence,
   type ModelOutput,
@@ -134,6 +136,7 @@ export type AgentExtras = {
   customer_questions?: DealAgentOutput["customer_questions"];
   coach?: CoachAgentOutput | null;
   dynamics?: DynamicsAgentOutput | null;
+  domain?: DomainAgentOutput | null;
   metrics?: ConversationMetrics;
 };
 
@@ -199,7 +202,14 @@ export function verifyAnalysis(
       prompt_version: PROMPT_VERSION,
       model,
       ...("coach" in extras || "dynamics" in extras
-        ? { agents: { deal: "ok" as const, coach: extras.coach ? ("ok" as const) : ("failed" as const), dynamics: extras.dynamics ? ("ok" as const) : ("failed" as const) } }
+        ? {
+            agents: {
+              deal: "ok" as const,
+              coach: extras.coach ? ("ok" as const) : ("failed" as const),
+              dynamics: extras.dynamics ? ("ok" as const) : ("failed" as const),
+              ...("domain" in extras ? { domain: extras.domain ? ("ok" as const) : ("failed" as const) } : {}),
+            },
+          }
         : {}),
     },
   };
@@ -208,7 +218,7 @@ export function verifyAnalysis(
 function verifyExtras(
   v: ReturnType<typeof createVerifier>,
   turns: Turn[],
-  { speakers, customer_questions, coach, dynamics, metrics }: AgentExtras
+  { speakers, customer_questions, coach, dynamics, domain, metrics }: AgentExtras
 ): Partial<AnalysisResult> {
   const out: Partial<AnalysisResult> = {};
   if (speakers) out.speakers = speakers;
@@ -248,7 +258,27 @@ function verifyExtras(
       .map((s) => ({ ...s, evidence: v.verifyEvidence(s.evidence ?? []) }))
       .filter((s) => s.evidence.length > 0);
   }
+  if (domain) out.domain = cleanDomain(domain, v);
   return out;
+}
+
+/**
+ * Keeps one coverage entry per topic of the chosen domain's playbook, in
+ * playbook order: unknown topic ids are dropped, topics the model skipped
+ * are added as "missing", quotes are verified, and "covered" without a
+ * verified quote becomes "partial".
+ */
+function cleanDomain(d: DomainAgentOutput, v: ReturnType<typeof createVerifier>): DomainAgentOutput {
+  const playbook = domainPlaybooks[d.domain];
+  const byId = new Map(d.coverage.map((c) => [c.topic_id.trim(), c]));
+  const coverage = playbook.topics.map((topic) => {
+    const c = byId.get(topic.id);
+    if (!c) return { topic_id: topic.id, status: "missing" as const, summary: "Not discussed.", evidence: [], suggested_question: "" };
+    const evidence = v.verifyEvidence(c.evidence ?? []);
+    const status = c.status === "covered" && evidence.length === 0 ? ("partial" as const) : c.status;
+    return { ...c, topic_id: topic.id, status, evidence };
+  });
+  return { ...d, coverage };
 }
 
 /** Buying signals that survived verification (stored for dashboard totals). */

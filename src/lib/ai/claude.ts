@@ -1,9 +1,5 @@
 import "server-only";
 
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
@@ -11,20 +7,29 @@ import type { z } from "zod";
 /**
  * Claude access via the official Anthropic SDK (server only).
  *
- * Each agent has its own model and effort, configurable by env var; the
- * default model is Claude Sonnet 5.5. Retries (429, 5xx, timeouts, dropped
+ * Each agent has its own model and effort, configurable by env var. Defaults:
+ * the lead strategist runs on Claude Opus 5.5 at medium effort, the
+ * sub-agents (and Ask) on Claude Sonnet 5.5 at medium effort. Retries (429, 5xx, timeouts, dropped
  * connections) are done by the SDK with exponential backoff that honors
  * `retry-after`; our own code only retries an output that fails the schema.
  * An overall deadline is enforced with an AbortSignal.
  */
 
-export type AgentName = "deal" | "coach" | "dynamics";
+export const SUBAGENTS = ["signals", "followup", "coach", "dynamics", "domain"] as const;
+export type SubagentName = (typeof SUBAGENTS)[number];
+export type AgentName = SubagentName | "lead" | "ask";
 
-export const DEFAULT_MODEL = "claude-sonnet-5-5";
+export const DEFAULT_SUBAGENT_MODEL = "claude-sonnet-5-5";
+export const DEFAULT_LEAD_MODEL = "claude-opus-5-5";
 export const DEFAULT_EFFORT = "medium";
 export const DEFAULT_MAX_RETRIES = 2;
-/** Whole-analysis budget. /analyses/new sets maxDuration = 120 to cover it. */
-export const ANALYSIS_TIMEOUT_MS = 110_000;
+/**
+ * Whole-analysis budget. The pipeline runs in the background (after());
+ * /analyses/new sets maxDuration = 300 to cover it.
+ */
+export const ANALYSIS_TIMEOUT_MS = 240_000;
+/** Phase 1 (sub-agents) must finish by this point so the lead has time to write the brief. */
+export const SUBAGENT_PHASE_MS = 160_000;
 const MAX_OUTPUT_TOKENS = 16_000;
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -55,8 +60,10 @@ export class AnalysisError extends Error {
 const MODEL_ID = /^claude-[a-z0-9][a-z0-9.-]*$/;
 
 const ENV = {
-  model: "CLAUDE_MODEL",
-  effort: "CLAUDE_EFFORT",
+  subagentModel: "CLAUDE_SUBAGENT_MODEL",
+  subagentEffort: "CLAUDE_SUBAGENT_EFFORT",
+  leadModel: "CLAUDE_LEAD_MODEL",
+  leadEffort: "CLAUDE_LEAD_EFFORT",
   perAgentModel: (a: AgentName) => `CLAUDE_MODEL_${a.toUpperCase()}`,
   perAgentEffort: (a: AgentName) => `CLAUDE_EFFORT_${a.toUpperCase()}`,
   maxRetries: "CLAUDE_MAX_RETRIES",
@@ -67,41 +74,37 @@ export type AgentConfig = { model: string; effort: Effort; fallback: boolean };
 
 const read = (name: string) => process.env[name]?.trim() || undefined;
 
-/** Resolved settings for one agent: per-agent env var, then the shared one, then the default. */
+const roleModelVar = (agent: AgentName) => (agent === "lead" ? ENV.leadModel : ENV.subagentModel);
+const roleEffortVar = (agent: AgentName) => (agent === "lead" ? ENV.leadEffort : ENV.subagentEffort);
+
+/** Resolved settings for one agent: per-agent env var, then the role's (lead / sub-agent), then the default. */
 export function agentConfig(agent: AgentName): AgentConfig {
-  const model = read(ENV.perAgentModel(agent)) ?? read(ENV.model) ?? DEFAULT_MODEL;
-  const effort = (read(ENV.perAgentEffort(agent)) ?? read(ENV.effort) ?? DEFAULT_EFFORT) as Effort;
+  const model = read(ENV.perAgentModel(agent)) ?? read(roleModelVar(agent)) ?? (agent === "lead" ? DEFAULT_LEAD_MODEL : DEFAULT_SUBAGENT_MODEL);
+  const effort = (read(ENV.perAgentEffort(agent)) ?? read(roleEffortVar(agent)) ?? DEFAULT_EFFORT) as Effort;
   const fallbackSetting = read(ENV.fallback) ?? "default";
   return { model, effort, fallback: fallbackSetting !== "off" && FALLBACK_MODELS.has(model) };
 }
 
 /**
- * True when the SDK can find a sign-in profile (`ant auth login`) for local
- * development. Deployed servers use ANTHROPIC_API_KEY.
+ * Local development may use an `ant auth login` profile instead of a key, named
+ * by ANTHROPIC_PROFILE (no filesystem probing: it would pull the whole project
+ * into the server bundle). Deployed servers use ANTHROPIC_API_KEY.
  */
-function hasCliProfile(): boolean {
-  if (process.env.ANTHROPIC_PROFILE) return true;
-  const dir = process.env.ANTHROPIC_CONFIG_DIR ?? join(homedir(), ".config", "anthropic");
-  try {
-    return existsSync(dir);
-  } catch {
-    return false;
-  }
-}
+const hasCliProfile = () => Boolean(process.env.ANTHROPIC_PROFILE);
 
 /** Describes what's wrong with the Claude env config, or null if it's usable. Never includes values. */
 export function claudeConfigProblem(): string | null {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key && !process.env.ANTHROPIC_AUTH_TOKEN && !hasCliProfile()) return "ANTHROPIC_API_KEY is not set";
   if (key && (key !== key.trim() || /^["']|["']$/.test(key))) return "ANTHROPIC_API_KEY has surrounding whitespace or quotes";
-  for (const agent of ["deal", "coach", "dynamics"] as const) {
+  for (const agent of [...SUBAGENTS, "lead", "ask"] as const) {
     const { model, effort } = agentConfig(agent);
     if (!MODEL_ID.test(model)) {
-      const name = read(ENV.perAgentModel(agent)) ? ENV.perAgentModel(agent) : ENV.model;
+      const name = read(ENV.perAgentModel(agent)) ? ENV.perAgentModel(agent) : roleModelVar(agent);
       return `${name} is malformed${model.includes("=") ? " (contains '=': is the variable name repeated in the value?)" : ""}`;
     }
     if (!EFFORTS.includes(effort)) {
-      const name = read(ENV.perAgentEffort(agent)) ? ENV.perAgentEffort(agent) : ENV.effort;
+      const name = read(ENV.perAgentEffort(agent)) ? ENV.perAgentEffort(agent) : roleEffortVar(agent);
       return `${name} must be one of ${EFFORTS.join(", ")}`;
     }
   }
