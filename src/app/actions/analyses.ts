@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { runAnalysis } from "@/lib/ai/analyze";
@@ -71,8 +72,8 @@ function failureMessage(err: unknown): string {
 
 /**
  * Lifecycle: verify user → validate input → check quota → insert row
- * (processing) → preprocess + Claude agents + verify evidence → update row
- * (completed | failed) → redirect to the report.
+ * (processing) → redirect to the report; after the response, the Claude
+ * agents run (after()) and the row is updated to completed or failed.
  *
  * Writes use the secret key, always scoped to the verified user's id.
  * Known limitation: two submits in the same instant can both pass the quota
@@ -155,45 +156,49 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
     return { status: "error", code: "failed", message: "We couldn't start the analysis. Try again. No credit was used." };
   }
   const id = row.id as string;
+  const userId = user.id;
 
-  try {
-    const outcome = await runAnalysis({
-      title,
-      prospectCompany: input.prospectCompany,
-      dealContext: input.dealContext,
-      transcript: input.transcript,
-    });
-    const { error: updateError } = await admin
-      .from("analyses")
-      .update({
-        status: "completed",
-        result: outcome.result,
-        interest_score: outcome.interestScore,
-        buying_signal_count: outcome.buyingSignalCount,
-        model: outcome.model,
-        prompt_version: PROMPT_VERSION,
-        completed_at: new Date().toISOString(),
-        error_message: null,
-      })
-      .eq("id", id)
-      .eq("user_id", user.id);
-    if (updateError) throw new Error("update failed");
-  } catch (err) {
-    const message = failureMessage(err);
-    // Sanitized: error category + provider status/code + scrubbed reason.
-    // Never transcript text, model output or the API key.
-    console.error(
-      err instanceof AnalysisError
-        ? `[analysis ${id}] failed code=${err.code} ${err.diagnostic}`
-        : `[analysis ${id}] failed code=internal error=${(err as Error)?.name ?? "unknown"} reason="${scrubForLog((err as Error)?.message ?? "")}"`
-    );
-    await admin
-      .from("analyses")
-      .update({ status: "failed", error_message: `${message} No credit was used.`, completed_at: new Date().toISOString() })
-      .eq("id", id)
-      .eq("user_id", user.id);
-    return { status: "error", code: "failed", message: `${message} Your transcript is still here. No credit was used.` };
-  }
+  // The agents run after the response is sent: the user lands on the report,
+  // which shows progress and refreshes until the row is completed or failed.
+  after(async () => {
+    try {
+      const outcome = await runAnalysis({
+        title,
+        prospectCompany: input.prospectCompany,
+        dealContext: input.dealContext,
+        transcript: input.transcript,
+      });
+      const { error: updateError } = await admin
+        .from("analyses")
+        .update({
+          status: "completed",
+          result: outcome.result,
+          interest_score: outcome.interestScore,
+          buying_signal_count: outcome.buyingSignalCount,
+          model: outcome.model,
+          prompt_version: PROMPT_VERSION,
+          completed_at: new Date().toISOString(),
+          error_message: null,
+        })
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (updateError) throw new Error("update failed");
+    } catch (err) {
+      const message = failureMessage(err);
+      // Sanitized: error category + provider status/code + scrubbed reason.
+      // Never transcript text, model output or the API key.
+      console.error(
+        err instanceof AnalysisError
+          ? `[analysis ${id}] failed code=${err.code} ${err.diagnostic}`
+          : `[analysis ${id}] failed code=internal error=${(err as Error)?.name ?? "unknown"} reason="${scrubForLog((err as Error)?.message ?? "")}"`
+      );
+      await admin
+        .from("analyses")
+        .update({ status: "failed", error_message: `${message} No credit was used.`, completed_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("user_id", userId);
+    }
+  });
 
   redirect(`/analyses/${id}`);
 }

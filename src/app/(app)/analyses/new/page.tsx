@@ -10,12 +10,12 @@ import { getAnalysis, getUsage } from "@/lib/data";
 export const metadata: Metadata = { title: "New analysis" };
 
 /**
- * Server Actions on this page (createAnalysis) may run up to 120s: three
- * Claude agents run in parallel within a 110s budget (ANALYSIS_TIMEOUT_MS).
- * Check that your hosting plan allows a 120s function duration (Vercel:
- * Project → Settings → Functions).
+ * createAnalysis returns right away and runs the Claude agents in after(),
+ * which lives within this route's maxDuration: sub-agents get up to 160s,
+ * the lead the rest of a 240s budget. Check that your hosting plan allows a
+ * 300s function duration (Vercel: Project → Settings → Functions).
  */
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 function TranscriptFormSkeleton() {
   return (

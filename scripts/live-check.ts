@@ -271,11 +271,19 @@ async function checkAnalyze() {
       dealContext: "",
       transcript,
     });
-    const seconds = Math.round((Date.now() - started) / 1000);
-    const rows = await rowsFor(userId);
+    const redirectSeconds = Math.round((Date.now() - started) / 1000);
+    let rows = await rowsFor(userId);
+    result("action redirects to the new report right away", Boolean(res.redirect?.includes(`/analyses/${rows[0]?.id}`)), `http ${res.status}, ${redirectSeconds}s`);
+    const processing = await page(`/analyses/${rows[0]?.id}`, cookie);
+    result("report shows progress while processing", rows[0]?.status !== "processing" || visibleText(processing.html).includes("specialist agents"));
+    // The agents run in the background: wait for the row to finish (up to 5 minutes).
+    while (rows[0]?.status === "processing" && Date.now() - started < 300_000) {
+      await new Promise((r) => setTimeout(r, 3000));
+      rows = await rowsFor(userId);
+    }
     const row = rows[0];
-    result("action redirects to the new report", Boolean(res.redirect?.includes(`/analyses/${row?.id}`)), `http ${res.status}, ${seconds}s`);
-    result("one row recorded and completed", rows.length === 1 && row?.status === "completed", row?.status ?? "none");
+    const seconds = Math.round((Date.now() - started) / 1000);
+    result("one row recorded and completed", rows.length === 1 && row?.status === "completed", `${row?.status ?? "none"} after ${seconds}s`);
     result("row has an interest score", typeof row?.interest_score === "number", String(row?.interest_score));
     if (!row || row.status !== "completed") return;
 
@@ -283,11 +291,10 @@ async function checkAnalyze() {
     const text = visibleText(report.html);
     result("report page loads", report.status === 200, `status ${report.status}`);
     result("report shows the stored interest score", text.includes(`Customer interest${row.interest_score}/100`));
-    result(
-      "report has the v2 tabs",
-      ["Overview", "Deal insights", "Qualification & risks", "Coaching", "Follow-up", "Transcript"].every((t) => text.includes(t))
-    );
-    result("report overview shows summary and v2 scores", ["Summary", "Call score", "Call outcome", "At a glance"].every((t) => text.includes(t)));
+    const tabs = ["Overview", "Deal insights", "Qualification & risks", "Discovery", "Coaching", "Follow-up", "Ask", "Transcript"];
+    const missingTabs = tabs.filter((t) => !text.replace(/&amp;/g, "&").includes(t));
+    result("report has all eight tabs", missingTabs.length === 0, missingTabs.length ? `missing: ${missingTabs.join(", ")}` : "");
+    result("report overview shows the brief and scores", ["Deal brief", "Deal health", "Call score", "Call outcome", "At a glance"].every((t) => text.includes(t)));
     result("report shows quote verification", /\d+ of \d+ quotes verified/.test(text));
 
     const dash = await page("/dashboard", cookie);

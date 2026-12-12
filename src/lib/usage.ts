@@ -9,7 +9,7 @@
  */
 
 /** Longer than the 60s action limit, with headroom. */
-export const PROCESSING_STALE_MS = 3 * 60 * 1000;
+export const PROCESSING_STALE_MS = 6 * 60 * 1000;
 
 export type UsageRow = { status: string; created_at: string };
 
