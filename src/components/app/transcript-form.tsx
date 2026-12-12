@@ -117,7 +117,7 @@ export function TranscriptForm({
                   onClick={() => loadSample(s)}
                   aria-pressed={active}
                   className={cn(
-                    "w-full rounded-control border px-3 py-2 text-left transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
+                    "w-full rounded-control border px-3 py-2 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
                     active && "bg-accent"
                   )}
                 >

@@ -36,7 +36,7 @@ export function EvidenceQuote({ speaker, turnId, quote, onSelect, className }: E
         onClick={onSelect}
         className={cn(
           classes,
-          "transition-colors duration-150 ease-out hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          "transition-colors duration-150 ease-out hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
         )}
         title={turnId ? `Show ${turnId} in the transcript` : undefined}
       >

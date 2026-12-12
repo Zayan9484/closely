@@ -42,7 +42,7 @@ export function Faq() {
         <div className="divide-y border-y">
           {faqs.map((item) => (
             <details key={item.q} className="group [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-badge py-4 text-left text-subheading text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-badge py-4 text-left text-subheading text-foreground outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring">
                 {item.q}
                 <Plus
                   className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-open:rotate-45"

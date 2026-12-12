@@ -90,7 +90,7 @@ function CountLink({ icon: Icon, label, count, detail, tab }: { icon: LucideIcon
       <button
         type="button"
         onClick={() => openTab(tab)}
-        className="flex w-full items-center gap-3 rounded-control px-2 py-2 text-left transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex w-full items-center gap-3 rounded-control px-2 py-2 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
       >
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="min-w-0 flex-1 text-body text-foreground">{label}</span>
@@ -223,7 +223,7 @@ export function OverviewPanel({ result }: { result: R }) {
                       <button
                         type="button"
                         onClick={() => showTurn(m.evidence[0].turn_id)}
-                        className="mt-0.5 text-left text-meta text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                        className="mt-0.5 text-left text-meta text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
                       >
                         {m.evidence[0].turn_id} · &ldquo;{m.evidence[0].quote}&rdquo;
                       </button>
@@ -753,7 +753,7 @@ export function TranscriptPanel({
               ref={(el) => registerTurn(t.id, el)}
               tabIndex={-1}
               className={cn(
-                "grid grid-cols-[3rem_1fr] gap-3 px-5 py-3 transition-colors duration-150 outline-none",
+                "grid grid-cols-[3rem_1fr] gap-3 px-5 py-3 transition-colors duration-150 outline-hidden",
                 highlighted === t.id && "bg-brand-subtle"
               )}
             >

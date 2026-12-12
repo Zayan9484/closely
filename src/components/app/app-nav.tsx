@@ -24,7 +24,7 @@ function NavLink({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex h-8 items-center gap-2.5 rounded-control px-2.5 text-button transition-colors duration-150 ease-out outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        "relative flex h-8 items-center gap-2.5 rounded-control px-2.5 text-button transition-colors duration-150 ease-out outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
         active
           ? "bg-brand-subtle text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand"
           : "text-muted-foreground hover:bg-accent hover:text-foreground"

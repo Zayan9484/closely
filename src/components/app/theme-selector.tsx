@@ -31,7 +31,7 @@ export function ThemeSelector() {
             aria-checked={selected}
             onClick={() => setTheme(opt.value)}
             className={cn(
-              "flex flex-col items-center gap-2 rounded-control border bg-card px-3 py-4 text-label text-foreground transition-colors duration-150 outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "flex flex-col items-center gap-2 rounded-control border bg-card px-3 py-4 text-label text-foreground transition-colors duration-150 outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
               selected && "border-foreground bg-accent"
             )}
           >

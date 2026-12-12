@@ -138,7 +138,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
                 <li key={x.href}>
                   <Link
                     href={x.href}
-                    className="flex items-center gap-3 rounded-control px-2 py-2.5 transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex items-center gap-3 rounded-control px-2 py-2.5 transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
                   >
                     <span className="flex size-8 items-center justify-center rounded-control border bg-background" aria-hidden="true">
                       <x.icon className="size-4 text-foreground" />

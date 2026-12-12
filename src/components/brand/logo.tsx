@@ -54,7 +54,7 @@ export function Logo({
       href={href}
       aria-label="Closely home"
       className={cn(
-        "inline-flex items-center rounded-badge text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "inline-flex items-center rounded-badge text-foreground outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
         className
       )}
       style={{ gap: s.gap }}

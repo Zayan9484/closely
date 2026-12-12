@@ -54,7 +54,7 @@ export function LoginForm({ preview }: { preview: boolean }) {
         labelAction={
           <Link
             href="/forgot-password"
-            className="rounded-badge text-meta text-brand-text underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="rounded-badge text-meta text-brand-text underline-offset-4 outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Forgot password?
           </Link>

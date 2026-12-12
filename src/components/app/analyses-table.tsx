@@ -41,7 +41,7 @@ export function AnalysesTable({
           <li key={a.id} className="flex items-stretch">
             <Link
               href={`/analyses/${a.id}`}
-              className="block min-w-0 flex-1 transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="block min-w-0 flex-1 transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <div className={cn(cols, "hidden min-h-12 px-5 py-2 md:grid")}>
                 <div className="min-w-0">

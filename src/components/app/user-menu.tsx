@@ -28,7 +28,7 @@ export function UserMenu({ viewer, isPreview }: { viewer: Viewer; isPreview: boo
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="flex h-9 w-full items-center gap-2 rounded-control px-2.5 text-left transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=open]:bg-accent"
+        className="flex h-9 w-full items-center gap-2 rounded-control px-2.5 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=open]:bg-accent"
         aria-label="Account menu"
       >
         <span

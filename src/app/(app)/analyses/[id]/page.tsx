@@ -38,7 +38,7 @@ function BackLink() {
   return (
     <Link
       href="/analyses"
-      className="inline-flex items-center gap-1.5 rounded-badge text-label text-muted-foreground transition-colors duration-150 ease-out outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex items-center gap-1.5 rounded-badge text-label text-muted-foreground transition-colors duration-150 ease-out outline-hidden hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       All analyses
