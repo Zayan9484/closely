@@ -18,9 +18,9 @@
  */
 
 @theme inline {
-  /* Fonts: Geist Sans everywhere; Geist Mono only for turn IDs/timestamps. */
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Fonts: Inter (variable, optical sizing) everywhere; Geist Mono only for turn IDs/timestamps. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
   /* Colour */
@@ -175,7 +175,7 @@
   font-size: 2.25rem; /* 36/40 mobile */
   line-height: 2.5rem;
   font-weight: 600;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.028em;
   @media (width >= 48rem) {
     font-size: 3.25rem; /* 52/56 */
     line-height: 3.5rem;
@@ -185,7 +185,7 @@
   font-size: 1.625rem; /* 26/32 mobile */
   line-height: 2rem;
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.024em;
   @media (width >= 48rem) {
     font-size: 2rem; /* 32/38 */
     line-height: 2.375rem;
@@ -195,74 +195,74 @@
   font-size: 1.375rem; /* 22/28 */
   line-height: 1.75rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.019em;
 }
 @utility text-title-sm {
   font-size: 1.25rem; /* 20/28, auth card titles */
   line-height: 1.75rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.017em;
 }
 @utility text-heading {
   font-size: 0.9375rem; /* 15/22 */
   line-height: 1.375rem;
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.009em;
 }
 @utility text-subheading {
   font-size: 0.875rem; /* 14/20 */
   line-height: 1.25rem;
   font-weight: 500;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.006em;
 }
 @utility text-body {
   font-size: 0.875rem; /* 14/22 */
   line-height: 1.375rem;
   font-weight: 400;
-  letter-spacing: 0;
+  letter-spacing: -0.006em;
 }
 @utility text-prose {
   font-size: 0.9375rem; /* 15/26 */
   line-height: 1.625rem;
   font-weight: 400;
-  letter-spacing: 0;
+  letter-spacing: -0.009em;
 }
 @utility text-label {
   font-size: 0.8125rem; /* 13/18 */
   line-height: 1.125rem;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: -0.003em;
 }
 @utility text-meta {
   font-size: 0.8125rem; /* 13/18 */
   line-height: 1.125rem;
   font-weight: 400;
-  letter-spacing: 0;
+  letter-spacing: -0.003em;
 }
 @utility text-caption {
   font-size: 0.75rem; /* 12/16 */
   line-height: 1rem;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
 }
 @utility text-metric {
   font-size: 1.75rem; /* 28/32 */
   line-height: 2rem;
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.021em;
   font-variant-numeric: tabular-nums;
 }
 @utility text-button {
   font-size: 0.8125rem; /* 13/20 */
   line-height: 1.25rem;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: -0.003em;
 }
 @utility text-button-lg {
   font-size: 0.875rem; /* 14/20 */
   line-height: 1.25rem;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: -0.006em;
 }
 /* Mono: transcript turn IDs and timestamps only. 12px, regular. */
 @utility text-mono-meta {
@@ -305,10 +305,10 @@
 }
 
 @layer utilities {
-  /* Wordmark: Geist 600, -0.025em. Size is set per lockup in <Logo />. */
+  /* Wordmark: Inter 650, -0.03em. Size is set per lockup in <Logo />. */
   .wordmark {
-    font-weight: 600;
-    letter-spacing: -0.025em;
+    font-weight: 650;
+    letter-spacing: -0.03em;
     line-height: 1;
     color: var(--foreground);
   }

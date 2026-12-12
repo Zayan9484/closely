@@ -21,7 +21,7 @@ The app runs in **preview mode** with fictional sample data, marked by a small "
 
 - Next.js 16 (App Router, Cache Components, Turbopack)
 - React 19, TypeScript
-- Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Geist
+- Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Inter (with Geist Mono for turn IDs)
 - next-themes (light / dark / system)
 - Claude via the official Anthropic SDK (`@anthropic-ai/sdk`): Claude Opus 5.5 lead strategist over Claude Sonnet 5.5 sub-agents
 
@@ -214,7 +214,7 @@ scripts/                  node:test unit tests, fixtures runner, RLS check
 
 - **Name:** Closely. **Tagline:** "Turn Every Conversation Into an Opportunity." Both live in `src/config/site.ts`.
 - **Mark:** three shapes in a 24×30 viewBox. The geometry is final; don't redraw or round it. `src/components/brand/logo.tsx` inlines it with `fill="currentColor"`, so it follows the foreground colour (it's never teal).
-- **Lockup:** `<Logo size="sm|md|lg" />` (text 16/18/19px, mark 18/21/22px, gap 8/9/10px; mark ≈ 1.15× the text, gap ≈ 0.5×). The wordmark is Geist 600 at −0.025em. `markOnly` renders the mark alone. Use `lg` in the landing header, `md` on auth and 404, and `sm` in the sidebar, mobile bar and footer.
+- **Lockup:** `<Logo size="sm|md|lg" />` (text 16/18/19px, mark 18/21/22px, gap 8/9/10px; mark ≈ 1.15× the text, gap ≈ 0.5×). The wordmark is Inter 650 at −0.03em. `markOnly` renders the mark alone. Use `lg` in the landing header, `md` on auth and 404, and `sm` in the sidebar, mobile bar and footer.
 - **Landing photo:** `public/images/landing-video-call.jpg`, from Unsplash (photo `HJgaV1qjHS0`), free under the Unsplash License. Attribution isn't required.
 - **Source files:** `brand-assets/` (SVG with metadata stripped; PNG/ICO re-saved as pixels only). Served copies: `src/app/icon.svg` (switches colour with `prefers-color-scheme`), `src/app/favicon.ico`, `src/app/apple-icon.png`, `public/icon-512.png`. The manifest is `src/app/manifest.ts` (theme `#FAFAF9`).
 
@@ -222,7 +222,7 @@ scripts/                  node:test unit tests, fixtures runner, RLS check
 
 All colours, type sizes, radii and shadows live in `src/app/globals.css`. Components use tokens only: no hex values, Tailwind palette classes, default text sizes or direct font weights.
 
-- **Font:** Geist via `next/font/google`, weights 400/500/600 only. Geist Mono (`text-mono-meta`, 12px) is used only for transcript turn IDs.
+- **Font:** Inter via `next/font/google`, variable with the optical-size axis, so UI text uses the text cut and headlines get the tighter display cut automatically. Letter-spacing follows Inter's size-based recommendation (from −0.028em on the display size to 0 on captions). Weights 400/500/600 (650 for the wordmark). Geist Mono (`text-mono-meta`, 12px) is used only for transcript turn IDs.
 - **Type scale:** each class sets size, line height, weight and tracking.
 
   | Class | Size | Weight | Notes |
