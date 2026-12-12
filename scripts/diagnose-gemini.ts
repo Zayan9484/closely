@@ -23,7 +23,24 @@ function scrub(text: string): string {
 }
 
 function describeError(err: unknown): string {
-  const e = err as { status?: number; code?: string | number; name?: string; message?: string; error?: unknown };
+  const e = err as { status?: number; code?: string | number; name?: string; message?: string; error?: unknown; body?: unknown };
+  // Google's payload lives in `body` (JSON, sometimes wrapped in an array); prefer it.
+  try {
+    const parsed = typeof e?.body === "string" ? JSON.parse(e.body) : e?.body;
+    const inner = (Array.isArray(parsed) ? parsed[0] : parsed)?.error as
+      | { code?: number; status?: string; message?: string; details?: { reason?: string }[] }
+      | undefined;
+    if (inner?.message) {
+      const reason = inner.details?.find((d) => d?.reason)?.reason;
+      return [
+        `http_status=${e?.status ?? inner.code ?? "n/a"}`,
+        `error_code=${[inner.status, reason].filter(Boolean).join("/") || "n/a"}`,
+        `message="${scrub(inner.message)}"`,
+      ].join("  ");
+    }
+  } catch {
+    // fall through to the generic handling below
+  }
   let providerStatus: string | undefined;
   let providerCode: string | number | undefined;
   let message = e?.message ?? String(err);

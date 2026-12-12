@@ -76,3 +76,33 @@ test("capModelOutput enforces list limits in code", () => {
   assert.equal(c.rep_performance.strengths.length, LIMITS.repPerformance);
   assert.equal(c.next_steps.length, LIMITS.nextSteps);
 });
+
+test("parseProviderError reads Google's error body (not the generic SDK message)", async () => {
+  const { parseProviderError } = await import("@/lib/ai/gemini");
+  const invalidKey = {
+    name: "eX", // minified class name in production builds
+    status: 400,
+    message: '400 API error occurred: {"httpMeta":{"response":{},"request":{}}}',
+    error: { httpMeta: { response: {}, request: {} } },
+    body: JSON.stringify([
+      {
+        error: {
+          code: 400,
+          message: "API key not valid. Please pass a valid API key.",
+          status: "INVALID_ARGUMENT",
+          details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "API_KEY_INVALID" }],
+        },
+      },
+    ]),
+  };
+  assert.deepEqual(parseProviderError(invalidKey), {
+    http: 400,
+    status: "INVALID_ARGUMENT",
+    reason: "API_KEY_INVALID",
+    message: "API key not valid. Please pass a valid API key.",
+  });
+
+  const notFound = { status: 404, message: "Model 'x' not found. Did you mean 'y'?" };
+  assert.equal(parseProviderError(notFound).message, "Model 'x' not found. Did you mean 'y'?");
+  assert.equal(parseProviderError(notFound).http, 404);
+});

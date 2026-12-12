@@ -70,17 +70,45 @@ export function scrubForLog(text: string, apiKey?: string): string {
   return out.replace(/\s+/g, " ").trim().slice(0, 300);
 }
 
-/** "http=404 provider_code=NOT_FOUND reason=\"…\"" from an SDK/provider error. */
+type GoogleErrorBody = {
+  code?: number;
+  status?: string;
+  message?: string;
+  details?: { reason?: string }[];
+};
+
+/**
+ * Extracts Google's error payload. The SDK keeps it in `body` (a JSON string,
+ * sometimes wrapped in an array); `message` and `error` can be uninformative,
+ * and class names are minified in production builds, so neither is used.
+ */
+export function parseProviderError(err: unknown): { http?: number; status?: string; reason?: string; message?: string } {
+  const e = err as { status?: number; statusCode?: number; body?: unknown; message?: string };
+  let payload: GoogleErrorBody | undefined;
+  const raw = e?.body;
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const first = Array.isArray(parsed) ? parsed[0] : parsed;
+    payload = (first as { error?: GoogleErrorBody })?.error ?? (first as GoogleErrorBody | undefined);
+  } catch {
+    payload = undefined;
+  }
+  const reason = payload?.details?.find((d) => d?.reason)?.reason;
+  // Fall back to the SDK message only when it says something (not the generic "API error occurred: {…}").
+  const fallback = e?.message && !/API error occurred/i.test(e.message) ? e.message : undefined;
+  return {
+    http: e?.status ?? e?.statusCode ?? payload?.code,
+    status: payload?.status,
+    reason,
+    message: payload?.message ?? fallback,
+  };
+}
+
+/** "http=400 provider_code=INVALID_ARGUMENT/API_KEY_INVALID reason=\"…\"" from an SDK/provider error. */
 function providerDiagnostic(err: unknown, apiKey: string): string {
-  const e = err as { status?: number; code?: string | number; name?: string; message?: string; error?: unknown };
-  let message = e?.message ?? "";
-  let providerCode: string | number | undefined = e?.code ?? e?.name;
-  const inner = ((e?.error as { error?: unknown })?.error ?? e?.error) as
-    | { status?: string; code?: number; message?: string }
-    | undefined;
-  if (inner?.status) providerCode = inner.status;
-  if (inner?.message) message = inner.message;
-  return `http=${e?.status ?? inner?.code ?? "n/a"} provider_code=${providerCode ?? "n/a"} reason="${scrubForLog(message, apiKey)}"`;
+  const p = parseProviderError(err);
+  const code = [p.status, p.reason].filter(Boolean).join("/") || "n/a";
+  return `http=${p.http ?? "n/a"} provider_code=${code} reason="${scrubForLog(p.message ?? "no message", apiKey)}"`;
 }
 
 let client: { key: string; ai: GoogleGenAI } | null = null;
