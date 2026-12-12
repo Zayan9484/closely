@@ -94,12 +94,20 @@ async function callCreateAnalysis(cookie: string, fields: Record<string, string>
   return { status: res.status, redirect: res.headers.get("x-action-redirect"), text: await res.text() };
 }
 
-type Row = { id: string; status: string; created_at: string; error_message: string | null; title: string };
+type Row = {
+  id: string;
+  status: string;
+  created_at: string;
+  error_message: string | null;
+  title: string;
+  interest_score: number | null;
+  buying_signal_count: number | null;
+};
 
 async function rowsFor(userId: string): Promise<Row[]> {
   const { data, error } = await admin()
     .from("analyses")
-    .select("id, status, created_at, error_message, title")
+    .select("id, status, created_at, error_message, title, interest_score, buying_signal_count")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
   if (error) throw new Error("Couldn't read analyses with the secret key.");
@@ -145,6 +153,19 @@ async function checkUserA() {
   result("dashboard lists the latest analysis", dash.html.includes(escapeHtml(latest.title)));
   result("dashboard links to the report", dash.html.includes(`/analyses/${latest.id}`));
 
+  // KPIs: this UTC month's completed analyses.
+  const now = new Date();
+  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const month = rows.filter((r) => new Date(r.created_at).getTime() >= monthStart);
+  const allMonth = (await rowsFor(userId)).filter((r) => new Date(r.created_at).getTime() >= monthStart && r.status !== "failed");
+  const signals = month.reduce((sum, r) => sum + (r.buying_signal_count ?? 0), 0);
+  const scores = month.map((r) => r.interest_score).filter((n): n is number => n !== null);
+  const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+  const text = visibleText(dash.html);
+  result("KPI: analyses this month", text.includes(`Analyses this month${allMonth.length} / 3`), `expected ${allMonth.length} / 3`);
+  result("KPI: buying signals", text.includes(`Buying signals${month.length ? signals : "—"}`), `expected ${signals}`);
+  result("KPI: average interest", avg === null || text.includes(`Avg. customer interest${avg}/100`), `expected ${avg}`);
+
   const history = await page("/analyses", cookie);
   result("history lists the latest analysis", history.status === 200 && history.html.includes(escapeHtml(latest.title)));
 
@@ -152,7 +173,11 @@ async function checkUserA() {
   result("report page loads", report.status === 200, `status ${report.status}`);
   result("report shows the title", report.html.includes(escapeHtml(latest.title)));
   result("report shows verified quotes", report.html.includes("Verified in transcript"));
-  result("report shows the interest score", /Customer interest/.test(report.html));
+  result(
+    "report shows the stored interest score",
+    visibleText(report.html).includes(`Customer interest${latest.interest_score}/100`),
+    `expected ${latest.interest_score}/100`
+  );
 }
 
 async function checkQuota() {
@@ -227,6 +252,16 @@ async function checkInvalidKey() {
     const left = await rowsFor(userId);
     result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
   }
+}
+
+/** Rendered text only: tags and React's text-separator comments removed. */
+function visibleText(html: string) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/g, "")
+    .replace(/<!-- -->/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ");
 }
 
 function escapeHtml(s: string) {
