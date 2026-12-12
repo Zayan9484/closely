@@ -283,7 +283,11 @@ async function checkAnalyze() {
     const text = visibleText(report.html);
     result("report page loads", report.status === 200, `status ${report.status}`);
     result("report shows the stored interest score", text.includes(`Customer interest${row.interest_score}/100`));
-    result("report has summary, findings and transcript sections", ["Summary", "Buying signals", "Objections", "Follow-up email", "Transcript"].every((t) => text.includes(t)));
+    result(
+      "report has the v2 tabs",
+      ["Overview", "Deal insights", "Qualification & risks", "Coaching", "Follow-up", "Transcript"].every((t) => text.includes(t))
+    );
+    result("report overview shows summary and v2 scores", ["Summary", "Call score", "Call outcome", "At a glance"].every((t) => text.includes(t)));
     result("report shows quote verification", /\d+ of \d+ quotes verified/.test(text));
 
     const dash = await page("/dashboard", cookie);
