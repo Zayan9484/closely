@@ -1,9 +1,16 @@
 import type { Turn } from "@/lib/ai/preprocess";
 import {
+  CALL_DIMENSIONS,
+  deriveCallScore,
   PROMPT_VERSION,
+  QUALIFICATION_KEYS,
   QUOTE_MAX_CHARS,
   withDerivedLevel,
   type AnalysisResult,
+  type CoachAgentOutput,
+  type ConversationMetrics,
+  type DealAgentOutput,
+  type DynamicsAgentOutput,
   type Evidence,
   type ModelOutput,
   type VerificationMeta,
@@ -18,6 +25,9 @@ import {
  * 3. If it's still not found (or too short to mean anything), it's dropped.
  * 4. A "stated" finding left without a verified quote becomes "inferred"
  *    with low confidence. A competitor mention without one is dropped.
+ * v2 agents get the same treatment: a key moment without a verified quote is
+ * dropped, a "confirmed" qualification item without one becomes "partial",
+ * and sentiment segments must cite real turns, in order.
  */
 
 /** Quotes shorter than this (normalized) are too generic to count as evidence. */
@@ -62,7 +72,7 @@ function cleanQuote(s: string): string {
   return q;
 }
 
-type Counters = Omit<VerificationMeta, "prompt_version" | "model">;
+type Counters = Omit<VerificationMeta, "prompt_version" | "model" | "agents">;
 
 export function createVerifier(turns: Turn[]) {
   const normalizedTurns = turns.map((t) => ({ turn: t, text: normalizeForMatch(t.text) }));
@@ -117,10 +127,39 @@ export function createVerifier(turns: Turn[]) {
   return { verifyEvidence, verifyFinding, counters };
 }
 
+/** Outputs of the optional v2 agents, plus code-computed metrics. */
+export type AgentExtras = {
+  speakers?: DealAgentOutput["speakers"];
+  coach?: CoachAgentOutput | null;
+  dynamics?: DynamicsAgentOutput | null;
+  metrics?: ConversationMetrics;
+};
+
+/** Keeps segments whose turn IDs exist, ordered by position, with start ≤ end. */
+export function cleanSegments(
+  segments: DynamicsAgentOutput["sentiment"]["segments"],
+  turns: Turn[]
+): DynamicsAgentOutput["sentiment"]["segments"] {
+  const index = new Map(turns.map((t, i) => [t.id.toUpperCase(), i]));
+  return segments
+    .map((s) => ({ s, a: index.get(s.start_turn.trim().toUpperCase()), b: index.get(s.end_turn.trim().toUpperCase()) }))
+    .filter((x): x is { s: (typeof segments)[number]; a: number; b: number } => x.a !== undefined && x.b !== undefined)
+    .map(({ s, a, b }) => ({
+      ...s,
+      start_turn: turns[Math.min(a, b)].id,
+      end_turn: turns[Math.max(a, b)].id,
+      score: Math.max(-100, Math.min(100, Math.round(s.score))),
+      position: Math.min(a, b),
+    }))
+    .sort((x, y) => x.position - y.position)
+    .map((x) => ({ start_turn: x.start_turn, end_turn: x.end_turn, label: x.label, score: x.score, note: x.note }));
+}
+
 export function verifyAnalysis(
   output: ModelOutput,
   turns: Turn[],
-  { model, speakerLabelsDetected }: { model: string; speakerLabelsDetected: boolean }
+  { model, speakerLabelsDetected }: { model: string; speakerLabelsDetected: boolean },
+  extras: AgentExtras = {}
 ): AnalysisResult {
   const v = createVerifier(turns);
 
@@ -152,8 +191,54 @@ export function verifyAnalysis(
       // A fact we know from preprocessing; don't take the model's word for it.
       speaker_labels_detected: speakerLabelsDetected,
     },
-    meta: { ...v.counters, prompt_version: PROMPT_VERSION, model },
+    ...verifyExtras(v, turns, extras),
+    meta: {
+      ...v.counters,
+      prompt_version: PROMPT_VERSION,
+      model,
+      ...("coach" in extras || "dynamics" in extras
+        ? { agents: { deal: "ok" as const, coach: extras.coach ? ("ok" as const) : ("failed" as const), dynamics: extras.dynamics ? ("ok" as const) : ("failed" as const) } }
+        : {}),
+    },
   };
+}
+
+function verifyExtras(
+  v: ReturnType<typeof createVerifier>,
+  turns: Turn[],
+  { speakers, coach, dynamics, metrics }: AgentExtras
+): Partial<AnalysisResult> {
+  const out: Partial<AnalysisResult> = {};
+  if (speakers) out.speakers = speakers;
+  if (metrics) out.metrics = metrics;
+
+  if (coach) {
+    const dimensions = Object.fromEntries(
+      CALL_DIMENSIONS.map((d) => {
+        const dim = coach.dimensions[d];
+        return [d, { ...dim, score: Math.max(0, Math.min(10, Math.round(dim.score))), evidence: v.verifyEvidence(dim.evidence ?? []) }];
+      })
+    ) as CoachAgentOutput["dimensions"];
+    out.call_score = { score: deriveCallScore(dimensions), dimensions, coaching_summary: coach.coaching_summary };
+    out.questions_to_ask = coach.questions_to_ask;
+  }
+
+  if (dynamics) {
+    out.sentiment = { ...dynamics.sentiment, segments: cleanSegments(dynamics.sentiment.segments, turns) };
+    out.key_moments = dynamics.key_moments
+      .map((m) => ({ ...m, evidence: v.verifyEvidence(m.evidence ?? []) }))
+      .filter((m) => m.evidence.length > 0);
+    out.qualification = Object.fromEntries(
+      QUALIFICATION_KEYS.map((k) => {
+        const item = dynamics.qualification[k];
+        const evidence = v.verifyEvidence(item.evidence ?? []);
+        const status = item.status === "confirmed" && evidence.length === 0 ? "partial" : item.status;
+        return [k, { ...item, status, evidence }];
+      })
+    ) as DynamicsAgentOutput["qualification"];
+    out.risks = dynamics.risks.map((r) => ({ ...r, evidence: v.verifyEvidence(r.evidence ?? []) }));
+  }
+  return out;
 }
 
 /** Buying signals that survived verification (stored for dashboard totals). */
