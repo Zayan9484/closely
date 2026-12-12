@@ -1,6 +1,6 @@
 import "server-only";
 
-import { connection } from "next/server";
+import { io } from "next/cache";
 
 import { AnalysisResultSchema } from "@/lib/ai/schema";
 import { requireUser } from "@/lib/auth";
@@ -50,8 +50,9 @@ type SummaryRow = {
 };
 
 async function now(): Promise<Date> {
-  // Dates relative to "now" are request-time data.
-  await connection();
+  // Dates relative to "now" are request-time data: keep them out of the
+  // prerendered shell.
+  await io();
   return new Date();
 }
 

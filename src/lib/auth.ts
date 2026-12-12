@@ -1,5 +1,6 @@
 import "server-only";
 
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,11 @@ export type AuthUser = { id: string; email: string };
  * server), so a forged cookie is rejected. Never use `getSession()` for this.
  */
 export async function getAuthUser(): Promise<AuthUser | null> {
+  // Verifying a session compares the token's expiry with the current time
+  // (Date.now() inside Supabase), so it must run at request time, never in a
+  // prerendered shell. io() suspends during prerendering and resolves
+  // immediately during a request and in Server Actions.
+  await io();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
