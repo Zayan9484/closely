@@ -69,9 +69,12 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 
 1. **Create a project** at supabase.com. Using a separate project for local development keeps test users and test emails away from production.
 2. **Environment:** copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-3. **Apply the migrations** in `supabase/migrations/`, in order:
-   - Dashboard: **SQL Editor → New query**, paste the contents of `0001_profiles.sql`, **Run**; then the same for `0002_analyses.sql`.
-   - Or with the Supabase CLI, if this folder is linked to your project: `supabase db push`.
+3. **Migrations apply automatically.** Set `DATABASE_URL` in `.env.local` to the project's Postgres connection string (**Connect** button at the top of the dashboard → *Session pooler* string, with your database password filled in). `npm run dev` and `npm start` then apply any new file in `supabase/migrations/` before the server starts (`scripts/migrate.ts`); `npm run db:migrate` does it on demand.
+   - Applied migrations are recorded, with a checksum, in `closely_meta.schema_migrations`, a schema the Supabase API doesn't expose. Each runs in its own transaction, and a lock stops two starts from racing. A failure rolls that migration back and stops the start, so the app never runs against a half-migrated database.
+   - Migrations are written to be safe to re-run, so a database set up by hand earlier is picked up as-is.
+   - Never edit an applied migration; add a new file instead (the runner warns when an applied file changed).
+   - Without `DATABASE_URL` the runner skips with a warning and the server still starts. Then apply the files by hand: **SQL Editor → New query**, paste each file in order, **Run**.
+   - Hosts that don't run `npm start` (Vercel runs `next build` and serves the output) need `npm run db:migrate` as a release step, with `DATABASE_URL` set there.
 4. **Auth → Sign In / Providers → Email:** keep *Confirm email* on.
 5. **Auth → URL Configuration:**
    - *Site URL*: `http://localhost:3000` for a development project; your production domain (e.g. `https://closely.vercel.app`) for production.
@@ -131,7 +134,7 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 
 **Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → redirect to the report. The pipeline runs after the response (`after()`), then updates the row to `completed` or `failed` (with a sanitized message). The report page shows progress and refreshes until then; a typical analysis takes 25–40 seconds. Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.
 
-**Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 6 minutes is treated as failed (`src/lib/usage.ts`).
+**Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 6 minutes is treated as failed (`src/lib/usage.ts`). Every completed analysis writes a row to the `usage_events` ledger (migration 0003), which outlives the analysis: **deleting an analysis doesn't restore its credit**. Usage = this month's ledger rows plus analyses that count but have no ledger row yet (in flight, or completed before the ledger existed). Until migration 0003 is applied, usage falls back to counting analyses.
 
 **Function duration:** `/analyses/new` exports `maxDuration = 300` (the background run lives within it). Check that your hosting plan allows 300-second functions.
 
@@ -205,7 +208,7 @@ src/
   hooks/                  Form validation timing hook
   lib/                    Data seam (lib/data), auth, Supabase clients, preview switch, samples, validation
   proxy.ts                Session refresh + optimistic route protection
-supabase/migrations/      SQL migrations (apply in order)
+supabase/migrations/      SQL migrations (applied on dev/start by scripts/migrate.ts)
 fixtures/transcripts/     Fictional test transcripts for `npm run fixtures`
 scripts/                  node:test unit tests, fixtures runner, RLS check
 ```
