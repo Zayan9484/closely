@@ -36,7 +36,9 @@ type Options = {
 };
 
 const PLAN_IDS: PlanId[] = ["free", "starter", "growth", "business"];
-const SUMMARY_COLUMNS = "id, title, prospect_company, created_at, status, interest_score, buying_signal_count";
+// call_score is read from the stored result (v2 analyses); older rows return null.
+const SUMMARY_COLUMNS =
+  "id, title, prospect_company, created_at, status, interest_score, buying_signal_count, call_score:result->call_score->score";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type SummaryRow = {
@@ -47,6 +49,7 @@ type SummaryRow = {
   status: string;
   interest_score: number | null;
   buying_signal_count: number | null;
+  call_score?: unknown;
 };
 
 async function now(): Promise<Date> {
@@ -65,6 +68,7 @@ function toSummary(row: SummaryRow, at: Date): AnalysisSummary {
     createdAt: row.created_at,
     status,
     interestScore: status === "completed" ? row.interest_score : null,
+    callScore: status === "completed" && typeof row.call_score === "number" ? row.call_score : null,
     buyingSignalCount: status === "completed" ? (row.buying_signal_count ?? 0) : 0,
   };
 }
@@ -90,10 +94,12 @@ function monthStats(summaries: AnalysisSummary[], at: Date) {
     (a) => a.status === "completed" && new Date(a.createdAt).getTime() >= start.getTime()
   );
   const scores = completed.map((a) => a.interestScore).filter((s): s is number => s !== null);
+  const callScores = completed.map((a) => a.callScore).filter((s): s is number => s !== null);
   return {
     analysesThisMonth: completed.length,
     buyingSignals: completed.length ? completed.reduce((sum, a) => sum + a.buyingSignalCount, 0) : null,
     avgInterest: scores.length ? Math.round(scores.reduce((s, n) => s + n, 0) / scores.length) : null,
+    avgCallScore: callScores.length ? Math.round(callScores.reduce((s, n) => s + n, 0) / callScores.length) : null,
   };
 }
 

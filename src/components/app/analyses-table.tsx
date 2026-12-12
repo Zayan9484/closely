@@ -22,7 +22,7 @@ export function AnalysesTable({
   caption?: string;
   rowMenu?: (a: AnalysisSummary) => React.ReactNode;
 }) {
-  const cols = "grid grid-cols-[minmax(0,1fr)_7rem_8rem_4rem] items-center gap-6";
+  const cols = "grid grid-cols-[minmax(0,1fr)_6.5rem_8rem_5.5rem_4rem] items-center gap-5";
 
   return (
     <div className="text-body">
@@ -31,6 +31,7 @@ export function AnalysesTable({
           <span>Conversation</span>
           <span>Date</span>
           <span>Interest</span>
+          <span>Call score</span>
           <span className="text-right">Signals</span>
         </div>
       </div>
@@ -49,6 +50,7 @@ export function AnalysesTable({
                 </div>
                 <span className="text-meta text-muted-foreground tabular">{formatDate(a.createdAt)}</span>
                 <StatusOrInterest analysis={a} />
+                <CallScore value={a.status === "completed" ? a.callScore : null} />
                 <span className="text-right text-body text-foreground tabular">
                   {a.status === "completed" ? a.buyingSignalCount : "—"}
                 </span>
@@ -82,6 +84,18 @@ function StatusOrInterest({ analysis: a }: { analysis: AnalysisSummary }) {
     <span className="inline-flex items-center gap-2">
       <span className="text-body text-foreground tabular">{a.interestScore}</span>
       <InterestBadge score={a.interestScore} />
+    </span>
+  );
+}
+
+function CallScore({ value }: { value: number | null }) {
+  if (value === null) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className="flex items-center gap-2">
+      <span className="text-body text-foreground tabular">{value}</span>
+      <span className="h-1 w-8 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <span className="block h-full bg-chart-rep" style={{ width: `${value}%` }} />
+      </span>
     </span>
   );
 }

@@ -28,6 +28,7 @@ export function previewAnalyses(now: Date): AnalysisSummary[] {
       createdAt: new Date(now.getTime() - (DAYS_AGO[id] ?? 30) * DAY_MS).toISOString(),
       status: "completed" as const,
       interestScore: report.result.interest.score,
+      callScore: report.result.call_score?.score ?? null,
       buyingSignalCount: report.result.buying_signals.length,
     };
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
