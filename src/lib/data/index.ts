@@ -2,13 +2,22 @@ import "server-only";
 
 import { connection } from "next/server";
 
-import { getPlan, type PlanId } from "@/config/plans";
+import { AnalysisResultSchema } from "@/lib/ai/schema";
 import { requireUser } from "@/lib/auth";
-import { startOfNextUtcMonth, startOfUtcMonth } from "@/lib/dates";
 import { PREVIEW_VIEWER, previewAnalyses } from "@/lib/data/preview-data";
-import type { AnalysisSummary, DashboardStats, UsageSummary, Viewer } from "@/lib/data/types";
+import { getPreviewReport } from "@/lib/data/preview-reports";
+import type {
+  AnalysisDetail,
+  AnalysisPage,
+  AnalysisSummary,
+  DashboardStats,
+  UsageSummary,
+  Viewer,
+} from "@/lib/data/types";
+import { getPlan, type PlanId } from "@/lib/plans";
 import { isPreviewMode } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
+import { countUsage, effectiveStatus, monthWindow } from "@/lib/usage";
 
 /**
  * Data-access seam. Pages and components read through these functions and
@@ -16,10 +25,10 @@ import { createClient } from "@/lib/supabase/server";
  *
  * Preview mode returns fictional sample data. Real mode verifies the user on
  * every call (getClaims via requireUser) and reads Supabase with that user's
- * session, so Row Level Security applies.
- *
- * Milestone 2 Phase A: analyses aren't stored yet, so real mode reports none.
+ * session, so Row Level Security limits every query to their own rows.
  */
+
+export const PAGE_SIZE = 20;
 
 type Options = {
   /** Preview only: pretend the account has no analyses (empty-state check). */
@@ -27,8 +36,18 @@ type Options = {
 };
 
 const PLAN_IDS: PlanId[] = ["free", "starter", "growth", "business"];
+const SUMMARY_COLUMNS = "id, title, prospect_company, created_at, status, interest_score, buying_signal_count";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Profile = { fullName: string | null; plan: PlanId };
+type SummaryRow = {
+  id: string;
+  title: string;
+  prospect_company: string | null;
+  created_at: string;
+  status: string;
+  interest_score: number | null;
+  buying_signal_count: number | null;
+};
 
 async function now(): Promise<Date> {
   // Dates relative to "now" are request-time data.
@@ -36,59 +55,171 @@ async function now(): Promise<Date> {
   return new Date();
 }
 
-async function getProfile(userId: string): Promise<Profile> {
-  const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("full_name, plan").eq("id", userId).maybeSingle();
-  const plan = PLAN_IDS.includes(data?.plan as PlanId) ? (data!.plan as PlanId) : "free";
-  return { fullName: (data?.full_name as string | null) ?? null, plan };
+function toSummary(row: SummaryRow, at: Date): AnalysisSummary {
+  const status = effectiveStatus(row, at);
+  return {
+    id: row.id,
+    title: row.title,
+    prospectCompany: row.prospect_company,
+    createdAt: row.created_at,
+    status,
+    interestScore: status === "completed" ? row.interest_score : null,
+    buyingSignalCount: status === "completed" ? (row.buying_signal_count ?? 0) : 0,
+  };
 }
 
-function summarizeMonth(all: AnalysisSummary[], at: Date, planId: PlanId) {
-  const monthStart = startOfUtcMonth(at).getTime();
-  const thisMonth = all.filter((a) => new Date(a.createdAt).getTime() >= monthStart);
-  const used = thisMonth.filter((a) => a.status !== "failed").length;
-  const completed = thisMonth.filter((a) => a.status === "completed");
-  const scores = completed.map((a) => a.interestScore).filter((s): s is number => s !== null);
+async function getPlanId(userId: string): Promise<PlanId> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("plan").eq("id", userId).maybeSingle();
+  return PLAN_IDS.includes(data?.plan as PlanId) ? (data!.plan as PlanId) : "free";
+}
 
-  const usage: UsageSummary = {
-    planId,
-    used,
-    limit: getPlan(planId).analysesPerMonth,
-    resetsAt: startOfNextUtcMonth(at).toISOString(),
-  };
-
+function usageFrom(rows: { status: string; created_at: string }[], at: Date, planId: PlanId): UsageSummary {
   return {
-    usage,
+    planId,
+    used: countUsage(rows, at),
+    limit: getPlan(planId).analysesPerMonth,
+    resetsAt: monthWindow(at).end.toISOString(),
+  };
+}
+
+function monthStats(summaries: AnalysisSummary[], at: Date) {
+  const { start } = monthWindow(at);
+  const completed = summaries.filter(
+    (a) => a.status === "completed" && new Date(a.createdAt).getTime() >= start.getTime()
+  );
+  const scores = completed.map((a) => a.interestScore).filter((s): s is number => s !== null);
+  return {
     analysesThisMonth: completed.length,
     buyingSignals: completed.length ? completed.reduce((sum, a) => sum + a.buyingSignalCount, 0) : null,
     avgInterest: scores.length ? Math.round(scores.reduce((s, n) => s + n, 0) / scores.length) : null,
   };
 }
 
-/** Analyses visible to the current viewer, newest first, plus their plan. */
-async function loadAnalyses(opts: Options): Promise<{ at: Date; planId: PlanId; analyses: AnalysisSummary[] }> {
-  const at = await now();
-  if (isPreviewMode()) {
-    return { at, planId: "free", analyses: opts.empty ? [] : previewAnalyses(at) };
-  }
+/** This month's rows for the signed-in user (usage + stats). */
+async function loadMonthRows(at: Date): Promise<{ planId: PlanId; rows: SummaryRow[] }> {
   const user = await requireUser();
-  const profile = await getProfile(user.id);
-  // Phase B replaces this with a query on the `analyses` table.
-  return { at, planId: profile.plan, analyses: [] };
+  const supabase = await createClient();
+  const { start, end } = monthWindow(at);
+  const [planId, { data, error }] = await Promise.all([
+    getPlanId(user.id),
+    supabase
+      .from("analyses")
+      .select(SUMMARY_COLUMNS)
+      .gte("created_at", start.toISOString())
+      .lt("created_at", end.toISOString())
+      .order("created_at", { ascending: false }),
+  ]);
+  if (error) throw new Error("Couldn't load your analyses.");
+  return { planId, rows: (data ?? []) as SummaryRow[] };
 }
 
-export async function listAnalyses(opts: Options = {}): Promise<AnalysisSummary[]> {
-  return (await loadAnalyses(opts)).analyses;
+export async function listAnalyses({ page = 1, ...opts }: Options & { page?: number } = {}): Promise<AnalysisPage> {
+  const at = await now();
+  const current = Math.max(1, Math.floor(page) || 1);
+
+  if (isPreviewMode()) {
+    const all = opts.empty ? [] : previewAnalyses(at);
+    const pageCount = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+    return { items: all.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), page: current, pageCount, total: all.length };
+  }
+
+  await requireUser();
+  const supabase = await createClient();
+  const from = (current - 1) * PAGE_SIZE;
+  const { data, error, count } = await supabase
+    .from("analyses")
+    .select(SUMMARY_COLUMNS, { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range(from, from + PAGE_SIZE - 1);
+  if (error) throw new Error("Couldn't load your analyses.");
+  const total = count ?? 0;
+  return {
+    items: ((data ?? []) as SummaryRow[]).map((r) => toSummary(r, at)),
+    page: current,
+    pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    total,
+  };
 }
 
 export async function getUsage(opts: Options = {}): Promise<UsageSummary> {
-  const { at, planId, analyses } = await loadAnalyses(opts);
-  return summarizeMonth(analyses, at, planId).usage;
+  const at = await now();
+  if (isPreviewMode()) {
+    const rows = (opts.empty ? [] : previewAnalyses(at)).map((a) => ({ status: a.status, created_at: a.createdAt }));
+    return usageFrom(rows, at, "free");
+  }
+  const { planId, rows } = await loadMonthRows(at);
+  return usageFrom(rows, at, planId);
 }
 
 export async function getDashboardStats(opts: Options = {}): Promise<DashboardStats> {
-  const { at, planId, analyses } = await loadAnalyses(opts);
-  return { ...summarizeMonth(analyses, at, planId), recent: analyses.slice(0, 5) };
+  const at = await now();
+
+  if (isPreviewMode()) {
+    const all = opts.empty ? [] : previewAnalyses(at);
+    const rows = all.map((a) => ({ status: a.status, created_at: a.createdAt }));
+    return { usage: usageFrom(rows, at, "free"), ...monthStats(all, at), recent: all.slice(0, 5) };
+  }
+
+  const [{ planId, rows }, recentPage] = await Promise.all([loadMonthRows(at), listAnalyses({ page: 1 })]);
+  const monthSummaries = rows.map((r) => toSummary(r, at));
+  return {
+    usage: usageFrom(rows, at, planId),
+    ...monthStats(monthSummaries, at),
+    recent: recentPage.items.slice(0, 5),
+  };
+}
+
+/** One analysis, or null when it doesn't exist or isn't the viewer's (RLS). */
+export async function getAnalysis(id: string): Promise<AnalysisDetail | null> {
+  const at = await now();
+
+  if (isPreviewMode()) {
+    const summary = previewAnalyses(at).find((a) => a.id === id);
+    const report = summary ? getPreviewReport(id) : null;
+    if (!summary || !report) return null;
+    return {
+      ...summary,
+      dealContext: null,
+      transcript: report.transcript,
+      completedAt: summary.createdAt,
+      result: report.result,
+      errorMessage: null,
+      isSample: true,
+    };
+  }
+
+  if (!UUID.test(id)) return null;
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("analyses")
+    .select(`${SUMMARY_COLUMNS}, deal_context, transcript, completed_at, result, error_message`)
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+
+  const summary = toSummary(data as SummaryRow, at);
+  let result = null;
+  let errorMessage = (data.error_message as string | null) ?? null;
+  if (summary.status === "completed") {
+    const parsed = AnalysisResultSchema.safeParse(data.result);
+    if (parsed.success) result = parsed.data;
+    else errorMessage = "This report was saved in an older format and can't be displayed.";
+  } else if (summary.status === "failed" && !errorMessage) {
+    errorMessage = "The analysis didn't finish. No credit was used.";
+  }
+
+  return {
+    ...summary,
+    status: summary.status === "completed" && !result ? "failed" : summary.status,
+    dealContext: (data.deal_context as string | null) ?? null,
+    transcript: data.transcript as string,
+    completedAt: (data.completed_at as string | null) ?? null,
+    result,
+    errorMessage,
+    isSample: false,
+  };
 }
 
 function initialsFrom(name: string | null, email: string): string {
@@ -101,10 +232,8 @@ function initialsFrom(name: string | null, email: string): string {
 export async function getViewer(): Promise<Viewer> {
   if (isPreviewMode()) return PREVIEW_VIEWER;
   const user = await requireUser();
-  const profile = await getProfile(user.id);
-  return {
-    name: profile.fullName || user.email,
-    email: user.email,
-    initials: initialsFrom(profile.fullName, user.email),
-  };
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+  const fullName = (data?.full_name as string | null) ?? null;
+  return { name: fullName || user.email, email: user.email, initials: initialsFrom(fullName, user.email) };
 }

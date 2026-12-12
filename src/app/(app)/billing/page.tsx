@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { UsageBar } from "@/components/app/usage-meter";
 import { PlanCards } from "@/components/shared/plan-cards";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getPlan } from "@/config/plans";
+import { getPlan } from "@/lib/plans";
 import { getUsage } from "@/lib/data";
 import { formatShortDate } from "@/lib/dates";
 

@@ -101,8 +101,8 @@ Tom (Ironleaf): I'll aim for Wednesday.`,
     durationMinutes: 19,
     transcript: `Elena (Brightloom): Gareth, good to speak again. Did you have a chance to look at the audit we sent?
 Gareth (Halvorsen): I did. The site speed numbers were embarrassing. I showed the page that took nine seconds to load on mobile to our sales director.
-Elena (Brightloom): How did he react?
-Gareth (Halvorsen): He said it explains why our distributors keep sending customers PDFs instead of links. He wants it fixed this year.
+Elena (Brightloom): How did she react?
+Gareth (Halvorsen): She said it explains why our distributors keep sending customers PDFs instead of links. She wants it fixed this year.
 Elena (Brightloom): That's encouraging. Last time you mentioned inbound leads were down. Is that still the main goal?
 Gareth (Halvorsen): Yes. We used to get around forty quote requests a month through the site. Now it's closer to fifteen. Most of our new business comes through trade shows, which are expensive.
 Elena (Brightloom): Do you know when the drop started?

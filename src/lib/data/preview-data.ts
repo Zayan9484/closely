@@ -1,79 +1,36 @@
 import type { AnalysisSummary } from "@/lib/data/types";
+import { getPreviewReport, PREVIEW_REPORT_SAMPLE_IDS } from "@/lib/data/preview-reports";
+import { getSampleConversation } from "@/lib/samples";
 
 /**
  * Sample analyses shown in preview mode. Entirely fictional, and the UI
- * labels them "Preview · sample data". The first three correspond to the
- * synthetic transcripts in `src/lib/samples.ts`.
+ * labels them "Preview · sample data". Each has a full sample report.
  *
  * Dates are relative to "now" so the "this month" numbers stay plausible
  * whenever the preview is opened.
  */
-type PreviewAnalysis = Omit<AnalysisSummary, "createdAt"> & { daysAgo: number };
-
-const PREVIEW_ANALYSES: PreviewAnalysis[] = [
-  {
-    id: "preview-cloud-migration",
-    title: "Cloud migration discovery call",
-    prospectCompany: "Kestrel Freight",
-    daysAgo: 1,
-    status: "completed",
-    interestScore: 78,
-    buyingSignalCount: 4,
-  },
-  {
-    id: "preview-security-readiness",
-    title: "SOC 2 readiness and penetration testing",
-    prospectCompany: "Ledgerline",
-    daysAgo: 4,
-    status: "completed",
-    interestScore: 58,
-    buyingSignalCount: 3,
-  },
-  {
-    id: "preview-agency-retainer",
-    title: "Website redesign and SEO retainer",
-    prospectCompany: "Halvorsen Pumps",
-    daysAgo: 19,
-    status: "completed",
-    interestScore: 71,
-    buyingSignalCount: 5,
-  },
-  {
-    id: "preview-soc-renewal",
-    title: "Managed SOC renewal check-in",
-    prospectCompany: "Brightwater Clinics",
-    daysAgo: 27,
-    status: "completed",
-    interestScore: 34,
-    buyingSignalCount: 1,
-  },
-  {
-    id: "preview-data-platform",
-    title: "Data platform scoping call",
-    prospectCompany: "Corvid Analytics",
-    daysAgo: 36,
-    status: "completed",
-    interestScore: 62,
-    buyingSignalCount: 3,
-  },
-  {
-    id: "preview-qbr",
-    title: "Quarterly business review",
-    prospectCompany: "Ostrava Logistics",
-    daysAgo: 44,
-    status: "completed",
-    interestScore: 45,
-    buyingSignalCount: 2,
-  },
-];
+const DAYS_AGO: Record<string, number> = {
+  "cloud-migration-discovery": 1,
+  "security-readiness-call": 4,
+  "agency-website-retainer": 19,
+};
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function previewAnalyses(now: Date): AnalysisSummary[] {
-  return PREVIEW_ANALYSES.map(({ daysAgo, ...rest }) => ({
-    ...rest,
-    createdAt: new Date(now.getTime() - daysAgo * DAY_MS).toISOString(),
-  }));
+  return PREVIEW_REPORT_SAMPLE_IDS.map((id) => {
+    const sample = getSampleConversation(id)!;
+    const report = getPreviewReport(id)!;
+    return {
+      id,
+      title: sample.title,
+      prospectCompany: sample.prospect.company,
+      createdAt: new Date(now.getTime() - (DAYS_AGO[id] ?? 30) * DAY_MS).toISOString(),
+      status: "completed" as const,
+      interestScore: report.result.interest.score,
+      buyingSignalCount: report.result.buying_signals.length,
+    };
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export const PREVIEW_VIEWER = {

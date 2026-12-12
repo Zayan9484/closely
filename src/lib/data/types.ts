@@ -1,4 +1,5 @@
-import type { PlanId } from "@/config/plans";
+import type { AnalysisResult } from "@/lib/ai/schema";
+import type { PlanId } from "@/lib/plans";
 
 export type AnalysisStatus = "processing" | "completed" | "failed";
 
@@ -11,6 +12,26 @@ export type AnalysisSummary = {
   status: AnalysisStatus;
   interestScore: number | null;
   buyingSignalCount: number;
+};
+
+/** A full analysis, for the report page. */
+export type AnalysisDetail = AnalysisSummary & {
+  dealContext: string | null;
+  transcript: string;
+  completedAt: string | null;
+  /** Null unless status is "completed" and the stored result is valid. */
+  result: AnalysisResult | null;
+  /** Safe, user-facing message for failed analyses. */
+  errorMessage: string | null;
+  /** True for fictional preview data. */
+  isSample: boolean;
+};
+
+export type AnalysisPage = {
+  items: AnalysisSummary[];
+  page: number;
+  pageCount: number;
+  total: number;
 };
 
 export type UsageSummary = {

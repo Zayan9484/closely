@@ -1,9 +1,9 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useActionState, useId, useState, useTransition } from "react";
 import { Sparkles, X } from "lucide-react";
 
+import { createAnalysis, type CreateAnalysisState } from "@/app/actions/analyses";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,82 +11,106 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormValidation } from "@/hooks/use-form-validation";
-import { getSampleConversation, sampleConversations, type SampleConversation } from "@/lib/samples";
+import { sampleConversations, type SampleConversation } from "@/lib/samples";
 import {
+  COMPANY_MAX_CHARS,
+  DEAL_CONTEXT_MAX_CHARS,
   TITLE_MAX_CHARS,
   TRANSCRIPT_MAX_CHARS,
+  validateCompany,
+  validateDealContext,
   validateTitle,
   validateTranscript,
 } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
-type Field = "title" | "transcript";
+type Field = "title" | "prospectCompany" | "dealContext" | "transcript";
+type Values = Record<Field, string>;
+
 const validators = {
   title: (v: string) => validateTitle(v),
+  prospectCompany: (v: string) => validateCompany(v),
+  dealContext: (v: string) => validateDealContext(v),
   transcript: (v: string) => validateTranscript(v),
 };
 
-export function TranscriptForm({ remaining, preview }: { remaining: number; preview: boolean }) {
-  const params = useSearchParams();
-  const initialSample = getSampleConversation(params.get("sample") ?? "");
-
+export function TranscriptForm({
+  remaining,
+  initialValues,
+  initialSampleId,
+}: {
+  remaining: number;
+  initialValues?: Partial<Values>;
+  initialSampleId?: string;
+}) {
+  const initialSample = sampleConversations.find((s) => s.id === initialSampleId);
   const [sample, setSample] = useState<SampleConversation | undefined>(initialSample);
-  const [values, setValues] = useState<Record<Field, string>>({
-    title: initialSample?.title ?? "",
-    transcript: initialSample?.transcript ?? "",
+  const [values, setValues] = useState<Values>({
+    title: initialValues?.title ?? initialSample?.title ?? "",
+    prospectCompany: initialValues?.prospectCompany ?? initialSample?.prospect.company ?? "",
+    dealContext: initialValues?.dealContext ?? "",
+    transcript: initialValues?.transcript ?? initialSample?.transcript ?? "",
   });
-  const [notConnected, setNotConnected] = useState(false);
-  const { errors, onFieldChange, onFieldBlur, validateAll, reset } = useFormValidation<Field>(validators);
-  const titleRef = useRef<HTMLInputElement>(null);
-  const transcriptRef = useRef<HTMLTextAreaElement>(null);
+  const validation = useFormValidation<Field>(validators);
+  const [state, formAction, actionPending] = useActionState<CreateAnalysisState, FormData>(createAnalysis, {
+    status: "idle",
+  });
+  const [transitionPending, startTransition] = useTransition();
+  const [serverErrorsDismissed, setServerErrorsDismissed] = useState(false);
+  const pending = actionPending || transitionPending;
 
-  const titleId = useId();
-  const transcriptId = useId();
+  const ids = { title: useId(), prospectCompany: useId(), dealContext: useId(), transcript: useId() };
   const chars = values.transcript.length;
   const overLimit = chars > TRANSCRIPT_MAX_CHARS;
+
+  const serverFieldErrors = state.status === "error" && !serverErrorsDismissed ? (state.fieldErrors ?? {}) : {};
+  const errorFor = (name: Field) => validation.errors[name] ?? serverFieldErrors[name];
 
   function change(name: Field, value: string) {
     const next = { ...values, [name]: value };
     setValues(next);
-    onFieldChange(name, value, next);
+    validation.onFieldChange(name, value, next);
+    setServerErrorsDismissed(true);
     if (name === "transcript" && sample && value !== sample.transcript) setSample(undefined);
   }
 
   function loadSample(s: SampleConversation) {
     setSample(s);
-    setValues({ title: s.title, transcript: s.transcript });
-    reset();
-    setNotConnected(false);
+    setValues({ title: s.title, prospectCompany: s.prospect.company, dealContext: "", transcript: s.transcript });
+    validation.reset();
   }
 
   function clearSample() {
     setSample(undefined);
-    setValues({ title: "", transcript: "" });
-    reset();
-    setNotConnected(false);
-    transcriptRef.current?.focus();
+    setValues({ title: "", prospectCompany: "", dealContext: "", transcript: "" });
+    validation.reset();
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const invalid = validateAll(values);
-    setNotConnected(!invalid);
-    if (invalid === "title") titleRef.current?.focus();
-    if (invalid === "transcript") transcriptRef.current?.focus();
+    const invalid = validation.validateAll(values);
+    if (invalid) {
+      document.getElementById(ids[invalid])?.focus();
+      return;
+    }
+    const formData = new FormData(e.currentTarget);
+    setServerErrorsDismissed(false);
+    startTransition(() => formAction(formData));
   }
+
+  const formError = state.status === "error" && !pending ? state : null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <form noValidate onSubmit={onSubmit} className="min-w-0 rounded-xl border bg-card">
-        <div className="space-y-5 p-5">
-          {notConnected && (
+      <form noValidate onSubmit={onSubmit} className="min-w-0 rounded-xl border bg-card" aria-busy={pending}>
+        <fieldset disabled={pending} className="space-y-5 p-5">
+          <legend className="sr-only">Conversation details</legend>
+
+          {formError && (
             <FormAlert
-              variant="warning"
-              title={preview ? "Analysis isn't available in preview" : "Analysis isn't connected yet"}
-            >
-              Your transcript passed validation, but the AI analysis engine isn&apos;t connected yet. Nothing was
-              sent or stored, and no analyses were used.
-            </FormAlert>
+              variant={formError.code === "preview" || formError.code === "quota" ? "warning" : "destructive"}
+              title={formError.code === "invalid" ? "Check the highlighted fields" : formError.message}
+            />
           )}
 
           {sample && (
@@ -97,8 +121,8 @@ export function TranscriptForm({ remaining, preview }: { remaining: number; prev
                   <Badge variant="outline">Fictional</Badge>
                 </div>
                 <p className="mt-0.5 text-meta text-pretty text-muted-foreground">
-                  {sample.seller.company} × {sample.prospect.company} was written for demonstration. It isn&apos;t
-                  real customer data.
+                  {sample.seller.company} × {sample.prospect.company} was written for demonstration. It isn&apos;t real
+                  customer data. Analyzing it uses one of your analyses.
                 </p>
               </div>
               <Button type="button" variant="ghost" size="icon-sm" onClick={clearSample} aria-label="Clear sample">
@@ -107,69 +131,100 @@ export function TranscriptForm({ remaining, preview }: { remaining: number; prev
             </div>
           )}
 
-          <div className="grid gap-1.5">
-            <Label htmlFor={titleId}>
-              Conversation name <span className="font-normal text-muted-foreground">(optional)</span>
-            </Label>
-            <Input
-              ref={titleRef}
-              id={titleId}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField
+              id={ids.title}
+              name="title"
+              label="Conversation name"
+              optional
               value={values.title}
-              onChange={(e) => change("title", e.target.value)}
-              onBlur={(e) => onFieldBlur("title", e.target.value, values)}
-              maxLength={TITLE_MAX_CHARS + 20}
               placeholder="e.g. Acme Corp — discovery call"
-              aria-invalid={errors.title ? true : undefined}
-              aria-describedby={errors.title ? `${titleId}-error` : undefined}
+              maxLength={TITLE_MAX_CHARS + 20}
+              error={errorFor("title")}
+              onChange={(v) => change("title", v)}
+              onBlur={(v) => validation.onFieldBlur("title", v, values)}
             />
-            {errors.title && (
-              <p id={`${titleId}-error`} className="text-meta text-destructive">
-                {errors.title}
+            <TextField
+              id={ids.prospectCompany}
+              name="prospectCompany"
+              label="Prospect company"
+              optional
+              value={values.prospectCompany}
+              placeholder="e.g. Acme Corp"
+              maxLength={COMPANY_MAX_CHARS + 20}
+              error={errorFor("prospectCompany")}
+              onChange={(v) => change("prospectCompany", v)}
+              onBlur={(v) => validation.onFieldBlur("prospectCompany", v, values)}
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor={ids.dealContext}>
+              Deal context <span className="font-normal text-muted-foreground">(optional)</span>
+            </Label>
+            <Textarea
+              id={ids.dealContext}
+              name="dealContext"
+              value={values.dealContext}
+              onChange={(e) => change("dealContext", e.target.value)}
+              onBlur={(e) => validation.onFieldBlur("dealContext", e.target.value, values)}
+              placeholder="What you sell and where the deal stands, e.g. “Managed cloud services; second call, pricing not yet discussed.”"
+              aria-invalid={errorFor("dealContext") ? true : undefined}
+              aria-describedby={`${ids.dealContext}-${errorFor("dealContext") ? "error" : "hint"}`}
+              className="min-h-20 resize-y"
+            />
+            {errorFor("dealContext") ? (
+              <p id={`${ids.dealContext}-error`} className="text-meta text-destructive">
+                {errorFor("dealContext")}
+              </p>
+            ) : (
+              <p id={`${ids.dealContext}-hint`} className="text-meta text-muted-foreground">
+                Improves accuracy. It&apos;s used as background only, never as something the customer said. Up to{" "}
+                {DEAL_CONTEXT_MAX_CHARS.toLocaleString("en-US")} characters.
               </p>
             )}
           </div>
 
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor={transcriptId}>Transcript</Label>
+              <Label htmlFor={ids.transcript}>Transcript</Label>
               <span className={cn("text-meta text-muted-foreground tabular", overLimit && "text-destructive")}>
                 {chars.toLocaleString("en-US")} / {TRANSCRIPT_MAX_CHARS.toLocaleString("en-US")}
               </span>
             </div>
             <Textarea
-              id={transcriptId}
-              ref={transcriptRef}
+              id={ids.transcript}
+              name="transcript"
               value={values.transcript}
               onChange={(e) => change("transcript", e.target.value)}
-              onBlur={(e) => onFieldBlur("transcript", e.target.value, values)}
-              placeholder={
-                "Paste your conversation here, for example:\n\nRep: What prompted you to look at this now?\nCustomer: Our current contract ends in March and…"
-              }
-              aria-invalid={errors.transcript ? true : undefined}
-              aria-describedby={`${transcriptId}-${errors.transcript ? "error" : "hint"}`}
+              onBlur={(e) => validation.onFieldBlur("transcript", e.target.value, values)}
+              placeholder={"Paste your conversation here, for example:\n\nRep: What prompted you to look at this now?\nCustomer: Our current contract ends in March and…"}
+              aria-invalid={errorFor("transcript") ? true : undefined}
+              aria-describedby={`${ids.transcript}-${errorFor("transcript") ? "error" : "hint"}`}
               className="min-h-80 resize-y [field-sizing:fixed]"
-              spellCheck={false}
             />
-            {errors.transcript ? (
-              <p id={`${transcriptId}-error`} className="text-meta text-destructive">
-                {errors.transcript}
+            {errorFor("transcript") ? (
+              <p id={`${ids.transcript}-error`} className="text-meta text-destructive">
+                {errorFor("transcript")}
               </p>
             ) : (
-              <p id={`${transcriptId}-hint`} className="text-meta text-muted-foreground">
+              <p id={`${ids.transcript}-hint`} className="text-meta text-muted-foreground">
                 Include speaker labels like <span className="font-medium text-foreground">Customer:</span> and{" "}
                 <span className="font-medium text-foreground">Rep:</span> for best results.
               </p>
             )}
           </div>
-        </div>
+        </fieldset>
 
         <div className="flex flex-col gap-3 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-meta text-muted-foreground tabular">
-            Uses 1 of your {remaining} remaining analyses this month
+          <p className="text-meta text-muted-foreground tabular" aria-live="polite">
+            {pending
+              ? "This usually takes 15–40 seconds."
+              : `${remaining} ${remaining === 1 ? "analysis" : "analyses"} left this month · uses 1`}
           </p>
-          <Button type="submit">
+          <Button type="submit" loading={pending}>
             <Sparkles data-icon="inline-start" />
-            Analyze conversation
+            {pending ? "Analyzing…" : "Analyze conversation"}
           </Button>
         </div>
       </form>
@@ -187,10 +242,11 @@ export function TranscriptForm({ remaining, preview }: { remaining: number; prev
                 <li key={s.id}>
                   <button
                     type="button"
+                    disabled={pending}
                     onClick={() => loadSample(s)}
                     aria-pressed={active}
                     className={cn(
-                      "w-full rounded-lg border px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
+                      "w-full rounded-lg border px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50",
                       active && "border-primary/40 bg-brand-subtle hover:bg-brand-subtle"
                     )}
                   >
@@ -216,6 +272,54 @@ export function TranscriptForm({ remaining, preview }: { remaining: number; prev
           </ul>
         </section>
       </aside>
+    </div>
+  );
+}
+
+function TextField({
+  id,
+  name,
+  label,
+  optional,
+  value,
+  placeholder,
+  maxLength,
+  error,
+  onChange,
+  onBlur,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  optional?: boolean;
+  value: string;
+  placeholder?: string;
+  maxLength?: number;
+  error?: string;
+  onChange: (value: string) => void;
+  onBlur: (value: string) => void;
+}) {
+  return (
+    <div className="grid content-start gap-1.5">
+      <Label htmlFor={id}>
+        {label} {optional && <span className="font-normal text-muted-foreground">(optional)</span>}
+      </Label>
+      <Input
+        id={id}
+        name={name}
+        value={value}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={(e) => onBlur(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error && (
+        <p id={`${id}-error`} className="text-meta text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

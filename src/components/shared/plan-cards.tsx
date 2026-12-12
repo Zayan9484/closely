@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { costPerAnalysis, plans, type PlanId } from "@/config/plans";
+import { costPerAnalysis, plans, type PlanId } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
 type PlanCardsProps = {

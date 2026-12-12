@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { FileText, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Plus } from "lucide-react";
 
 import { AnalysesTable, AnalysesTableSkeleton } from "@/components/app/analyses-table";
+import { AnalysisRowMenu } from "@/components/app/analysis-row-menu";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
@@ -27,35 +28,81 @@ export default function AnalysesPage({ searchParams }: PageProps<"/analyses">) {
           </Button>
         }
       />
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <Suspense fallback={<AnalysesTableSkeleton rows={6} />}>
-          <AnalysesList searchParams={searchParams} />
-        </Suspense>
-      </div>
+      <Suspense fallback={<div className="overflow-hidden rounded-xl border bg-card"><AnalysesTableSkeleton rows={8} /></div>}>
+        <AnalysesList searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }
 
 async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analyses">["searchParams"] }) {
   const params = await searchParams;
-  const analyses = await listAnalyses({ empty: isPreviewMode() && params.empty === "1" });
+  const preview = isPreviewMode();
+  const page = Number(typeof params.page === "string" ? params.page : "1") || 1;
+  const data = await listAnalyses({ page, empty: preview && params.empty === "1" });
 
-  if (analyses.length === 0) {
+  if (data.total === 0) {
     return (
-      <EmptyState
-        icon={FileText}
-        className="py-16"
-        title="Analyze your first sales conversation"
-        description="Paste a call transcript and CallProof surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
-      >
-        <Button asChild>
-          <Link href="/analyses/new">
-            <Plus data-icon="inline-start" />
-            New analysis
-          </Link>
-        </Button>
-      </EmptyState>
+      <div className="rounded-xl border bg-card">
+        <EmptyState
+          icon={FileText}
+          className="py-16"
+          title="Analyze your first sales conversation"
+          description="Paste a call transcript and CallProof surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
+        >
+          <Button asChild>
+            <Link href="/analyses/new">
+              <Plus data-icon="inline-start" />
+              New analysis
+            </Link>
+          </Button>
+        </EmptyState>
+      </div>
     );
   }
-  return <AnalysesTable analyses={analyses} caption="All analyses" />;
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <AnalysesTable
+          analyses={data.items}
+          caption="All analyses"
+          rowMenu={(a) => <AnalysisRowMenu id={a.id} title={a.title} canDelete={!preview} />}
+        />
+      </div>
+      {data.pageCount > 1 && (
+        <nav aria-label="Pagination" className="flex items-center justify-between gap-4">
+          <p className="text-meta text-muted-foreground tabular">
+            Page {data.page} of {data.pageCount} · {data.total} analyses
+          </p>
+          <div className="flex gap-2">
+            <PageLink page={data.page - 1} disabled={data.page <= 1} label="Previous" icon="prev" />
+            <PageLink page={data.page + 1} disabled={data.page >= data.pageCount} label="Next" icon="next" />
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+function PageLink({ page, disabled, label, icon }: { page: number; disabled: boolean; label: string; icon: "prev" | "next" }) {
+  const content = (
+    <>
+      {icon === "prev" && <ChevronLeft data-icon="inline-start" />}
+      {label}
+      {icon === "next" && <ChevronRight data-icon="inline-end" />}
+    </>
+  );
+  if (disabled) {
+    return (
+      <Button variant="outline" size="sm" disabled>
+        {content}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="outline" size="sm">
+      <Link href={page <= 1 ? "/analyses" : `/analyses?page=${page}`}>{content}</Link>
+    </Button>
+  );
 }

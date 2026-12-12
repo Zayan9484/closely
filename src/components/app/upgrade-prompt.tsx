@@ -3,9 +3,9 @@ import { CalendarClock } from "lucide-react";
 
 import { EmptyState } from "@/components/app/empty-state";
 import { Button } from "@/components/ui/button";
-import { getPlan } from "@/config/plans";
 import { formatShortDate } from "@/lib/dates";
 import type { UsageSummary } from "@/lib/data/types";
+import { getPlan } from "@/lib/plans";
 
 /**
  * Shown in place of the analysis form when the monthly allowance is used up.

@@ -10,7 +10,7 @@ CallProof is a SaaS platform for sales conversation intelligence. It analyzes sa
 | --- | --- | --- |
 | 1 — Foundation | Next.js app, design system, landing page, auth screens, app shell & dashboard | ✅ Done |
 | 1.5 — Design refinement | Manrope + petrol-teal tokens, component pass, dashboard hierarchy, validation timing | ✅ Done |
-| 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | Phase A (auth) built — awaiting testing |
+| 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | Built — Phase C live checks pending (see below) |
 | 3 — Monetization | Plans, credit tracking, upgrade flows, Stripe test mode | Not started |
 | 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
 
@@ -36,6 +36,8 @@ Without any environment variables the app runs in **preview mode** with sample d
 
 ```bash
 npm test           # unit tests (node:test, no extra framework)
+npm run fixtures   # run the AI pipeline on fixtures/transcripts (needs GEMINI_* in .env.local)
+npm run check:rls  # verify Row Level Security with two test accounts (see scripts/check-rls.ts)
 ```
 
 ## Preview vs real mode
@@ -49,9 +51,11 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally; your Vercel URL in production | Public |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase Dashboard → Project Settings → API | Public |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Same page: publishable key (`sb_publishable_…`) or the legacy `anon` key | Public (RLS protects data) |
-| `SUPABASE_SECRET_KEY` | Same page: secret key (`sb_secret_…`) or the legacy `service_role` key | **Server only** (Phase B) |
-| `GEMINI_API_KEY` | Google AI Studio → API keys | **Server only** (Phase B) |
-| `GEMINI_MODEL` | A current Gemini model ID you choose. No hard-coded default | Server only (Phase B) |
+| `SUPABASE_SECRET_KEY` | Same page: secret key (`sb_secret_…`) or the legacy `service_role` key | **Server only.** Used only to write analyses |
+| `GEMINI_API_KEY` | Google AI Studio → API keys | **Server only** |
+| `GEMINI_MODEL` | A current Gemini model ID you choose (e.g. a Flash model). No hard-coded default | Server only |
+
+Without `GEMINI_API_KEY`, `GEMINI_MODEL` or `SUPABASE_SECRET_KEY`, real mode still works for sign-in and history, and "Analyze" returns "Analysis isn't configured on this server yet. No credit was used."
 
 Put them in `.env.local` (never committed) and in Vercel → Project → Settings → Environment Variables.
 
@@ -60,7 +64,7 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 1. **Create a project** at supabase.com. Using a separate project for local development keeps test users and test emails away from production.
 2. **Environment:** copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 3. **Apply the migrations** in `supabase/migrations/`, in order:
-   - Dashboard: **SQL Editor → New query**, paste the contents of `0001_profiles.sql`, **Run**.
+   - Dashboard: **SQL Editor → New query**, paste the contents of `0001_profiles.sql`, **Run**; then the same for `0002_analyses.sql`.
    - Or with the Supabase CLI, if this folder is linked to your project: `supabase db push`.
 4. **Auth → Sign In / Providers → Email:** keep *Confirm email* on.
 5. **Auth → URL Configuration:**
@@ -84,6 +88,22 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 - Supabase clients live in `src/lib/supabase/`: `server.ts`, `client.ts`, `admin.ts` (secret key, `server-only`), `proxy.ts`.
 - `next` redirect targets go through `safeRedirectPath()` (`src/lib/safe-redirect.ts`), which only allows same-origin paths. Covered by `scripts/tests/safe-redirect.test.ts`.
 
+## Analysis pipeline
+
+`src/lib/ai/` (all server-side; the modules that touch the Gemini key start with `import "server-only"`):
+
+1. **Preprocess** (`preprocess.ts`): normalize the text, split it into turns, detect `Speaker:` labels, assign stable IDs `T1…Tn`. The model sees `[T12] Customer: …`. The same function runs when a report is displayed, so turn IDs always match.
+2. **Schema** (`schema.ts`): one zod schema is the source of truth. It's converted to JSON Schema (unsupported keywords stripped) for Gemini structured output. `PROMPT_VERSION` is stored with every analysis.
+3. **Prompt** (`prompt.ts`): the transcript and deal context are marked as untrusted data; empty sections are valid answers; nothing may be invented.
+4. **Gemini** (`gemini.ts`): `@google/genai` Interactions API with `response_format` (JSON Schema), `store: false`, and a 55-second budget shared by the call and one retry on schema failure. `GEMINI_MODEL` comes from env.
+5. **Evidence verification** (`verify.ts`, deterministic, unit-tested): every quote must be a normalized substring of the turn it cites; otherwise the transcript is searched and the turn ID corrected; otherwise the quote is dropped. "Stated" findings left without a verified quote become "Inferred" with low confidence; competitor mentions without one are dropped. Interest level is derived from the score in code. Counts are stored in `result.meta`.
+
+**Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → pipeline → update row (`completed` or `failed` with a sanitized message). Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.
+
+**Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 3 minutes is treated as failed (`src/lib/usage.ts`).
+
+**Function duration:** `/analyses/new` exports `maxDuration = 60`. Check that your hosting plan allows 60-second functions.
+
 ## Project structure
 
 ```
@@ -91,10 +111,10 @@ src/
   app/
     (marketing)/          Landing page (/)
     (auth)/               /login, /signup, /forgot-password, /reset-password, /auth/confirm, /auth/error
-    actions/              Server Actions (auth)
+    actions/              Server Actions (auth, analyses)
     (app)/                Authenticated app shell
       dashboard/          /dashboard
-      analyses/           /analyses, /analyses/new
+      analyses/           /analyses, /analyses/new, /analyses/[id] (report)
       billing/            /billing
       settings/           /settings
     globals.css           Design tokens (colour, type scale, radius, elevation)
@@ -112,7 +132,8 @@ src/
   lib/                    Data seam (lib/data), auth, Supabase clients, preview switch, samples, validation
   proxy.ts                Session refresh + optimistic route protection
 supabase/migrations/      SQL migrations (apply in order)
-scripts/tests/            node:test unit tests
+fixtures/transcripts/     Fictional test transcripts for `npm run fixtures`
+scripts/                  node:test unit tests, fixtures runner, RLS check
 ```
 
 ## Design system
