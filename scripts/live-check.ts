@@ -9,6 +9,8 @@
 //                 (page and direct Server Action call); test rows are deleted after
 //   invalid-key   user B: run against a server started with an invalid
 //                 GEMINI_API_KEY; the analysis must fail cleanly without using credit
+//   analyze       user B: one real analysis end to end (Gemini call, report,
+//                 dashboard, history); the test row is deleted after
 //
 // Credentials come from .env.local (RLS_TEST_A_EMAIL / _PASSWORD,
 // RLS_TEST_B_EMAIL / _PASSWORD). Sessions are created in memory and only
@@ -172,7 +174,7 @@ async function checkUserA() {
   const report = await page(`/analyses/${latest.id}`, cookie);
   result("report page loads", report.status === 200, `status ${report.status}`);
   result("report shows the title", report.html.includes(escapeHtml(latest.title)));
-  result("report shows verified quotes", report.html.includes("Verified in transcript"));
+  result("report shows quote verification", /\d+<!-- --> of <!-- -->\d+<!-- --> quotes verified|\d+ of \d+ quotes verified/.test(report.html));
   result(
     "report shows the stored interest score",
     visibleText(report.html).includes(`Customer interest${latest.interest_score}/100`),
@@ -209,7 +211,7 @@ async function checkQuota() {
 
     const form = await page("/analyses/new", cookie);
     result("New analysis page shows the limit message", form.html.includes("of 3 free analyses this month"));
-    result("New analysis page hides the form", !form.html.includes("Analyze conversation"));
+    result("New analysis page hides the form", !form.html.includes('name="transcript"'));
 
     const direct = await callCreateAnalysis(cookie, { title: "C6 4th analysis", prospectCompany: "", dealContext: "", transcript });
     result("direct Server Action call is refused with the quota error", /"code":"quota"/.test(direct.text) && !direct.redirect, `http ${direct.status}`);
@@ -254,6 +256,49 @@ async function checkInvalidKey() {
   }
 }
 
+async function checkAnalyze() {
+  const { cookie, userId } = await sessionCookie("B");
+  const before = await rowsFor(userId);
+  if (before.length) {
+    result("user B starts with no analyses", false, `${before.length} existing rows; not touching them`);
+    return;
+  }
+  try {
+    const started = Date.now();
+    const res = await callCreateAnalysis(cookie, {
+      title: "Live check: real analysis",
+      prospectCompany: "Kestrel Freight",
+      dealContext: "",
+      transcript,
+    });
+    const seconds = Math.round((Date.now() - started) / 1000);
+    const rows = await rowsFor(userId);
+    const row = rows[0];
+    result("action redirects to the new report", Boolean(res.redirect?.includes(`/analyses/${row?.id}`)), `http ${res.status}, ${seconds}s`);
+    result("one row recorded and completed", rows.length === 1 && row?.status === "completed", row?.status ?? "none");
+    result("row has an interest score", typeof row?.interest_score === "number", String(row?.interest_score));
+    if (!row || row.status !== "completed") return;
+
+    const report = await page(`/analyses/${row.id}`, cookie);
+    const text = visibleText(report.html);
+    result("report page loads", report.status === 200, `status ${report.status}`);
+    result("report shows the stored interest score", text.includes(`Customer interest${row.interest_score}/100`));
+    result("report has summary, findings and transcript sections", ["Summary", "Buying signals", "Objections", "Follow-up email", "Transcript"].every((t) => text.includes(t)));
+    result("report shows quote verification", /\d+ of \d+ quotes verified/.test(text));
+
+    const dash = await page("/dashboard", cookie);
+    const dashText = visibleText(dash.html);
+    result("dashboard counts the analysis", dashText.includes("Analyses this month1 / 3"));
+    result("dashboard lists and links the report", dash.html.includes(`/analyses/${row.id}`));
+    const history = await page("/analyses", cookie);
+    result("history lists the analysis", history.html.includes(`/analyses/${row.id}`));
+  } finally {
+    await deleteRows((await rowsFor(userId)).map((r) => r.id));
+    const left = await rowsFor(userId);
+    result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
+  }
+}
+
 /** Rendered text only: tags and React's text-separator comments removed. */
 function visibleText(html: string) {
   return html
@@ -275,7 +320,8 @@ async function main() {
   else if (check === "user-a") await checkUserA();
   else if (check === "quota") await checkQuota();
   else if (check === "invalid-key") await checkInvalidKey();
-  else throw new Error("Usage: npm run live-check -- <smoke|user-a|quota|invalid-key> [--url http://localhost:3000]");
+  else if (check === "analyze") await checkAnalyze();
+  else throw new Error("Usage: npm run live-check -- <smoke|user-a|quota|invalid-key|analyze> [--url http://localhost:3000]");
   console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
   process.exit(failures ? 1 : 0);
 }
