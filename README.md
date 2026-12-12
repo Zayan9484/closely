@@ -96,18 +96,40 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 `src/lib/ai/` (all server-side; the modules that touch the Gemini key start with `import "server-only"`):
 
 1. **Preprocess** (`preprocess.ts`): normalize the text, split it into turns, detect `Speaker:` labels, assign stable IDs `T1…Tn`. The model sees `[T12] Customer: …`. The same function runs when a report is displayed, so turn IDs always match.
-2. **Schema** (`schema.ts`): one zod schema is the source of truth. It's converted to JSON Schema (unsupported keywords stripped) for Gemini structured output. `PROMPT_VERSION` is stored with every analysis.
-3. **Prompt** (`prompt.ts`): the transcript and deal context are marked as untrusted data; empty sections are valid answers; nothing may be invented.
-4. **Gemini** (`gemini.ts`): `@google/genai` Interactions API with `response_format` (JSON Schema), `store: false`, optional `thinking_level` from `GEMINI_THINKING_LEVEL`, and a 55-second budget shared by the call and one retry on schema failure. The deadline is enforced in our code, because the SDK doesn't reliably cancel in-flight requests. Array length limits are applied in code, not in the schema: Gemini rejects schemas with `maxItems` on nested arrays ("too many states for serving"). `GEMINI_MODEL` comes from env.
+2. **Schema** (`schema.ts`): zod schemas are the source of truth: one per agent, plus the stored result. They're converted to JSON Schema (unsupported keywords stripped) for Gemini structured output. `PROMPT_VERSION` (currently `2026-12-v2`) is stored with every analysis. v2 fields are optional in the stored schema, so v1 reports still render (their new sections say "not available").
+3. **Agents** (`prompt.ts`, `analyze.ts`): three agents read the same numbered transcript **in parallel**, each with a focused prompt and schema:
+   - **Deal analyst** (required): summary, needs, pain points, buying signals, objections, competitors, interest score (0–100, with anchored bands), next steps, follow-up email, data quality, and each speaker's side (rep / customer / other).
+   - **Coach** (optional): five skills scored 0–10 against a rubric (discovery, active listening, value communication, objection handling, next steps), a coaching summary, strengths, improvements, missed opportunities, and questions for the next call. The **call score** (0–100) is the mean of the five, computed in code.
+   - **Deal dynamics** (optional): sentiment overall and **call outcome** (positive / neutral / negative), sentiment per phase (-100 to 100), key moments, **BANT qualification** (confirmed / partial / unknown, with the next question to ask) and **deal risks** with severity and mitigation.
+
+   If an optional agent fails, its report sections show "couldn't be generated" and the rest of the report is still delivered (`result.meta.agents`). Every prompt marks the transcript and deal context as untrusted data, allows empty sections, and forbids inventing anything.
+4. **Metrics** (`metrics.ts`, deterministic, unit-tested): talk share by side, talk balance over ten slices of the call, questions asked, longest turn and estimated duration, computed from the turns. Only each speaker's side comes from the model.
+5. **Gemini** (`gemini.ts`): `@google/genai` Interactions API with `response_format` (JSON Schema), `store: false`, optional `thinking_level` from `GEMINI_THINKING_LEVEL`, and a 55-second budget per analysis; each agent may retry once on a schema failure if at least 20 seconds remain. The deadline is enforced in our code, because the SDK doesn't reliably cancel in-flight requests. Array length limits are applied in code, not in the schema: Gemini rejects schemas with `maxItems` on nested arrays ("too many states for serving"). `GEMINI_MODEL` comes from env.
    
    On failure the server logs one sanitized line, e.g. `[analysis <id>] failed code=provider http=404 provider_code=NotFoundError reason="…" model=…`, never including the transcript, model output or API key.
-5. **Evidence verification** (`verify.ts`, deterministic, unit-tested): every quote must be a normalized substring of the turn it cites; otherwise the transcript is searched and the turn ID corrected; otherwise the quote is dropped. "Stated" findings left without a verified quote become "Inferred" with low confidence; competitor mentions without one are dropped. Interest level is derived from the score in code. Counts are stored in `result.meta`.
+6. **Evidence verification** (`verify.ts`, deterministic, unit-tested): every quote from every agent must be a normalized substring of the turn it cites; otherwise the transcript is searched and the turn ID corrected; otherwise the quote is dropped. "Stated" findings left without a verified quote become "Inferred" with low confidence; competitor mentions and key moments without one are dropped; a "confirmed" BANT item without one becomes "partial"; sentiment phases must cite real turns, in order. Interest level is derived from the score in code. Counts are stored in `result.meta`.
 
 **Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → pipeline → update row (`completed` or `failed` with a sanitized message). Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.
 
 **Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 3 minutes is treated as failed (`src/lib/usage.ts`).
 
 **Function duration:** `/analyses/new` exports `maxDuration = 60`. Check that your hosting plan allows 60-second functions.
+
+**Gemini quota:** each analysis makes **3 requests** (one per agent). Gemini's free tier allows only a few requests per minute and about 20 per day for this model, which is roughly 6 analyses a day. Above that, the deal analyst gets a 429 and the analysis fails cleanly ("The AI provider is busy", no credit used). Enable billing on the Gemini API key (Tier 1 or higher) before real users arrive.
+
+**Report** (`src/components/report/`): six tabs, with the active tab in the URL hash:
+- **Overview:** score tiles, summary, sentiment chart, key moments and next steps.
+- **Deal insights:** sub-tabs for buying signals, objections, needs & pains and competitors.
+- **Qualification & risks**.
+- **Coaching:** skill bars, talk ratio and talk timeline, strengths and improvements, missed opportunities, questions for the next call.
+- **Follow-up:** next steps and the email.
+- **Transcript:** searchable, with speaker sides.
+
+Any quote opens the transcript at its turn. The charts are dependency-free and use the `--chart-*` tokens, which were checked for color-vision deficiency and contrast in both themes. Each chart has a legend or labels, hover details and a screen-reader table.
+
+**Scripts:**
+- `npm run fixtures [-- 01]`: runs the fixture transcripts through the real pipeline and prints verification, agent, score, sentiment and metric stats (no transcript text or model output).
+- `npm run preview-agents -- <sample-id>`: regenerates a preview sample's v2 sections into `src/lib/data/preview-agents.json`. Each run makes 3 Gemini calls.
 
 ## Project structure
 
@@ -146,6 +168,7 @@ scripts/                  node:test unit tests, fixtures runner, RLS check
 - **Name:** Closely. **Tagline:** "Turn Every Conversation Into an Opportunity." Both live in `src/config/site.ts`.
 - **Mark:** three shapes in a 24×30 viewBox. The geometry is final; don't redraw or round it. `src/components/brand/logo.tsx` inlines it with `fill="currentColor"`, so it follows the foreground colour (it's never teal).
 - **Lockup:** `<Logo size="sm|md|lg" />` (text 16/18/19px, mark 18/21/22px, gap 8/9/10px; mark ≈ 1.15× the text, gap ≈ 0.5×). The wordmark is Geist 600 at −0.025em. `markOnly` renders the mark alone. Use `lg` in the landing header, `md` on auth and 404, and `sm` in the sidebar, mobile bar and footer.
+- **Landing photo:** `public/images/landing-video-call.jpg`, from Unsplash (photo `HJgaV1qjHS0`), free under the Unsplash License. Attribution isn't required.
 - **Source files:** `brand-assets/` (SVG with metadata stripped; PNG/ICO re-saved as pixels only). Served copies: `src/app/icon.svg` (switches colour with `prefers-color-scheme`), `src/app/favicon.ico`, `src/app/apple-icon.png`, `public/icon-512.png`. The manifest is `src/app/manifest.ts` (theme `#FAFAF9`).
 
 ## Design system (v2)
