@@ -10,7 +10,8 @@
     "test": "node --import ./scripts/node-hooks.mjs --test \"scripts/tests/*.test.ts\"",
     "fixtures": "node --env-file-if-exists=.env.local --import ./scripts/node-hooks.mjs scripts/run-fixtures.ts",
     "check:rls": "node --env-file-if-exists=.env.local scripts/check-rls.ts",
-    "diagnose:gemini": "node --env-file-if-exists=.env.local scripts/diagnose-gemini.ts"
+    "diagnose:gemini": "node --env-file-if-exists=.env.local scripts/diagnose-gemini.ts",
+    "live-check": "node --env-file-if-exists=.env.local scripts/live-check.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
