@@ -1,0 +1,815 @@
+{
+  "cloud-migration-discovery": {
+    "speakers": [
+      {
+        "label": "Priya (Altitude Cloud)",
+        "role": "rep"
+      },
+      {
+        "label": "Marcus (Kestrel Freight)",
+        "role": "customer"
+      }
+    ],
+    "coach": {
+      "dimensions": {
+        "discovery": {
+          "score": 8,
+          "rationale": "Priya effectively uncovered business triggers, technical infrastructure, financial constraints, decision makers, and timeline pressures using targeted questions.",
+          "evidence": [
+            {
+              "turn_id": "T1",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "To start, what prompted you to reach out this month?"
+            },
+            {
+              "turn_id": "T9",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "Is anyone else involved in the decision?"
+            },
+            {
+              "turn_id": "T19",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "When is that renewal?"
+            }
+          ]
+        },
+        "active_listening": {
+          "score": 8,
+          "rationale": "Priya consistently picked up on key details shared by Marcus, such as competitor concerns and backup risks, building smoothly on his statements.",
+          "evidence": [
+            {
+              "turn_id": "T13",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "Was the commitment a concern for you?"
+            },
+            {
+              "turn_id": "T17",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "So if there were a fire or a ransomware event, backups and production would go together."
+            }
+          ]
+        },
+        "value_communication": {
+          "score": 7,
+          "rationale": "Priya addressed key commercial concerns like flexible terms and ROI modeling, though she did not dive deep into tailored cloud solution features during this initial call.",
+          "evidence": [
+            {
+              "turn_id": "T11",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "We usually build a three-year cost model that includes hardware refresh, power and support time."
+            },
+            {
+              "turn_id": "T15",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "We can do annual terms."
+            }
+          ]
+        },
+        "objection_handling": {
+          "score": 8,
+          "rationale": "Priya proactively addressed competitor lock-in concerns and CFO sign-off requirements with clear, reassuring responses.",
+          "evidence": [
+            {
+              "turn_id": "T11",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "That's a fair comparison. We usually build a three-year cost model that includes hardware refresh, power and support time."
+            },
+            {
+              "turn_id": "T15",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "We can do annual terms."
+            }
+          ]
+        },
+        "next_steps": {
+          "score": 8,
+          "rationale": "Priya set up a clear next step for a technical assessment and follow-up proposal with actionable ownership on both sides.",
+          "evidence": [
+            {
+              "turn_id": "T23",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "Next step on my side would be a technical assessment of the fourteen VMs. Could we get thirty minutes with whoever manages the ERP?"
+            },
+            {
+              "turn_id": "T25",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "I'll send a summary today and propose two times for the assessment."
+            }
+          ]
+        }
+      },
+      "coaching_summary": "Priya ran an exemplary discovery call, effectively surfacing key timeline drivers, technical constraints, and decision-maker requirements. Moving forward, she should ensure the CFO's financial evaluation criteria are fully integrated into the technical proposal.",
+      "questions_to_ask": [
+        {
+          "question": "What specific metrics or ROI criteria will Dana be looking for when comparing our monthly model against a new hardware purchase?",
+          "why": "Uncovers the exact financial evaluation standards the CFO will use so the three-year cost model aligns with her expectations."
+        },
+        {
+          "question": "If we get Leo's technical approval next week, what does Dana's review process look like between then and signing before your September support deadline?",
+          "why": "Clarifies the precise approval steps and timeline needed to avoid missing the hardware contract end date."
+        }
+      ]
+    },
+    "dynamics": {
+      "sentiment": {
+        "overall": "positive",
+        "outcome": "positive",
+        "outcome_rationale": "The customer agreed to next steps (a technical assessment with team member Leo next week) and requested materials to forward to the CFO decision-maker.",
+        "segments": [
+          {
+            "start_turn": "T1",
+            "end_turn": "T6",
+            "label": "Pain points",
+            "score": 30,
+            "note": "Customer shares frustration regarding aging server infrastructure and recent costly outages."
+          },
+          {
+            "start_turn": "T7",
+            "end_turn": "T11",
+            "label": "Environment and stakeholders",
+            "score": 40,
+            "note": "Customer details technical environment and notes CFO sign-off requirement."
+          },
+          {
+            "start_turn": "T12",
+            "end_turn": "T15",
+            "label": "Competitor and terms",
+            "score": 25,
+            "note": "Customer reveals competitor offer but expresses strong aversion to long-term lock-in."
+          },
+          {
+            "start_turn": "T16",
+            "end_turn": "T20",
+            "label": "Backup and compliance",
+            "score": 35,
+            "note": "Customer admits vulnerability regarding on-site backups and insurance renewal pressure."
+          },
+          {
+            "start_turn": "T21",
+            "end_turn": "T26",
+            "label": "Goals and next steps",
+            "score": 75,
+            "note": "Customer clearly outlines success criteria and enthusiastically commits to technical assessment next steps."
+          }
+        ]
+      },
+      "key_moments": [
+        {
+          "type": "positive",
+          "title": "Flexible annual terms addressed lock-in concern",
+          "evidence": [
+            {
+              "turn_id": "T14",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "A big one. If we're acquired or change the ERP, I don't want to be locked in."
+            },
+            {
+              "turn_id": "T15",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "We can do annual terms."
+            }
+          ]
+        },
+        {
+          "type": "positive",
+          "title": "Agreed to follow-up technical assessment next week",
+          "evidence": [
+            {
+              "turn_id": "T24",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "That's Leo on my team. I can get you time with him next week."
+            }
+          ]
+        }
+      ],
+      "qualification": {
+        "budget": {
+          "status": "partial",
+          "summary": "CFO approval is required for spending over $20,000, and cost will be compared against buying new hardware.",
+          "evidence": [
+            {
+              "turn_id": "T10",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "Our CFO, Dana Ortiz, signs off on anything over twenty thousand. She's going to ask about monthly cost versus just buying new hardware."
+            }
+          ],
+          "next_question": "What is Dana's target budget limit for a new hardware baseline or monthly cloud expense?"
+        },
+        "authority": {
+          "status": "partial",
+          "summary": "Marcus is leading discovery, but CFO Dana Ortiz must approve any expenditure over $20,000.",
+          "evidence": [
+            {
+              "turn_id": "T10",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "Our CFO, Dana Ortiz, signs off on anything over twenty thousand."
+            }
+          ],
+          "next_question": "Would Dana be open to joining our presentation of the three-year cost comparison model?"
+        },
+        "need": {
+          "status": "confirmed",
+          "summary": "Aging server host expiring in September threatens core operations, and on-site backups endanger insurance renewal.",
+          "evidence": [
+            {
+              "turn_id": "T2",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "The main host is five years old and our hardware support contract ends in September. If that box goes down, dispatch stops."
+            },
+            {
+              "turn_id": "T18",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "Our insurer asked about offsite backups in the renewal questionnaire. We said we were working on it."
+            }
+          ],
+          "next_question": "Are there any specific compliance or security requirements needed for the offsite backup setup?"
+        },
+        "timeline": {
+          "status": "confirmed",
+          "summary": "Migration off the aging host must happen before September support expiration, with insurance requirements due in November.",
+          "evidence": [
+            {
+              "turn_id": "T20",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "November."
+            },
+            {
+              "turn_id": "T22",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "Routing and the database off that old host before September, and something I can show the insurer."
+            }
+          ],
+          "next_question": "What target date in August would you like to target for final migration sign-off?"
+        }
+      },
+      "risks": [
+        {
+          "title": "CFO preference for buying new hardware",
+          "severity": "high",
+          "explanation": "CFO Dana Ortiz holds financial sign-off over $20,000 and will actively compare cloud operational costs against purchasing new physical hardware.",
+          "mitigation": "Deliver a detailed three-year TCO cost model comparing cloud costs against hardware refresh, support, maintenance, and power costs.",
+          "evidence": [
+            {
+              "turn_id": "T10",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "Our CFO, Dana Ortiz, signs off on anything over twenty thousand. She's going to ask about monthly cost versus just buying new hardware."
+            }
+          ]
+        },
+        {
+          "title": "Competitor undercutting on price",
+          "severity": "medium",
+          "explanation": "Stratus Networks has already submitted a lower quote, although it requires a three-year commitment.",
+          "mitigation": "Highlight contract flexibility (annual terms) and superior risk/migration management value to justify pricing.",
+          "evidence": [
+            {
+              "turn_id": "T12",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "We also spoke to Stratus Networks last week. Their quote was lower, but they wanted a three-year commitment up front."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "security-readiness-call": {
+    "speakers": [
+      {
+        "label": "Tom (Ironleaf)",
+        "role": "rep"
+      },
+      {
+        "label": "Aisha (Ledgerline)",
+        "role": "customer"
+      }
+    ],
+    "coach": {
+      "dimensions": {
+        "discovery": {
+          "score": 7,
+          "rationale": "Uncovered the current controls, the bank deadline and the approver with open questions.",
+          "evidence": [
+            {
+              "turn_id": "T5",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "Where are you today in terms of controls and documentation?"
+            },
+            {
+              "turn_id": "T17",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "When do those two prospects need answers?"
+            }
+          ]
+        },
+        "active_listening": {
+          "score": 6,
+          "rationale": "Built on the Vantix mention, but moved past the CEO's frustration without exploring it.",
+          "evidence": [
+            {
+              "turn_id": "T11",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "They can help a lot with evidence collection."
+            }
+          ]
+        },
+        "value_communication": {
+          "score": 5,
+          "rationale": "Explained what a platform doesn't cover, but didn't tie the offer to the six-week delay.",
+          "evidence": [
+            {
+              "turn_id": "T11",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "The part they don't do is the actual security work, like the pen test and fixing what it finds."
+            }
+          ]
+        },
+        "objection_handling": {
+          "score": 4,
+          "rationale": "The forty-thousand-dollar price concern got no range, leaving the anchor in place.",
+          "evidence": [
+            {
+              "turn_id": "T15",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "I'd rather scope it properly before I give you a number."
+            }
+          ]
+        },
+        "next_steps": {
+          "score": 7,
+          "rationale": "Secured the architecture diagram and a proposal date ahead of the competitor demo.",
+          "evidence": [
+            {
+              "turn_id": "T23",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "could I get access to your architecture diagram so I can scope the pen test?"
+            },
+            {
+              "turn_id": "T25",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "I'll aim for Wednesday."
+            }
+          ]
+        }
+      },
+      "coaching_summary": "Tom found the deadline and the approver quickly, but left the forty-thousand-dollar price anchor unanswered. A scoped range before Thursday would keep him ahead of the Vantix demo.",
+      "questions_to_ask": [
+        {
+          "question": "What budget range has Daniel set aside for security work this year?",
+          "why": "Budget never came up after the earlier quote anchored expectations."
+        },
+        {
+          "question": "Which parts of the bank's security questionnaire worry you most?",
+          "why": "Ties the pen-test scope directly to the Q2 procurement."
+        },
+        {
+          "question": "What would make a compliance platform on its own the better option for you?",
+          "why": "The Vantix evaluation wasn't explored beyond its promise of speed."
+        },
+        {
+          "question": "Who at the bank will review the pen test report, and what do they expect to see?",
+          "why": "The decision criteria on the buyer's side are still unknown."
+        }
+      ]
+    },
+    "dynamics": {
+      "sentiment": {
+        "overall": "mixed",
+        "outcome": "positive",
+        "outcome_rationale": "Despite the price worry, Aisha agreed to share the architecture diagram and asked for a proposal before the competitor demo.",
+        "segments": [
+          {
+            "start_turn": "T1",
+            "end_turn": "T4",
+            "label": "Lost deal pain",
+            "score": -20,
+            "note": "Frustration over a six-week delay and an unhappy CEO."
+          },
+          {
+            "start_turn": "T5",
+            "end_turn": "T10",
+            "label": "Current state",
+            "score": 10,
+            "note": "Candid about gaps; evaluating Vantix as a shortcut."
+          },
+          {
+            "start_turn": "T11",
+            "end_turn": "T16",
+            "label": "Pricing concern",
+            "score": -25,
+            "note": "Worried about cost after a forty-thousand-dollar quote; no number given."
+          },
+          {
+            "start_turn": "T17",
+            "end_turn": "T22",
+            "label": "Timeline and fit",
+            "score": 45,
+            "note": "Q2 bank deadline, CEO on board, interest in a fractional security lead."
+          },
+          {
+            "start_turn": "T23",
+            "end_turn": "T25",
+            "label": "Next steps",
+            "score": 55,
+            "note": "Shares the architecture diagram and asks for a proposal before Thursday."
+          }
+        ]
+      },
+      "key_moments": [
+        {
+          "type": "negative",
+          "title": "Price anchored by an earlier pen-test quote",
+          "evidence": [
+            {
+              "turn_id": "T12",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "Last time we got a quote for a pen test it was forty thousand dollars, which felt high for a startup."
+            }
+          ]
+        },
+        {
+          "type": "positive",
+          "title": "Fractional security lead resonated",
+          "evidence": [
+            {
+              "turn_id": "T22",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "That might actually solve the problem of my engineer being stretched thin."
+            }
+          ]
+        },
+        {
+          "type": "positive",
+          "title": "Asked for a proposal before the competitor demo",
+          "evidence": [
+            {
+              "turn_id": "T24",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "Can you get us a proposal before our Vantix demo on Thursday?"
+            }
+          ]
+        }
+      ],
+      "qualification": {
+        "budget": {
+          "status": "partial",
+          "summary": "A previous forty-thousand-dollar quote felt high; no budget was stated.",
+          "evidence": [
+            {
+              "turn_id": "T12",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "which felt high for a startup"
+            }
+          ],
+          "next_question": "What budget range has Daniel set aside for security this year?"
+        },
+        "authority": {
+          "status": "confirmed",
+          "summary": "CEO Daniel approves alongside Aisha and supports it in principle.",
+          "evidence": [
+            {
+              "turn_id": "T20",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "Our CEO, Daniel. He's on board in principle."
+            }
+          ],
+          "next_question": "What would Daniel need to see in the proposal to sign off quickly?"
+        },
+        "need": {
+          "status": "confirmed",
+          "summary": "Security reviews are delaying enterprise deals, and two prospects are asking for the same evidence.",
+          "evidence": [
+            {
+              "turn_id": "T2",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "We lost about six weeks on our last enterprise deal"
+            },
+            {
+              "turn_id": "T4",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "We have two more enterprise prospects in the pipeline right now asking the same thing."
+            }
+          ],
+          "next_question": "Which of the two prospects is closest to signing?"
+        },
+        "timeline": {
+          "status": "confirmed",
+          "summary": "A bank prospect starts procurement in Q2 and needs a pen test report and a SOC 2 Type 1 plan.",
+          "evidence": [
+            {
+              "turn_id": "T18",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "One of them, a bank, wants to start procurement in Q2."
+            }
+          ],
+          "next_question": "By what date does the bank need the report in hand?"
+        }
+      },
+      "risks": [
+        {
+          "title": "Competing compliance platform demo on Thursday",
+          "severity": "high",
+          "explanation": "Aisha is seeing Vantix next week and has heard such tools deliver SOC 2 in a month; a late proposal could lose the framing.",
+          "mitigation": "Send the proposal on Wednesday with a clear split of what a platform covers and what still needs a pen test.",
+          "evidence": [
+            {
+              "turn_id": "T10",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "We have a demo with Vantix next week."
+            }
+          ]
+        },
+        {
+          "title": "Price expectations anchored too high",
+          "severity": "medium",
+          "explanation": "The earlier forty-thousand-dollar quote shapes how any number will be judged.",
+          "mitigation": "Share a scoped price range for the web app and API before the formal proposal.",
+          "evidence": [
+            {
+              "turn_id": "T12",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "which felt high for a startup"
+            }
+          ]
+        },
+        {
+          "title": "CEO wants it done once",
+          "severity": "low",
+          "explanation": "Daniel is wary of redoing work in a year, so a narrow scope could look like a stopgap.",
+          "mitigation": "Show how the pen test feeds the SOC 2 Type 1 plan so nothing is redone.",
+          "evidence": [
+            {
+              "turn_id": "T20",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "He just wants it done once, not redone in a year."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "agency-website-retainer": {
+    "speakers": [
+      {
+        "label": "Elena (Brightloom)",
+        "role": "rep"
+      },
+      {
+        "label": "Gareth (Halvorsen)",
+        "role": "customer"
+      }
+    ],
+    "coach": {
+      "dimensions": {
+        "discovery": {
+          "score": 8,
+          "rationale": "Confirmed the goal and traced when the lead drop started.",
+          "evidence": [
+            {
+              "turn_id": "T5",
+              "speaker": "Elena (Brightloom)",
+              "quote": "Is that still the main goal?"
+            },
+            {
+              "turn_id": "T7",
+              "speaker": "Elena (Brightloom)",
+              "quote": "Do you know when the drop started?"
+            }
+          ]
+        },
+        "active_listening": {
+          "score": 8,
+          "rationale": "Linked Gareth's account of the hosting move to the audit's broken URLs.",
+          "evidence": [
+            {
+              "turn_id": "T9",
+              "speaker": "Elena (Brightloom)",
+              "quote": "That matches what we saw in the audit"
+            }
+          ]
+        },
+        "value_communication": {
+          "score": 8,
+          "rationale": "Matched phase one to the sales director's priority.",
+          "evidence": [
+            {
+              "turn_id": "T15",
+              "speaker": "Elena (Brightloom)",
+              "quote": "We could add a distributor portal with downloadable spec sheets to phase one."
+            }
+          ]
+        },
+        "objection_handling": {
+          "score": 9,
+          "rationale": "Turned the budget gap into a phased plan that fits how finance buys.",
+          "evidence": [
+            {
+              "turn_id": "T11",
+              "speaker": "Elena (Brightloom)",
+              "quote": "We could phase it: technical SEO fixes and the product catalogue first, then the full redesign next financial year."
+            }
+          ]
+        },
+        "next_steps": {
+          "score": 7,
+          "rationale": "Committed to a revised proposal by Friday, but didn't book time with the sales director.",
+          "evidence": [
+            {
+              "turn_id": "T19",
+              "speaker": "Elena (Brightloom)",
+              "quote": "I'll send a revised proposal by Friday with phase one under your budget."
+            }
+          ]
+        }
+      },
+      "coaching_summary": "Elena turned a budget gap into a phased plan and tied phase one to the sales director's priority. Next time, book time with Ines instead of relying on Gareth to win her sign-off.",
+      "questions_to_ask": [
+        {
+          "question": "Could we walk Ines through phase one together before Friday's proposal?",
+          "why": "Ines has to agree, but she hasn't been part of any conversation."
+        },
+        {
+          "question": "How many quote requests a month would make phase one a success for you?",
+          "why": "Ties the proposal to the drop from about forty to fifteen requests."
+        },
+        {
+          "question": "What does your finance team need to approve a purchase order this quarter?",
+          "why": "The approval steps for the separate purchase orders are unknown."
+        }
+      ]
+    },
+    "dynamics": {
+      "sentiment": {
+        "overall": "positive",
+        "outcome": "positive",
+        "outcome_rationale": "Gareth asked for a two-phase proposal and said they could start next month once the sales director signs off.",
+        "segments": [
+          {
+            "start_turn": "T1",
+            "end_turn": "T4",
+            "label": "Audit reaction",
+            "score": 40,
+            "note": "The slow mobile page landed with the sales director, who wants it fixed this year."
+          },
+          {
+            "start_turn": "T5",
+            "end_turn": "T9",
+            "label": "Lead decline",
+            "score": 15,
+            "note": "Factual account of quote requests falling from about forty to fifteen a month."
+          },
+          {
+            "start_turn": "T10",
+            "end_turn": "T12",
+            "label": "Budget gap",
+            "score": 25,
+            "note": "Budget gap raised, then eased by the phasing offer."
+          },
+          {
+            "start_turn": "T13",
+            "end_turn": "T17",
+            "label": "Stakeholders",
+            "score": 55,
+            "note": "The sales director's priority is matched; the cheaper competitor looks weaker."
+          },
+          {
+            "start_turn": "T18",
+            "end_turn": "T20",
+            "label": "Next steps",
+            "score": 75,
+            "note": "Asks for a two-phase proposal and could start next month."
+          }
+        ]
+      },
+      "key_moments": [
+        {
+          "type": "positive",
+          "title": "Phasing removed the budget blocker",
+          "evidence": [
+            {
+              "turn_id": "T12",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "That would be easier to get approved."
+            }
+          ]
+        },
+        {
+          "type": "positive",
+          "title": "Distributor portal matched the sales director's priority",
+          "evidence": [
+            {
+              "turn_id": "T16",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "She would love that."
+            }
+          ]
+        },
+        {
+          "type": "positive",
+          "title": "Ready to start next month if Ines signs off",
+          "evidence": [
+            {
+              "turn_id": "T20",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "If Ines signs off, we could start next month."
+            }
+          ]
+        }
+      ],
+      "qualification": {
+        "budget": {
+          "status": "confirmed",
+          "summary": "About thirty-five thousand this year, against a forty-eight thousand proposal.",
+          "evidence": [
+            {
+              "turn_id": "T10",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Our budget for this year is around thirty-five thousand, and the proposal was forty-eight."
+            }
+          ],
+          "next_question": "Is the thirty-five thousand already approved, or does phase one need a new purchase order?"
+        },
+        "authority": {
+          "status": "partial",
+          "summary": "Sales director Ines has to agree; who signs the purchase order is unclear.",
+          "evidence": [
+            {
+              "turn_id": "T14",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Our sales director, Ines, has to agree."
+            }
+          ],
+          "next_question": "Who signs the purchase order once Ines agrees?"
+        },
+        "need": {
+          "status": "confirmed",
+          "summary": "Quote requests fell from about forty to fifteen a month after a hosting move broke product pages.",
+          "evidence": [
+            {
+              "turn_id": "T6",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Now it's closer to fifteen."
+            },
+            {
+              "turn_id": "T8",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Some product pages disappeared from Google and nobody noticed for months."
+            }
+          ],
+          "next_question": "Which product lines matter most to recover first?"
+        },
+        "timeline": {
+          "status": "confirmed",
+          "summary": "The sales director wants it fixed this year, and work could start next month.",
+          "evidence": [
+            {
+              "turn_id": "T4",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "She wants it fixed this year."
+            },
+            {
+              "turn_id": "T20",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "we could start next month."
+            }
+          ],
+          "next_question": "Is there a trade show or launch that phase one should be live for?"
+        }
+      },
+      "risks": [
+        {
+          "title": "Sign-off rests on a stakeholder not yet involved",
+          "severity": "medium",
+          "explanation": "Ines has to agree, but every conversation so far has been with Gareth.",
+          "mitigation": "Offer a short walkthrough of phase one with Ines before or alongside the proposal.",
+          "evidence": [
+            {
+              "turn_id": "T14",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Our sales director, Ines, has to agree."
+            }
+          ]
+        },
+        {
+          "title": "A cheaper competitor has already pitched",
+          "severity": "low",
+          "explanation": "Northgate Digital was cheaper, though it lacks manufacturing clients.",
+          "mitigation": "Lead the proposal with the two industrial equipment case studies.",
+          "evidence": [
+            {
+              "turn_id": "T16",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Honestly, we've also had a pitch from Northgate Digital."
+            }
+          ]
+        },
+        {
+          "title": "The full redesign is deferred",
+          "severity": "low",
+          "explanation": "Phase two isn't committed and could be re-tendered next financial year.",
+          "mitigation": "Agree phase one success measures that make phase two the natural follow-on.",
+          "evidence": []
+        }
+      ]
+    }
+  }
+}
