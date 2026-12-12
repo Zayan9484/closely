@@ -1,16 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleCheck, Copy, Info, TriangleAlert } from "lucide-react";
+import { ChevronDown, Copy, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { EvidenceQuote } from "@/components/report/evidence-quote";
 import { FindingCard } from "@/components/report/finding-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DotLabel, type DotTone } from "@/components/ui/dot";
 import type { AnalysisResult, Finding } from "@/lib/ai/schema";
 import type { Turn } from "@/lib/ai/preprocess";
+import { reportSections, type SectionId } from "@/components/report/sections";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -19,39 +20,54 @@ type Props = {
 };
 
 const confidenceLabel = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" } as const;
-const strengthVariant = { strong: "success", moderate: "neutral", weak: "outline" } as const;
-const statusCopy = {
-  resolved: { label: "Resolved", variant: "success" },
-  partially_resolved: { label: "Partially resolved", variant: "warning" },
-  unresolved: { label: "Unresolved", variant: "danger" },
-} as const;
+const strengthCopy: Record<"strong" | "moderate" | "weak", { label: string; tone: DotTone }> = {
+  strong: { label: "Strong", tone: "success" },
+  moderate: { label: "Moderate", tone: "neutral" },
+  weak: { label: "Weak", tone: "neutral" },
+};
+const statusCopy: Record<"resolved" | "partially_resolved" | "unresolved", { label: string; tone: DotTone }> = {
+  resolved: { label: "Resolved", tone: "success" },
+  partially_resolved: { label: "Partially resolved", tone: "warning" },
+  unresolved: { label: "Unresolved", tone: "danger" },
+};
 const ownerCopy = { rep: "You", customer: "Customer", both: "Both" } as const;
 const sentimentCopy = { positive: "Positive", neutral: "Neutral", negative: "Negative" } as const;
 
-function Section({
-  id,
-  title,
-  count,
-  children,
-}: {
-  id: string;
-  title: string;
-  count?: number;
-  children: React.ReactNode;
-}) {
+const titleOf = (id: SectionId) => reportSections.find((s) => s.id === id)!.title;
+
+/** A report section: 40px rhythm and a hairline divider between sections, no card. */
+function Section({ id, count, children }: { id: SectionId; count?: number; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 space-y-4">
-      <h2 id={`${id}-title`} className="flex items-center gap-2 text-heading text-foreground">
-        {title}
-        {count !== undefined && <span className="text-body font-normal text-muted-foreground tabular">{count}</span>}
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-20 border-t pt-10 first:border-t-0 first:pt-0 lg:scroll-mt-10"
+    >
+      <h2 id={`${id}-title`} className="flex items-baseline gap-2 text-heading text-foreground">
+        {titleOf(id)}
+        {count !== undefined && <span className="text-meta text-muted-foreground tabular">{count}</span>}
       </h2>
-      {children}
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-card border border-dashed px-5 py-4 text-body text-muted-foreground">{children}</p>;
+  return <p className="text-body text-muted-foreground">{children}</p>;
+}
+
+/** Findings stacked 24px apart. */
+function FindingList({ children }: { children: React.ReactNode }) {
+  return <div className="space-y-6">{children}</div>;
+}
+
+function Note({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <p className="prose-measure mt-3 text-body text-foreground">
+      <span className="text-label">{label}: </span>
+      {children}
+    </p>
+  );
 }
 
 export function ReportView({ result, turns }: Props) {
@@ -92,7 +108,7 @@ export function ReportView({ result, turns }: Props) {
     basis: f.basis,
     explanation: f.explanation,
     meta: confidenceLabel[f.confidence],
-    evidence: f.evidence.map((e) => ({ turnId: e.turn_id, speaker: e.speaker, quote: e.quote, verified: true })),
+    evidence: f.evidence.map((e) => ({ turnId: e.turn_id, speaker: e.speaker, quote: e.quote })),
     onSelectEvidence: showTurn,
   });
 
@@ -106,14 +122,14 @@ export function ReportView({ result, turns }: Props) {
     }
   }
 
-  const needsAndPains = [...result.pain_points, ...result.customer_needs];
+  const needsAndPains = result.pain_points.length + result.customer_needs.length;
   const quality = result.data_quality;
   const { meta } = result;
 
   return (
-    <div className="space-y-8">
+    <div>
       {(quality.transcript_quality !== "good" || !quality.speaker_labels_detected) && (
-        <Alert variant={quality.transcript_quality === "poor" ? "warning" : "default"}>
+        <Alert variant={quality.transcript_quality === "poor" ? "warning" : "default"} className="mb-10">
           <TriangleAlert aria-hidden="true" />
           <AlertTitle>
             {quality.transcript_quality === "poor"
@@ -131,235 +147,224 @@ export function ReportView({ result, turns }: Props) {
         </Alert>
       )}
 
-      <Section id="summary" title="Summary">
-        <div className="rounded-card border bg-card p-5 sm:p-6">
-          <p className="prose-measure text-prose text-pretty text-foreground">{result.summary}</p>
-          <div className="mt-5 border-t pt-5">
-            <h3 className="text-subheading text-foreground">Why this interest score</h3>
-            <p className="prose-measure mt-1 text-prose text-pretty text-muted-foreground">{result.interest.rationale}</p>
-            {result.interest.evidence.length > 0 && (
-              <div className="mt-4 space-y-3">
-                {result.interest.evidence.map((e, i) => (
-                  <EvidenceQuote
-                    key={`${e.turn_id}-${i}`}
-                    speaker={e.speaker}
-                    turnId={e.turn_id}
-                    quote={e.quote}
-                    verified
-                    onSelect={() => showTurn(e.turn_id)}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </Section>
+      <div className="space-y-10">
+        <Section id="summary">
+          <p className="prose-measure text-prose text-foreground">{result.summary}</p>
+          <h3 className="mt-6 text-subheading text-foreground">Why this interest score</h3>
+          <p className="prose-measure mt-1 text-prose text-muted-foreground">{result.interest.rationale}</p>
+          {result.interest.evidence.length > 0 && (
+            <div className="mt-3 space-y-2">
+              {result.interest.evidence.map((e, i) => (
+                <EvidenceQuote
+                  key={`${e.turn_id}-${i}`}
+                  speaker={e.speaker}
+                  turnId={e.turn_id}
+                  quote={e.quote}
+                  onSelect={() => showTurn(e.turn_id)}
+                />
+              ))}
+            </div>
+          )}
+        </Section>
 
-      <Section id="next-steps" title="Next steps" count={result.next_steps.length}>
-        {result.next_steps.length ? (
-          <ol className="divide-y rounded-card border bg-card">
-            {result.next_steps.map((s, i) => (
-              <li key={i} className="flex gap-4 p-5">
-                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-caption text-muted-foreground tabular">
-                  {i + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
+        <Section id="next-steps" count={result.next_steps.length}>
+          {result.next_steps.length ? (
+            <ol className="space-y-5">
+              {result.next_steps.map((s, i) => (
+                <li key={i} className="grid grid-cols-[1.25rem_1fr] gap-3">
+                  <span className="text-subheading text-muted-foreground tabular">{i + 1}.</span>
+                  <div className="min-w-0">
                     <p className="text-subheading text-foreground">{s.action}</p>
+                    <p className="prose-measure mt-1 text-body text-muted-foreground">{s.rationale}</p>
+                    <p className="mt-1.5 text-meta text-muted-foreground">
+                      Owner: {ownerCopy[s.owner]}
+                      {s.timing && <> · {s.timing}</>}
+                    </p>
                   </div>
-                  <p className="mt-1 text-body text-muted-foreground">{s.rationale}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Badge variant="neutral">Owner: {ownerCopy[s.owner]}</Badge>
-                    {s.timing && <Badge variant="outline">{s.timing}</Badge>}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Empty>No clear next steps came out of this conversation.</Empty>
-        )}
-      </Section>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Empty>No clear next steps came out of this conversation.</Empty>
+          )}
+        </Section>
 
-      <Section id="buying-signals" title="Buying signals" count={result.buying_signals.length}>
-        {result.buying_signals.length ? (
-          <div className="grid gap-4">
-            {result.buying_signals.map((f, i) => (
-              <FindingCard
-                key={i}
-                {...findingProps(f)}
-                badges={<Badge variant={strengthVariant[f.strength]}>{f.strength[0].toUpperCase() + f.strength.slice(1)}</Badge>}
-              />
-            ))}
-          </div>
-        ) : (
-          <Empty>No buying signals were found.</Empty>
-        )}
-      </Section>
+        <Section id="buying-signals" count={result.buying_signals.length}>
+          {result.buying_signals.length ? (
+            <FindingList>
+              {result.buying_signals.map((f, i) => (
+                <FindingCard
+                  key={i}
+                  {...findingProps(f)}
+                  tag={<DotLabel tone={strengthCopy[f.strength].tone}>{strengthCopy[f.strength].label}</DotLabel>}
+                />
+              ))}
+            </FindingList>
+          ) : (
+            <Empty>No buying signals were found.</Empty>
+          )}
+        </Section>
 
-      <Section id="objections" title="Objections" count={result.objections.length}>
-        {result.objections.length ? (
-          <div className="grid gap-4">
-            {result.objections.map((f, i) => (
-              <FindingCard
-                key={i}
-                {...findingProps(f)}
-                badges={<Badge variant={statusCopy[f.status].variant}>{statusCopy[f.status].label}</Badge>}
-              >
-                <p className="prose-measure mt-3 text-body text-pretty text-foreground">
-                  <span className="font-semibold">Suggested response: </span>
-                  {f.suggested_response}
-                </p>
-              </FindingCard>
-            ))}
-          </div>
-        ) : (
-          <Empty>No objections were raised.</Empty>
-        )}
-      </Section>
+        <Section id="objections" count={result.objections.length}>
+          {result.objections.length ? (
+            <FindingList>
+              {result.objections.map((f, i) => (
+                <FindingCard
+                  key={i}
+                  {...findingProps(f)}
+                  tag={<DotLabel tone={statusCopy[f.status].tone}>{statusCopy[f.status].label}</DotLabel>}
+                >
+                  <Note label="Suggested response">{f.suggested_response}</Note>
+                </FindingCard>
+              ))}
+            </FindingList>
+          ) : (
+            <Empty>No objections were raised.</Empty>
+          )}
+        </Section>
 
-      <Section id="pain-points" title="Pain points & needs" count={needsAndPains.length}>
-        {needsAndPains.length ? (
-          <div className="grid gap-4">
-            {result.pain_points.map((f, i) => (
-              <FindingCard key={`p${i}`} {...findingProps(f)} badges={<Badge variant="neutral">Pain point</Badge>} />
-            ))}
-            {result.customer_needs.map((f, i) => (
-              <FindingCard key={`n${i}`} {...findingProps(f)} badges={<Badge variant="neutral">Need</Badge>} />
-            ))}
-          </div>
-        ) : (
-          <Empty>No pain points or needs were identified.</Empty>
-        )}
-      </Section>
+        <Section id="pain-points" count={needsAndPains}>
+          {needsAndPains ? (
+            <FindingList>
+              {result.pain_points.map((f, i) => (
+                <FindingCard key={`p${i}`} {...findingProps(f)} tag={<span>Pain point</span>} />
+              ))}
+              {result.customer_needs.map((f, i) => (
+                <FindingCard key={`n${i}`} {...findingProps(f)} tag={<span>Need</span>} />
+              ))}
+            </FindingList>
+          ) : (
+            <Empty>No pain points or needs were identified.</Empty>
+          )}
+        </Section>
 
-      <Section id="missed-opportunities" title="Missed opportunities" count={result.missed_opportunities.length}>
-        {result.missed_opportunities.length ? (
-          <div className="grid gap-4">
-            {result.missed_opportunities.map((f, i) => (
-              <FindingCard key={i} {...findingProps(f)}>
-                <p className="prose-measure mt-3 text-body text-pretty text-foreground">
-                  <span className="font-semibold">Recommendation: </span>
-                  {f.recommendation}
-                </p>
-              </FindingCard>
-            ))}
-          </div>
-        ) : (
-          <Empty>No missed opportunities were found.</Empty>
-        )}
-      </Section>
+        <Section id="missed-opportunities" count={result.missed_opportunities.length}>
+          {result.missed_opportunities.length ? (
+            <FindingList>
+              {result.missed_opportunities.map((f, i) => (
+                <FindingCard key={i} {...findingProps(f)}>
+                  <Note label="Recommendation">{f.recommendation}</Note>
+                </FindingCard>
+              ))}
+            </FindingList>
+          ) : (
+            <Empty>No missed opportunities were found.</Empty>
+          )}
+        </Section>
 
-      <Section id="competitors" title="Competitor mentions" count={result.competitor_mentions.length}>
-        {result.competitor_mentions.length ? (
-          <div className="grid gap-4">
-            {result.competitor_mentions.map((c, i) => (
-              <FindingCard
-                key={i}
-                title={c.competitor}
-                basis="stated"
-                explanation={c.context}
-                badges={<Badge variant="neutral">{sentimentCopy[c.sentiment]} sentiment</Badge>}
-                evidence={c.evidence.map((e) => ({ turnId: e.turn_id, speaker: e.speaker, quote: e.quote, verified: true }))}
-                onSelectEvidence={showTurn}
-              />
-            ))}
-          </div>
-        ) : (
-          <Empty>No competitors were mentioned.</Empty>
-        )}
-      </Section>
+        <Section id="competitors" count={result.competitor_mentions.length}>
+          {result.competitor_mentions.length ? (
+            <FindingList>
+              {result.competitor_mentions.map((c, i) => (
+                <FindingCard
+                  key={i}
+                  title={c.competitor}
+                  basis="stated"
+                  explanation={c.context}
+                  meta={`${sentimentCopy[c.sentiment]} sentiment`}
+                  evidence={c.evidence.map((e) => ({ turnId: e.turn_id, speaker: e.speaker, quote: e.quote }))}
+                  onSelectEvidence={showTurn}
+                />
+              ))}
+            </FindingList>
+          ) : (
+            <Empty>No competitors were mentioned.</Empty>
+          )}
+        </Section>
 
-      <Section id="rep-performance" title="Rep performance">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-4">
-            <h3 className="text-subheading text-foreground">Strengths</h3>
+        <Section id="rep-performance">
+          <h3 className="text-subheading text-muted-foreground">Strengths</h3>
+          <div className="mt-3">
             {result.rep_performance.strengths.length ? (
-              result.rep_performance.strengths.map((f, i) => <FindingCard key={i} {...findingProps(f)} />)
+              <FindingList>
+                {result.rep_performance.strengths.map((f, i) => (
+                  <FindingCard key={i} {...findingProps(f)} />
+                ))}
+              </FindingList>
             ) : (
               <Empty>No specific strengths were identified.</Empty>
             )}
           </div>
-          <div className="space-y-4">
-            <h3 className="text-subheading text-foreground">To improve</h3>
+          <h3 className="mt-8 text-subheading text-muted-foreground">To improve</h3>
+          <div className="mt-3">
             {result.rep_performance.improvements.length ? (
-              result.rep_performance.improvements.map((f, i) => <FindingCard key={i} {...findingProps(f)} />)
+              <FindingList>
+                {result.rep_performance.improvements.map((f, i) => (
+                  <FindingCard key={i} {...findingProps(f)} />
+                ))}
+              </FindingList>
             ) : (
               <Empty>No specific improvements were identified.</Empty>
             )}
           </div>
-        </div>
-      </Section>
+        </Section>
 
-      <Section id="follow-up" title="Follow-up email">
-        <div className="rounded-card border bg-card">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
-            <p className="min-w-0 text-body">
-              <span className="text-muted-foreground">Subject: </span>
-              <span className="font-semibold text-foreground">{result.follow_up_email.subject}</span>
-            </p>
-            <Button variant="outline" size="sm" onClick={copyEmail}>
-              <Copy data-icon="inline-start" />
-              Copy email
-            </Button>
+        <Section id="follow-up">
+          <div className="rounded-card border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
+              <p className="min-w-0 text-body">
+                <span className="text-muted-foreground">Subject: </span>
+                <span className="text-label text-foreground">{result.follow_up_email.subject}</span>
+              </p>
+              <Button variant="secondary" size="sm" onClick={copyEmail}>
+                <Copy data-icon="inline-start" />
+                Copy email
+              </Button>
+            </div>
+            <p className="prose-measure p-5 text-prose whitespace-pre-line text-foreground">{result.follow_up_email.body}</p>
           </div>
-          <p className="prose-measure px-5 py-5 text-prose whitespace-pre-line text-foreground sm:px-6">{result.follow_up_email.body}</p>
-        </div>
-        <p className="text-meta text-muted-foreground">Review before sending. It only references what was discussed.</p>
-      </Section>
+          <p className="mt-2 text-meta text-muted-foreground">Review before sending. It only references what was discussed.</p>
+        </Section>
 
-      <Section id="transcript" title="Transcript">
-        <div className="rounded-card border bg-card">
-          <button
-            type="button"
-            onClick={() => setTranscriptOpen((o) => !o)}
-            aria-expanded={transcriptOpen}
-            aria-controls="transcript-turns"
-            className="flex w-full items-center justify-between gap-3 rounded-card px-5 py-4 text-left text-body text-foreground transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
-          >
-            <span>
-              {transcriptOpen ? "Hide" : "Show"} transcript{" "}
-              <span className="text-muted-foreground tabular">· {turns.length} turns</span>
-            </span>
-            <ChevronDown
-              className={cn("size-4 text-muted-foreground transition-transform duration-150", transcriptOpen && "rotate-180")}
-              aria-hidden="true"
-            />
-          </button>
-          {transcriptOpen && (
-            <ol id="transcript-turns" className="max-h-[32rem] divide-y overflow-y-auto border-t">
-              {turns.map((t) => (
-                <li
-                  key={t.id}
-                  ref={(el) => {
-                    if (el) turnRefs.current.set(t.id, el);
-                    else turnRefs.current.delete(t.id);
-                  }}
-                  tabIndex={-1}
-                  className={cn(
-                    "grid grid-cols-[3rem_1fr] gap-3 px-5 py-3 transition-colors duration-150 outline-none",
-                    highlighted === t.id && "bg-brand-subtle"
-                  )}
-                >
-                  <span className="pt-0.5 font-mono text-caption font-normal text-muted-foreground">{t.id}</span>
-                  <p className="text-body text-foreground">
-                    <span className="font-semibold">{t.speaker}: </span>
-                    {t.text}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </Section>
+        <Section id="transcript">
+          <div className="overflow-hidden rounded-card border bg-card">
+            <button
+              type="button"
+              onClick={() => setTranscriptOpen((o) => !o)}
+              aria-expanded={transcriptOpen}
+              aria-controls="transcript-turns"
+              className="flex h-12 w-full items-center justify-between gap-3 px-5 text-left text-body text-foreground transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              <span>
+                {transcriptOpen ? "Hide" : "Show"} transcript{" "}
+                <span className="text-muted-foreground tabular">· {turns.length} turns</span>
+              </span>
+              <ChevronDown
+                className={cn("size-4 text-muted-foreground transition-transform duration-150", transcriptOpen && "rotate-180")}
+                aria-hidden="true"
+              />
+            </button>
+            {transcriptOpen && (
+              <ol id="transcript-turns" className="max-h-[32rem] divide-y overflow-y-auto border-t">
+                {turns.map((t) => (
+                  <li
+                    key={t.id}
+                    ref={(el) => {
+                      if (el) turnRefs.current.set(t.id, el);
+                      else turnRefs.current.delete(t.id);
+                    }}
+                    tabIndex={-1}
+                    className={cn(
+                      "grid grid-cols-[3rem_1fr] gap-3 px-5 py-3 transition-colors duration-150 outline-none",
+                      highlighted === t.id && "bg-brand-subtle"
+                    )}
+                  >
+                    <span className="pt-0.5 text-mono-meta text-muted-foreground">{t.id}</span>
+                    <p className="text-body text-foreground">
+                      <span className="text-label">{t.speaker}: </span>
+                      {t.text}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </Section>
+      </div>
 
-      <footer className="flex flex-col gap-2 border-t pt-6 text-meta text-muted-foreground sm:flex-row sm:items-start sm:justify-between">
-        <p className="flex gap-2">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          AI-generated. Quotes are checked against your transcript; &lsquo;Inferred&rsquo; findings are interpretations.
-        </p>
-        <p className="flex shrink-0 items-center gap-1.5 tabular">
-          <CircleCheck className="size-4" aria-hidden="true" />
+      <footer className="mt-10 flex flex-col gap-1 border-t pt-6 text-meta text-muted-foreground sm:flex-row sm:justify-between sm:gap-6">
+        <p>AI-generated. Quotes are checked against your transcript; &lsquo;Inferred&rsquo; findings are interpretations.</p>
+        <p className="shrink-0 tabular">
           {meta.quotes_verified} of {meta.quotes_total} quotes verified
           {meta.findings_downgraded > 0 && ` · ${meta.findings_downgraded} downgraded to Inferred`}
         </p>

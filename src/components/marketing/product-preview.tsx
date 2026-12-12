@@ -24,7 +24,7 @@ export function ProductPreview() {
 
       <div className="grid gap-3 p-3 sm:p-4 md:grid-cols-2">
         <FindingCard
-          badges={<FindingChip category="buying-signal" />}
+          tag={<FindingChip category="buying-signal" />}
           basis="stated"
           title="Hard deadline: hardware support ends in September"
           evidence={[
@@ -32,12 +32,11 @@ export function ProductPreview() {
               speaker: "Customer",
               turnId: "T2",
               quote: "our hardware support contract ends in September. If that box goes down, dispatch stops.",
-              verified: true,
             },
           ]}
         />
         <FindingCard
-          badges={<FindingChip category="missed-opportunity" />}
+          tag={<FindingChip category="missed-opportunity" />}
           basis="inferred"
           title="Offsite backup wasn't proposed before the November insurance renewal"
           explanation="The customer named an unmet insurer requirement with a deadline; the call moved on without scoping it."
@@ -46,7 +45,6 @@ export function ProductPreview() {
               speaker: "Customer",
               turnId: "T18",
               quote: "Our insurer asked about offsite backups in the renewal questionnaire.",
-              verified: true,
             },
           ]}
         />

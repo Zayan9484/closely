@@ -16,7 +16,7 @@ export default function NotFound() {
         <Button asChild>
           <Link href="/">Go to homepage</Link>
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="secondary">
           <Link href="/dashboard">Open dashboard</Link>
         </Button>
       </div>

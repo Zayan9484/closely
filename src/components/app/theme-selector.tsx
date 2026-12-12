@@ -31,11 +31,11 @@ export function ThemeSelector() {
             aria-checked={selected}
             onClick={() => setTheme(opt.value)}
             className={cn(
-              "flex flex-col items-center gap-2 rounded-control border bg-card px-3 py-4 text-label text-foreground transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
-              selected && "border-primary bg-brand-subtle hover:bg-brand-subtle"
+              "flex flex-col items-center gap-2 rounded-control border bg-card px-3 py-4 text-label text-foreground transition-colors duration-150 outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              selected && "border-foreground bg-accent"
             )}
           >
-            <opt.icon className={cn("size-5 text-muted-foreground", selected && "text-primary")} aria-hidden="true" />
+            <opt.icon className={cn("size-5 text-muted-foreground", selected && "text-foreground")} aria-hidden="true" />
             {opt.label}
           </button>
         );

@@ -1,5 +1,3 @@
-import { CircleCheck } from "lucide-react";
-
 import { cn } from "@/lib/utils";
 
 type EvidenceQuoteProps = {
@@ -8,45 +6,28 @@ type EvidenceQuoteProps = {
   /** Transcript turn reference, e.g. "T14". */
   turnId?: string;
   quote: string;
-  /** Show the "Verified in transcript" note (quote matched against the transcript). */
-  verified?: boolean;
   /** Makes the quote a button, e.g. to jump to the turn in the transcript. */
   onSelect?: () => void;
   className?: string;
 };
 
 /**
- * Closely's signature element: a verbatim transcript excerpt with a brand
- * rule on the left. Used wherever a finding cites the conversation.
+ * Closely's signature element: a verbatim transcript excerpt.
+ * Muted block, 2px brand rule on the left, speaker + mono turn ID on top.
+ * Stack several with 8px gaps.
  */
-export function EvidenceQuote({
-  speaker,
-  turnId,
-  quote,
-  verified = false,
-  onSelect,
-  className,
-}: EvidenceQuoteProps) {
+export function EvidenceQuote({ speaker, turnId, quote, onSelect, className }: EvidenceQuoteProps) {
   const body = (
     <>
       <span className="flex items-center gap-2">
-        <span className="text-caption font-semibold text-foreground">{speaker}</span>
-        {turnId && <span className="font-mono text-caption font-normal text-muted-foreground">{turnId}</span>}
+        <span className="text-caption text-foreground">{speaker}</span>
+        {turnId && <span className="text-mono-meta text-muted-foreground">{turnId}</span>}
       </span>
-      <q className="mt-1.5 block text-body text-foreground before:content-['“'] after:content-['”']">{quote}</q>
-      {verified && (
-        <span className="mt-2 flex items-center gap-1 text-caption font-normal text-muted-foreground">
-          <CircleCheck className="size-3.5" aria-hidden="true" />
-          Verified in transcript
-        </span>
-      )}
+      <q className="mt-1 block text-body text-foreground before:content-['“'] after:content-['”']">{quote}</q>
     </>
   );
 
-  const classes = cn(
-    "block w-full rounded-r-control border-l-2 border-primary bg-muted px-4 py-3 text-left",
-    className
-  );
+  const classes = cn("block w-full rounded-r-control border-l-2 border-brand bg-muted px-3.5 py-2.5 text-left", className);
 
   if (onSelect) {
     return (
@@ -55,8 +36,9 @@ export function EvidenceQuote({
         onClick={onSelect}
         className={cn(
           classes,
-          "transition-colors duration-150 hover:bg-brand-subtle focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+          "transition-colors duration-150 ease-out hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         )}
+        title={turnId ? `Show ${turnId} in the transcript` : undefined}
       >
         {body}
       </button>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { FileText, Gauge, Plus, TrendingUp } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { AnalysesTable } from "@/components/app/analyses-table";
 import { DashboardSkeleton } from "@/components/app/dashboard-skeleton";
@@ -48,15 +48,14 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
   const remaining = Math.max(usage.limit - usage.used, 0);
 
   return (
-    <>
+    <div className="space-y-10">
       <section aria-label="This month" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
           label="Analyses this month"
-          icon={FileText}
           value={
             <span>
               {usage.used}
-              <span className="text-body font-normal text-muted-foreground"> / {usage.limit}</span>
+              <span className="text-meta text-muted-foreground"> / {usage.limit}</span>
             </span>
           }
           context={`${remaining} remaining · resets ${formatShortDate(usage.resetsAt)}`}
@@ -65,17 +64,15 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
         </KpiCard>
         <KpiCard
           label="Buying signals"
-          icon={TrendingUp}
           value={stats.buyingSignals ?? "—"}
           context={
             stats.analysesThisMonth
-              ? `across ${stats.analysesThisMonth} ${stats.analysesThisMonth === 1 ? "analysis" : "analyses"}`
+              ? `Across ${stats.analysesThisMonth} ${stats.analysesThisMonth === 1 ? "analysis" : "analyses"}`
               : "No analyses this month yet"
           }
         />
         <KpiCard
           label="Avg. customer interest"
-          icon={Gauge}
           className="sm:col-span-2 lg:col-span-1"
           value={
             stats.avgInterest === null ? (
@@ -84,7 +81,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
               <>
                 <span>
                   {stats.avgInterest}
-                  <span className="text-body font-normal text-muted-foreground">/100</span>
+                  <span className="text-meta text-muted-foreground">/100</span>
                 </span>
                 <InterestBadge score={stats.avgInterest} />
               </>
@@ -94,40 +91,33 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
         />
       </section>
 
-      <section aria-labelledby="recent-heading" className="overflow-hidden rounded-card border bg-card">
-        <div className="flex items-center justify-between gap-4 px-5 py-4">
-          <h2 id="recent-heading" className="text-subheading text-foreground">
+      <section aria-labelledby="recent-heading" className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="recent-heading" className="text-heading text-foreground">
             Recent analyses
           </h2>
           {stats.recent.length > 0 && (
-            <Link
-              href="/analyses"
-              className="rounded-badge text-label text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/30"
-            >
-              View all
-            </Link>
+            <Button asChild variant="link" size="sm">
+              <Link href="/analyses">View all</Link>
+            </Button>
           )}
         </div>
-        {stats.recent.length > 0 ? (
-          <div className="border-t">
+        <div className="overflow-hidden rounded-card border bg-card">
+          {stats.recent.length > 0 ? (
             <AnalysesTable analyses={stats.recent} caption="Recent analyses" />
-          </div>
-        ) : (
-          <EmptyState
-            icon={FileText}
-            className="border-t py-14"
-            title="Analyze your first sales conversation"
-            description="Paste a call transcript and Closely surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
-          >
-            <Button asChild>
-              <Link href="/analyses/new">
-                <Plus data-icon="inline-start" />
-                New analysis
-              </Link>
-            </Button>
-          </EmptyState>
-        )}
+          ) : (
+            <EmptyState
+              className="py-14"
+              title="Analyze your first sales conversation"
+              description="Paste a call transcript. Closely surfaces buying signals, objections and missed opportunities, each backed by quotes."
+            >
+              <Button asChild>
+                <Link href="/analyses/new">New analysis</Link>
+              </Button>
+            </EmptyState>
+          )}
+        </div>
       </section>
-    </>
+    </div>
   );
 }

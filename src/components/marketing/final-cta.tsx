@@ -16,7 +16,7 @@ export function FinalCta() {
           <Button asChild size="lg">
             <Link href="/signup">Start free</Link>
           </Button>
-          <Button asChild size="lg" variant="outline">
+          <Button asChild size="lg" variant="secondary">
             <Link href="/login">Sign in</Link>
           </Button>
         </div>

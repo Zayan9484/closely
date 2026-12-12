@@ -95,13 +95,13 @@ function PageLink({ page, disabled, label, icon }: { page: number; disabled: boo
   );
   if (disabled) {
     return (
-      <Button variant="outline" size="sm" disabled>
+      <Button variant="secondary" size="sm" disabled>
         {content}
       </Button>
     );
   }
   return (
-    <Button asChild variant="outline" size="sm">
+    <Button asChild variant="secondary" size="sm">
       <Link href={page <= 1 ? "/analyses" : `/analyses?page=${page}`}>{content}</Link>
     </Button>
   );

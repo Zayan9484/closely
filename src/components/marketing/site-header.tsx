@@ -66,7 +66,7 @@ export function SiteHeader() {
               ))}
             </nav>
             <div className="mt-auto grid gap-2 border-t p-4">
-              <Button asChild variant="outline" size="lg">
+              <Button asChild variant="secondary" size="lg">
                 <Link href="/login">Sign in</Link>
               </Button>
               <Button asChild size="lg">

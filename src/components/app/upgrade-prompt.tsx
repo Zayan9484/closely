@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { CalendarClock } from "lucide-react";
 
 import { EmptyState } from "@/components/app/empty-state";
 import { Button } from "@/components/ui/button";
@@ -16,11 +15,10 @@ export function UpgradePrompt({ usage }: { usage: UsageSummary }) {
   return (
     <div className="rounded-card border bg-card">
       <EmptyState
-        icon={CalendarClock}
         title={`You've used ${usage.used} of ${usage.limit} ${plan.name.toLowerCase()} analyses this month`}
         description={`Your limit resets on ${formatShortDate(usage.resetsAt)}. Paid plans are coming soon. Your existing reports stay available.`}
       >
-        <Button asChild variant="outline">
+        <Button asChild variant="secondary">
           <Link href="/analyses">View past analyses</Link>
         </Button>
       </EmptyState>

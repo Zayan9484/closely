@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +17,7 @@ type PlanCardsProps = {
  */
 export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
   return (
-    <div className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-4", className)}>
+    <div className={cn("grid gap-px overflow-hidden rounded-card border bg-border sm:grid-cols-2 xl:grid-cols-4", className)}>
       {plans.map((plan) => {
         const isCurrent = plan.id === currentPlanId;
         const isPaid = plan.priceMonthly > 0;
@@ -26,7 +25,7 @@ export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
         return (
           <div
             key={plan.id}
-            className={cn("flex flex-col rounded-card border bg-card p-5", plan.highlighted && "border-input")}
+            className="flex flex-col bg-card p-6"
           >
             <div className="flex min-h-5.5 items-center justify-between gap-2">
               <h3 className="text-subheading text-foreground">{plan.name}</h3>
@@ -36,7 +35,7 @@ export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
                 plan.highlighted && <Badge variant="neutral">Most popular</Badge>
               )}
             </div>
-            <p className="mt-2 min-h-11 text-body text-pretty text-muted-foreground">{plan.description}</p>
+            <p className="mt-2 min-h-11 text-meta text-muted-foreground">{plan.description}</p>
             <p className="mt-5 flex items-baseline gap-1">
               <span className="text-metric text-foreground tabular">${plan.priceMonthly}</span>
               <span className="text-meta text-muted-foreground">/ month</span>
@@ -47,11 +46,11 @@ export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
 
             <div className="mt-5">
               {isCurrent ? (
-                <Button className="w-full" variant="outline" disabled>
+                <Button className="w-full" variant="secondary" disabled>
                   Your current plan
                 </Button>
               ) : isPaid ? (
-                <Button className="w-full" variant="outline" disabled>
+                <Button className="w-full" variant="secondary" disabled>
                   Available soon
                 </Button>
               ) : (
@@ -61,12 +60,9 @@ export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
               )}
             </div>
 
-            <ul className="mt-5 space-y-2 border-t pt-5 text-body">
+            <ul className="mt-6 space-y-2 text-body text-muted-foreground">
               {plan.features.map((feature) => (
-                <li key={feature} className="flex gap-2.5">
-                  <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span className="text-foreground">{feature}</span>
-                </li>
+                <li key={feature}>{feature}</li>
               ))}
             </ul>
           </div>

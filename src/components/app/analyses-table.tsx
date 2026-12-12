@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 
 import { InterestBadge } from "@/components/report/interest-badge";
-import { Badge } from "@/components/ui/badge";
+import { DotLabel } from "@/components/ui/dot";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/dates";
 import type { AnalysisSummary } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
 /**
- * Analyses list: a table from 768px, a stacked list below. Whole rows link to
- * the report; `rowMenu` renders per-row actions outside the link.
+ * Analyses list. Sits flush inside its card: a 36px caption header on the
+ * muted background, 48px rows with 1px dividers. A table from 768px, a
+ * stacked list below. Whole rows link to the report; `rowMenu` renders
+ * per-row actions outside the link.
  */
 export function AnalysesTable({
   analyses,
@@ -20,51 +22,46 @@ export function AnalysesTable({
   caption?: string;
   rowMenu?: (a: AnalysisSummary) => React.ReactNode;
 }) {
-  const cols = "grid grid-cols-[minmax(0,1fr)_7.5rem_9.5rem_4.5rem_1.25rem] items-center gap-4";
+  const cols = "grid grid-cols-[minmax(0,1fr)_7rem_8rem_4rem] items-center gap-6";
 
   return (
     <div className="text-body">
-      <div aria-hidden="true" className="hidden border-b bg-muted/50 md:block">
-        <div className={cn(cols, "h-9 px-5 text-caption text-muted-foreground", rowMenu && "pr-[4.25rem]")}>
+      <div aria-hidden="true" className="hidden border-b bg-muted md:block">
+        <div className={cn(cols, "h-9 px-5 text-caption text-muted-foreground", rowMenu && "pr-14")}>
           <span>Conversation</span>
           <span>Date</span>
           <span>Interest</span>
           <span className="text-right">Signals</span>
-          <span />
         </div>
       </div>
 
       <ul aria-label={caption ?? "Analyses"} className="divide-y">
         {analyses.map((a) => (
-          <li key={a.id} className="group/row relative flex items-stretch">
+          <li key={a.id} className="flex items-stretch">
             <Link
               href={`/analyses/${a.id}`}
-              className="block min-w-0 flex-1 transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-inset"
+              className="block min-w-0 flex-1 transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
-              {/* Tablet and up */}
-              <div className={cn(cols, "hidden min-h-13 px-5 py-2 md:grid")}>
+              <div className={cn(cols, "hidden min-h-12 px-5 py-2 md:grid")}>
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-foreground">{a.title}</p>
+                  <p className="truncate text-body text-foreground">{a.title}</p>
                   {a.prospectCompany && <p className="truncate text-meta text-muted-foreground">{a.prospectCompany}</p>}
                 </div>
                 <span className="text-meta text-muted-foreground tabular">{formatDate(a.createdAt)}</span>
-                <span className="flex items-center gap-2">
-                  <StatusOrInterest analysis={a} />
-                </span>
-                <span className="text-right text-foreground tabular">
+                <StatusOrInterest analysis={a} />
+                <span className="text-right text-body text-foreground tabular">
                   {a.status === "completed" ? a.buyingSignalCount : "—"}
                 </span>
-                <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
               </div>
 
-              {/* Mobile */}
               <div className="flex items-start justify-between gap-3 px-4 py-3 md:hidden">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-foreground">{a.title}</p>
-                  {a.prospectCompany && <p className="truncate text-meta text-muted-foreground">{a.prospectCompany}</p>}
-                  <p className="mt-0.5 text-meta text-muted-foreground tabular">{formatDate(a.createdAt)}</p>
+                  <p className="truncate text-body text-foreground">{a.title}</p>
+                  <p className="truncate text-meta text-muted-foreground">
+                    {[a.prospectCompany, formatDate(a.createdAt)].filter(Boolean).join(" · ")}
+                  </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                <div className="shrink-0 pt-0.5">
                   <StatusOrInterest analysis={a} />
                 </div>
               </div>
@@ -78,28 +75,28 @@ export function AnalysesTable({
 }
 
 function StatusOrInterest({ analysis: a }: { analysis: AnalysisSummary }) {
-  if (a.status === "processing") return <Badge variant="neutral">Processing</Badge>;
-  if (a.status === "failed") return <Badge variant="danger">Failed</Badge>;
+  if (a.status === "processing") return <DotLabel tone="neutral" className="text-muted-foreground">Processing</DotLabel>;
+  if (a.status === "failed") return <DotLabel tone="danger" className="text-destructive-text">Failed</DotLabel>;
   if (a.interestScore === null) return <span className="text-muted-foreground">—</span>;
   return (
-    <>
+    <span className="inline-flex items-center gap-2">
+      <span className="text-body text-foreground tabular">{a.interestScore}</span>
       <InterestBadge score={a.interestScore} />
-      <span className="text-meta text-muted-foreground tabular">{a.interestScore}</span>
-    </>
+    </span>
   );
 }
 
 export function AnalysesTableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div aria-hidden="true">
-      <div className="hidden h-9 border-b bg-muted/50 md:block" />
+      <div className="hidden h-9 border-b bg-muted md:block" />
       <div className="divide-y">
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="flex h-13 items-center gap-4 px-5">
-            <div className="h-4 flex-1 animate-pulse rounded bg-muted" />
-            <div className="hidden h-4 w-24 animate-pulse rounded bg-muted md:block" />
-            <div className="hidden h-4 w-28 animate-pulse rounded bg-muted md:block" />
-            <div className="h-4 w-10 animate-pulse rounded bg-muted" />
+          <div key={i} className="flex h-12 items-center gap-6 px-5">
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="hidden h-4 w-20 md:block" />
+            <Skeleton className="hidden h-4 w-24 md:block" />
+            <Skeleton className="h-4 w-8" />
           </div>
         ))}
       </div>

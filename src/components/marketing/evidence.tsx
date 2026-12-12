@@ -52,7 +52,7 @@ export function Evidence() {
             <SyntheticBadge />
           </div>
           <FindingCard
-            badges={<FindingChip category="objection" />}
+            tag={<FindingChip category="objection" />}
             basis="stated"
             meta="High confidence"
             title="Pen-test pricing felt high"
@@ -62,7 +62,6 @@ export function Evidence() {
                 speaker: "Customer",
                 turnId: "T12",
                 quote: "Last time we got a quote for a pen test it was forty thousand dollars, which felt high for a startup.",
-                verified: true,
               },
             ]}
           >
