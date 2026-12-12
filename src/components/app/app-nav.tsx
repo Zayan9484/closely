@@ -24,7 +24,7 @@ function NavLink({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-body font-medium transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+        "flex h-9 items-center gap-2.5 rounded-control px-2.5 text-body font-medium transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
         active ? "bg-brand-subtle text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
       )}
     >
@@ -43,7 +43,7 @@ function NavLists({ pathname, onNavigate }: { pathname: string | null; onNavigat
         ))}
       </nav>
       <nav aria-label="Account" className="grid gap-0.5">
-        <p className="mb-1 px-2.5 text-caption text-subtle-foreground">Account</p>
+        <p className="mb-1 px-2.5 text-caption text-muted-foreground">Account</p>
         {secondaryNav.map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
         ))}

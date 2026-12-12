@@ -18,7 +18,7 @@ export function KpiCard({
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-xl border bg-card p-5", className)}>
+    <div className={cn("rounded-card border bg-card p-5", className)}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-label text-muted-foreground">{label}</p>
         {Icon && <Icon className="size-4 text-muted-foreground" aria-hidden="true" />}
@@ -32,7 +32,7 @@ export function KpiCard({
 
 export function KpiCardSkeleton() {
   return (
-    <div className="rounded-xl border bg-card p-5" aria-hidden="true">
+    <div className="rounded-card border bg-card p-5" aria-hidden="true">
       <div className="h-4 w-32 animate-pulse rounded bg-muted" />
       <div className="mt-3 h-7 w-20 animate-pulse rounded bg-muted" />
       <div className="mt-3 h-4 w-40 animate-pulse rounded bg-muted" />

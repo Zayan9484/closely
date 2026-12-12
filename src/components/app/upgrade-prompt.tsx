@@ -14,7 +14,7 @@ import { getPlan } from "@/lib/plans";
 export function UpgradePrompt({ usage }: { usage: UsageSummary }) {
   const plan = getPlan(usage.planId);
   return (
-    <div className="rounded-xl border bg-card">
+    <div className="rounded-card border bg-card">
       <EmptyState
         icon={CalendarClock}
         title={`You've used ${usage.used} of ${usage.limit} ${plan.name.toLowerCase()} analyses this month`}

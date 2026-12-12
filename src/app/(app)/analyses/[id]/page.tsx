@@ -25,7 +25,7 @@ export default function AnalysisPage({ params }: PageProps<"/analyses/[id]">) {
     <div className="space-y-8">
       <Link
         href="/analyses"
-        className="inline-flex items-center gap-1.5 rounded-md text-label text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
+        className="inline-flex items-center gap-1.5 rounded-badge text-label text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         All analyses
@@ -77,7 +77,7 @@ function ReportHeader({ analysis }: { analysis: AnalysisDetail }) {
       )}
       {/* Title and interest score share a baseline on desktop. */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-baseline lg:justify-between lg:gap-8">
-        <h1 className="min-w-0 text-page-title text-foreground">{analysis.title}</h1>
+        <h1 className="min-w-0 text-title text-foreground">{analysis.title}</h1>
         {score !== undefined && <InterestMetric score={score} className="shrink-0" />}
       </div>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
@@ -92,7 +92,7 @@ function ProcessingState() {
   return (
     <div className="space-y-6" aria-busy="true">
       <AutoRefresh intervalMs={5000} />
-      <div className="flex items-center gap-3 rounded-xl border bg-card px-5 py-4">
+      <div className="flex items-center gap-3 rounded-card border bg-card px-5 py-4">
         <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
         <p className="text-body text-foreground">
           Analyzing this conversation. This usually takes 15–40 seconds; this page updates automatically.
@@ -105,7 +105,7 @@ function ProcessingState() {
 
 function FailedState({ analysis }: { analysis: AnalysisDetail }) {
   return (
-    <div className="rounded-xl border bg-card">
+    <div className="rounded-card border bg-card">
       <EmptyState
         icon={CircleAlert}
         title="This analysis didn't finish"
@@ -132,7 +132,7 @@ function ReportSkeleton() {
       {[0, 1, 2].map((i) => (
         <div key={i} className="space-y-3">
           <div className="h-6 w-40 animate-pulse rounded bg-muted" />
-          <div className="h-32 animate-pulse rounded-xl border bg-card" />
+          <div className="h-32 animate-pulse rounded-card border bg-card" />
         </div>
       ))}
     </div>

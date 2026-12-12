@@ -34,11 +34,11 @@ export function UserMenu({ viewer, isPreview }: UserMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 data-[state=open]:bg-accent"
+        className="flex w-full items-center gap-2.5 rounded-control p-1.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 data-[state=open]:bg-accent"
         aria-label="Account menu"
       >
-        <Avatar className="size-8 rounded-lg">
-          <AvatarFallback className="rounded-lg bg-muted text-caption font-semibold text-foreground">
+        <Avatar className="size-8 rounded-control">
+          <AvatarFallback className="rounded-control bg-muted text-caption font-semibold text-foreground">
             {viewer.initials}
           </AvatarFallback>
         </Avatar>

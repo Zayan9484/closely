@@ -19,7 +19,7 @@ export function FindingBasis({ basis, className }: { basis: Basis; className?: s
     <span
       title={copy[basis].title}
       className={cn(
-        "inline-flex h-5.5 shrink-0 items-center gap-1 rounded-md px-2 text-caption",
+        "inline-flex h-5.5 shrink-0 items-center gap-1 rounded-badge px-2 text-caption",
         basis === "stated"
           ? "border border-transparent bg-muted text-foreground"
           : "border border-dashed border-input text-muted-foreground",

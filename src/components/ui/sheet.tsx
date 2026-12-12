@@ -114,7 +114,7 @@ function SheetTitle({
     <SheetPrimitive.Title
       data-slot="sheet-title"
       className={cn(
-        "text-card-title text-foreground",
+        "text-subheading text-foreground",
         className
       )}
       {...props}

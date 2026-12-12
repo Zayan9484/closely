@@ -28,7 +28,7 @@ export default function AnalysesPage({ searchParams }: PageProps<"/analyses">) {
           </Button>
         }
       />
-      <Suspense fallback={<div className="overflow-hidden rounded-xl border bg-card"><AnalysesTableSkeleton rows={8} /></div>}>
+      <Suspense fallback={<div className="overflow-hidden rounded-card border bg-card"><AnalysesTableSkeleton rows={8} /></div>}>
         <AnalysesList searchParams={searchParams} />
       </Suspense>
     </div>
@@ -43,7 +43,7 @@ async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analys
 
   if (data.total === 0) {
     return (
-      <div className="rounded-xl border bg-card">
+      <div className="rounded-card border bg-card">
         <EmptyState
           icon={FileText}
           className="py-16"
@@ -63,7 +63,7 @@ async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analys
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-card border bg-card">
         <AnalysesTable
           analyses={data.items}
           caption="All analyses"

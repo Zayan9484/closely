@@ -26,10 +26,10 @@ export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
         return (
           <div
             key={plan.id}
-            className={cn("flex flex-col rounded-xl border bg-card p-5", plan.highlighted && "border-input")}
+            className={cn("flex flex-col rounded-card border bg-card p-5", plan.highlighted && "border-input")}
           >
             <div className="flex min-h-5.5 items-center justify-between gap-2">
-              <h3 className="text-card-title text-foreground">{plan.name}</h3>
+              <h3 className="text-subheading text-foreground">{plan.name}</h3>
               {isCurrent ? (
                 <Badge variant="brand">Current plan</Badge>
               ) : (

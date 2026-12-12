@@ -31,12 +31,12 @@ export function HowItWorks() {
         />
         <ol className="mt-12 grid gap-4 md:grid-cols-3">
           {steps.map((step, i) => (
-            <li key={step.title} className="rounded-xl border bg-card p-6">
+            <li key={step.title} className="rounded-card border bg-card p-6">
               <div className="flex items-center justify-between">
                 <step.icon className="size-5 text-muted-foreground" aria-hidden="true" />
                 <span className="text-meta text-muted-foreground tabular">Step {i + 1}</span>
               </div>
-              <h3 className="mt-4 text-card-title text-foreground">{step.title}</h3>
+              <h3 className="mt-4 text-subheading text-foreground">{step.title}</h3>
               <p className="mt-1 text-body text-pretty text-muted-foreground">{step.body}</p>
             </li>
           ))}

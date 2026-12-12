@@ -22,7 +22,7 @@ export function SidebarAccountSkeleton() {
     <>
       <UsageMeterSkeleton />
       <div className="flex items-center gap-2.5 p-1.5" aria-hidden="true">
-        <div className="size-8 animate-pulse rounded-lg bg-muted" />
+        <div className="size-8 animate-pulse rounded-control bg-muted" />
         <div className="h-4 flex-1 animate-pulse rounded bg-muted" />
       </div>
     </>

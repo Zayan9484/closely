@@ -41,7 +41,7 @@ function Section({
 }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 space-y-4">
-      <h2 id={`${id}-title`} className="flex items-center gap-2 text-section-title text-foreground">
+      <h2 id={`${id}-title`} className="flex items-center gap-2 text-heading text-foreground">
         {title}
         {count !== undefined && <span className="text-body font-normal text-muted-foreground tabular">{count}</span>}
       </h2>
@@ -51,7 +51,7 @@ function Section({
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-xl border border-dashed px-5 py-4 text-body text-muted-foreground">{children}</p>;
+  return <p className="rounded-card border border-dashed px-5 py-4 text-body text-muted-foreground">{children}</p>;
 }
 
 export function ReportView({ result, turns }: Props) {
@@ -132,10 +132,10 @@ export function ReportView({ result, turns }: Props) {
       )}
 
       <Section id="summary" title="Summary">
-        <div className="rounded-xl border bg-card p-5 sm:p-6">
+        <div className="rounded-card border bg-card p-5 sm:p-6">
           <p className="prose-measure text-prose text-pretty text-foreground">{result.summary}</p>
           <div className="mt-5 border-t pt-5">
-            <h3 className="text-card-title text-foreground">Why this interest score</h3>
+            <h3 className="text-subheading text-foreground">Why this interest score</h3>
             <p className="prose-measure mt-1 text-prose text-pretty text-muted-foreground">{result.interest.rationale}</p>
             {result.interest.evidence.length > 0 && (
               <div className="mt-4 space-y-3">
@@ -157,7 +157,7 @@ export function ReportView({ result, turns }: Props) {
 
       <Section id="next-steps" title="Next steps" count={result.next_steps.length}>
         {result.next_steps.length ? (
-          <ol className="divide-y rounded-xl border bg-card">
+          <ol className="divide-y rounded-card border bg-card">
             {result.next_steps.map((s, i) => (
               <li key={i} className="flex gap-4 p-5">
                 <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-caption text-muted-foreground tabular">
@@ -165,7 +165,7 @@ export function ReportView({ result, turns }: Props) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-card-title text-foreground">{s.action}</p>
+                    <p className="text-subheading text-foreground">{s.action}</p>
                   </div>
                   <p className="mt-1 text-body text-muted-foreground">{s.rationale}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -273,7 +273,7 @@ export function ReportView({ result, turns }: Props) {
       <Section id="rep-performance" title="Rep performance">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-4">
-            <h3 className="text-card-title text-foreground">Strengths</h3>
+            <h3 className="text-subheading text-foreground">Strengths</h3>
             {result.rep_performance.strengths.length ? (
               result.rep_performance.strengths.map((f, i) => <FindingCard key={i} {...findingProps(f)} />)
             ) : (
@@ -281,7 +281,7 @@ export function ReportView({ result, turns }: Props) {
             )}
           </div>
           <div className="space-y-4">
-            <h3 className="text-card-title text-foreground">To improve</h3>
+            <h3 className="text-subheading text-foreground">To improve</h3>
             {result.rep_performance.improvements.length ? (
               result.rep_performance.improvements.map((f, i) => <FindingCard key={i} {...findingProps(f)} />)
             ) : (
@@ -292,7 +292,7 @@ export function ReportView({ result, turns }: Props) {
       </Section>
 
       <Section id="follow-up" title="Follow-up email">
-        <div className="rounded-xl border bg-card">
+        <div className="rounded-card border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
             <p className="min-w-0 text-body">
               <span className="text-muted-foreground">Subject: </span>
@@ -309,13 +309,13 @@ export function ReportView({ result, turns }: Props) {
       </Section>
 
       <Section id="transcript" title="Transcript">
-        <div className="rounded-xl border bg-card">
+        <div className="rounded-card border bg-card">
           <button
             type="button"
             onClick={() => setTranscriptOpen((o) => !o)}
             aria-expanded={transcriptOpen}
             aria-controls="transcript-turns"
-            className="flex w-full items-center justify-between gap-3 rounded-xl px-5 py-4 text-left text-body text-foreground transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+            className="flex w-full items-center justify-between gap-3 rounded-card px-5 py-4 text-left text-body text-foreground transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
           >
             <span>
               {transcriptOpen ? "Hide" : "Show"} transcript{" "}

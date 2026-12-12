@@ -19,7 +19,7 @@ export function Hero() {
         <h1 className="max-w-[22ch] text-display-sm text-foreground md:text-display">
           Turn every conversation into an opportunity.
         </h1>
-        <p className="mt-6 max-w-[60ch] text-body-lg text-pretty text-muted-foreground">
+        <p className="mt-6 max-w-[60ch] text-prose text-pretty text-muted-foreground">
           Closely reads your sales call transcripts and pinpoints buying signals, objections and missed revenue,
           with the exact quote behind every finding.
         </p>
@@ -42,7 +42,7 @@ export function Hero() {
         <p className="text-meta text-muted-foreground">Built for teams that sell expertise</p>
         <ul className="mt-3 flex flex-wrap justify-center gap-2">
           {audiences.map((a) => (
-            <li key={a} className="rounded-md border bg-card px-2.5 py-1 text-meta text-foreground">
+            <li key={a} className="rounded-badge border bg-card px-2.5 py-1 text-meta text-foreground">
               {a}
             </li>
           ))}

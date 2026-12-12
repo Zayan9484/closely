@@ -10,7 +10,7 @@ export function DashboardSkeleton() {
         <KpiCardSkeleton />
         <KpiCardSkeleton />
       </div>
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-card border bg-card">
         <div className="px-5 py-4">
           <div className="h-5 w-36 animate-pulse rounded bg-muted" />
         </div>

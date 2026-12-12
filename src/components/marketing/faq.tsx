@@ -39,10 +39,10 @@ export function Faq() {
           title="Questions, answered"
           description="How Closely works, what it analyzes and how your data is handled."
         />
-        <div className="divide-y rounded-xl border bg-card">
+        <div className="divide-y rounded-card border bg-card">
           {faqs.map((item) => (
             <details key={item.q} className="group px-5 [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md py-4 text-left text-body font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-badge py-4 text-left text-body font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
                 {item.q}
                 <Plus
                   className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-open:rotate-45"

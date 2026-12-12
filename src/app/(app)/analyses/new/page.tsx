@@ -18,15 +18,15 @@ export const maxDuration = 60;
 function TranscriptFormSkeleton() {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]" aria-hidden="true">
-      <div className="space-y-5 rounded-xl border bg-card p-5">
+      <div className="space-y-5 rounded-card border bg-card p-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          <div className="h-16 animate-pulse rounded-lg bg-muted" />
-          <div className="h-16 animate-pulse rounded-lg bg-muted" />
+          <div className="h-16 animate-pulse rounded-control bg-muted" />
+          <div className="h-16 animate-pulse rounded-control bg-muted" />
         </div>
-        <div className="h-24 animate-pulse rounded-lg bg-muted" />
-        <div className="h-80 animate-pulse rounded-lg bg-muted" />
+        <div className="h-24 animate-pulse rounded-control bg-muted" />
+        <div className="h-80 animate-pulse rounded-control bg-muted" />
       </div>
-      <div className="h-72 animate-pulse rounded-xl border bg-card" />
+      <div className="h-72 animate-pulse rounded-card border bg-card" />
     </div>
   );
 }

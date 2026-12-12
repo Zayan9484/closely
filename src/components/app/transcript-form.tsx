@@ -102,7 +102,7 @@ export function TranscriptForm({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <form noValidate onSubmit={onSubmit} className="min-w-0 rounded-xl border bg-card" aria-busy={pending}>
+      <form noValidate onSubmit={onSubmit} className="min-w-0 rounded-card border bg-card" aria-busy={pending}>
         <fieldset disabled={pending} className="space-y-5 p-5">
           <legend className="sr-only">Conversation details</legend>
 
@@ -114,7 +114,7 @@ export function TranscriptForm({
           )}
 
           {sample && (
-            <div className="flex items-start justify-between gap-3 rounded-lg border border-dashed px-4 py-3">
+            <div className="flex items-start justify-between gap-3 rounded-control border border-dashed px-4 py-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-label text-foreground">Sample transcript loaded</p>
@@ -230,8 +230,8 @@ export function TranscriptForm({
       </form>
 
       <aside className="grid content-start gap-4">
-        <section className="rounded-xl border bg-card p-5" aria-labelledby="samples-side">
-          <h2 id="samples-side" className="text-card-title text-foreground">
+        <section className="rounded-card border bg-card p-5" aria-labelledby="samples-side">
+          <h2 id="samples-side" className="text-subheading text-foreground">
             Use a sample transcript
           </h2>
           <p className="mt-1 text-meta text-muted-foreground">Fictional conversations for trying the product.</p>
@@ -246,7 +246,7 @@ export function TranscriptForm({
                     onClick={() => loadSample(s)}
                     aria-pressed={active}
                     className={cn(
-                      "w-full rounded-lg border px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50",
+                      "w-full rounded-control border px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50",
                       active && "border-primary/40 bg-brand-subtle hover:bg-brand-subtle"
                     )}
                   >
@@ -261,11 +261,11 @@ export function TranscriptForm({
           </ul>
         </section>
 
-        <section className="rounded-xl border bg-card p-5" aria-labelledby="tips-heading">
-          <h2 id="tips-heading" className="text-card-title text-foreground">
+        <section className="rounded-card border bg-card p-5" aria-labelledby="tips-heading">
+          <h2 id="tips-heading" className="text-subheading text-foreground">
             For the best results
           </h2>
-          <ul className="mt-3 list-disc space-y-2 pl-4 text-meta text-pretty text-muted-foreground marker:text-subtle-foreground">
+          <ul className="mt-3 list-disc space-y-2 pl-4 text-meta text-pretty text-muted-foreground marker:text-muted-foreground">
             <li>Label speakers so findings can be attributed correctly.</li>
             <li>Include the whole conversation. Signals often appear in the last few minutes.</li>
             <li>Remove passwords, card numbers or other secrets before pasting.</li>

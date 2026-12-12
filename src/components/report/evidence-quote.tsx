@@ -44,7 +44,7 @@ export function EvidenceQuote({
   );
 
   const classes = cn(
-    "block w-full rounded-r-lg border-l-2 border-primary bg-muted px-4 py-3 text-left",
+    "block w-full rounded-r-control border-l-2 border-primary bg-muted px-4 py-3 text-left",
     className
   );
 

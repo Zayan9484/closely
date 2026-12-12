@@ -39,7 +39,7 @@ export function Evidence() {
               <li key={p.title} className="flex gap-3">
                 <p.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div>
-                  <h3 className="text-card-title text-foreground">{p.title}</h3>
+                  <h3 className="text-subheading text-foreground">{p.title}</h3>
                   <p className="mt-1 text-body text-pretty text-muted-foreground">{p.body}</p>
                 </div>
               </li>

@@ -11,7 +11,7 @@ export function PreviewBadge({ className }: { className?: string }) {
     <Popover>
       <PopoverTrigger
         className={cn(
-          "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md bg-warning-subtle px-2 text-caption text-warning transition-colors duration-150 outline-none hover:bg-warning-subtle/70 focus-visible:ring-2 focus-visible:ring-ring/30",
+          "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-badge bg-warning-subtle px-2 text-caption text-warning transition-colors duration-150 outline-none hover:bg-warning-subtle/70 focus-visible:ring-2 focus-visible:ring-ring/30",
           className
         )}
       >

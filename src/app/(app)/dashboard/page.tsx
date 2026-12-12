@@ -94,15 +94,15 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
         />
       </section>
 
-      <section aria-labelledby="recent-heading" className="overflow-hidden rounded-xl border bg-card">
+      <section aria-labelledby="recent-heading" className="overflow-hidden rounded-card border bg-card">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
-          <h2 id="recent-heading" className="text-card-title text-foreground">
+          <h2 id="recent-heading" className="text-subheading text-foreground">
             Recent analyses
           </h2>
           {stats.recent.length > 0 && (
             <Link
               href="/analyses"
-              className="rounded-md text-label text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/30"
+              className="rounded-badge text-label text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/30"
             >
               View all
             </Link>

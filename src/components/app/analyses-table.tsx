@@ -54,7 +54,7 @@ export function AnalysesTable({
                 <span className="text-right text-foreground tabular">
                   {a.status === "completed" ? a.buyingSignalCount : "—"}
                 </span>
-                <ChevronRight className="size-4 text-subtle-foreground" aria-hidden="true" />
+                <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
               </div>
 
               {/* Mobile */}

@@ -29,13 +29,13 @@ export function FindingCard({
   className?: string;
 }) {
   return (
-    <article className={cn("rounded-xl border bg-card p-5 sm:p-6", className)}>
+    <article className={cn("rounded-card border bg-card p-5 sm:p-6", className)}>
       <div className="flex flex-wrap items-center gap-2">
         {badges}
         <FindingBasis basis={basis} />
         {meta && <span className="ml-auto text-meta text-muted-foreground">{meta}</span>}
       </div>
-      <h3 className="mt-3 text-card-title text-foreground">{title}</h3>
+      <h3 className="mt-3 text-subheading text-foreground">{title}</h3>
       {explanation && <p className="prose-measure mt-1 text-body text-pretty text-muted-foreground">{explanation}</p>}
       {evidence.length > 0 && (
         <div className="mt-4 space-y-3">

@@ -70,7 +70,7 @@ export function PasswordField(props: Omit<FormFieldProps, "type" | "endAdornment
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+          className="flex size-8 items-center justify-center rounded-badge text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
         >
