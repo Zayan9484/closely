@@ -2,12 +2,12 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-/** Cards are border-only surfaces: no shadow, 8px radius, 20px padding. */
+/** Cards: white surface, hairline border, soft card shadow, 12px radius, 20px padding. */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
-      className={cn("flex flex-col rounded-card border bg-card text-foreground", className)}
+      className={cn("flex flex-col rounded-card border bg-card text-foreground shadow-card", className)}
       {...props}
     />
   )
@@ -27,7 +27,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-title" className={cn("text-subheading text-foreground", className)} {...props} />
+  return <div data-slot="card-title" className={cn("text-heading text-foreground", className)} {...props} />
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"div">) {

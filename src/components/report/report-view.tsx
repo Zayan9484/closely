@@ -153,7 +153,7 @@ export function ReportView({ analysisId, isSample, result, turns }: Props) {
         )}
 
         <Tabs value={tab} onValueChange={(v) => openTab(v)} className="gap-6">
-          <div ref={tabsRef} className="scroll-mt-16 lg:scroll-mt-6">
+          <div ref={tabsRef} className="sticky top-14 z-20 -mx-5 scroll-mt-14 bg-background/90 px-5 backdrop-blur-xl lg:top-16 lg:-mx-10 lg:scroll-mt-16 lg:px-10">
             <TabsList aria-label="Report sections">
               {tabList.map((t) => (
                 <TabsTrigger key={t.id} value={t.id}>

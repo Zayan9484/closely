@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Menu } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense, useState, useSyncExternalStore } from "react";
+import { useTheme } from "next-themes";
+import { ChevronRight, Menu, Moon, Plus, Sun } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
 import { AppNav } from "@/components/app/app-nav";
@@ -16,37 +19,117 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-/** 52px top bar below 1024px: logo, preview marker, menu. */
+type Crumb = { label: string; href?: string };
+
+function crumbsFor(pathname: string): Crumb[] {
+  if (pathname === "/dashboard") return [{ label: "Dashboard" }];
+  if (pathname === "/analyses") return [{ label: "Analyses" }];
+  if (pathname === "/analyses/new") return [{ label: "Analyses", href: "/analyses" }, { label: "New analysis" }];
+  if (pathname.startsWith("/analyses/")) return [{ label: "Analyses", href: "/analyses" }, { label: "Report" }];
+  if (pathname === "/billing") return [{ label: "Account" }, { label: "Billing" }];
+  if (pathname === "/settings") return [{ label: "Account" }, { label: "Settings" }];
+  return [];
+}
+
+function Breadcrumbs() {
+  const crumbs = crumbsFor(usePathname() ?? "");
+  return (
+    <nav aria-label="Breadcrumb">
+      <ol className="flex items-center gap-1.5 text-label">
+        <li>
+          <Link href="/dashboard" className="rounded-badge text-muted-foreground transition-colors hover:text-foreground">
+            Workspace
+          </Link>
+        </li>
+        {crumbs.map((c, i) => (
+          <li key={`${c.label}-${i}`} className="flex items-center gap-1.5">
+            <ChevronRight className="size-3.5 text-tertiary-foreground" aria-hidden="true" />
+            {c.href ? (
+              <Link href={c.href} className="rounded-badge text-muted-foreground transition-colors hover:text-foreground">
+                {c.label}
+              </Link>
+            ) : (
+              <span className={i === crumbs.length - 1 ? "text-foreground" : "text-muted-foreground"} aria-current={i === crumbs.length - 1 ? "page" : undefined}>
+                {c.label}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+const noopSubscribe = () => () => {};
+
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const dark = mounted && resolvedTheme === "dark";
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      className="text-muted-foreground"
+    >
+      {dark ? <Sun /> : <Moon />}
+    </Button>
+  );
+}
+
+/**
+ * Top bar. ≥1024px: breadcrumbs, preview marker, theme toggle and the
+ * primary "New analysis" action. Below: logo, preview marker and the menu.
+ */
 export function AppTopbar({
   isPreview,
   accountSlot,
 }: {
   isPreview: boolean;
-  /** Usage line + account row, rendered at the bottom of the sheet. */
+  /** Usage card + account row, rendered at the bottom of the sheet. */
   accountSlot: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-3 border-b bg-background px-5 lg:hidden">
-      <Logo href="/dashboard" size="sm" />
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-background/85 px-5 backdrop-blur-xl lg:h-16 lg:px-10">
+      <div className="lg:hidden">
+        <Logo href="/dashboard" size="sm" />
+      </div>
+      <div className="hidden lg:block">
+        <Suspense fallback={null}>
+          <Breadcrumbs />
+        </Suspense>
+      </div>
+
       <div className="flex items-center gap-2">
         {isPreview && <PreviewBadge />}
+        <div className="hidden items-center gap-2 lg:flex">
+          <ThemeToggle />
+          <Button asChild>
+            <Link href="/analyses/new">
+              <Plus data-icon="inline-start" />
+              New analysis
+            </Link>
+          </Button>
+        </div>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Open navigation" className="-mr-1.5">
+            <Button variant="ghost" size="icon-sm" aria-label="Open navigation" className="-mr-1.5 lg:hidden">
               <Menu />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 bg-background p-0">
-            <SheetHeader className="h-13 justify-center border-b px-5">
+          <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 bg-card p-0">
+            <SheetHeader className="h-14 justify-center border-b px-5">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <SheetDescription className="sr-only">App navigation and account</SheetDescription>
               <Logo href="/dashboard" size="sm" />
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto px-2.5 pt-3">
+            <div className="flex-1 overflow-y-auto px-3 pt-5">
               <AppNav onNavigate={() => setOpen(false)} />
             </div>
-            <div className="space-y-4 px-2.5 pt-4 pb-3">{accountSlot}</div>
+            <div className="space-y-3 border-t p-3">{accountSlot}</div>
           </SheetContent>
         </Sheet>
       </div>

@@ -11,7 +11,8 @@ Closely is a SaaS platform for sales conversation intelligence. It analyzes sale
 | 1 — Foundation | Next.js app, design system, landing page, auth screens, app shell & dashboard | ✅ Done |
 | 1.5 — Design refinement | Geist + neutral palette with teal accent, component pass, dashboard hierarchy, validation timing | ✅ Done |
 | 2 — Core | Supabase auth & data, transcript submission, AI analysis, reports | ✅ Done |
-| Rebrand | CallProof → Closely, new logo and icons, design system v2 | On `design/closely-v2` |
+| Rebrand | CallProof → Closely, new logo and icons, design system v2 | ✅ Done |
+| Revamp | Design system v3, new landing page, split auth screens, app shell with breadcrumbs, redesigned dashboard | On `design/revamp` |
 | 3 — Monetization | Plans, credit tracking, upgrade flows, Stripe test mode | Not started |
 | 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
 
@@ -21,7 +22,7 @@ The app runs in **preview mode** with fictional sample data, marked by a small "
 
 - Next.js 16 (App Router, Cache Components, Turbopack)
 - React 19, TypeScript
-- Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Inter (with Geist Mono for turn IDs)
+- Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Plus Jakarta Sans for display type, Inter for UI text, Geist Mono for turn IDs and eyebrow labels
 - next-themes (light / dark / system)
 - Claude via the official Anthropic SDK (`@anthropic-ai/sdk`): Claude Opus 5.5 lead strategist over Claude Sonnet 5.5 sub-agents
 
@@ -217,48 +218,47 @@ scripts/                  node:test unit tests, fixtures runner, RLS check
 
 - **Name:** Closely. **Tagline:** "Turn Every Conversation Into an Opportunity." Both live in `src/config/site.ts`.
 - **Mark:** three shapes in a 24×30 viewBox. The geometry is final; don't redraw or round it. `src/components/brand/logo.tsx` inlines it with `fill="currentColor"`, so it follows the foreground colour (it's never teal).
-- **Lockup:** `<Logo size="sm|md|lg" />` (text 16/18/19px, mark 18/21/22px, gap 8/9/10px; mark ≈ 1.15× the text, gap ≈ 0.5×). The wordmark is Inter 650 at −0.03em. `markOnly` renders the mark alone. Use `lg` in the landing header, `md` on auth and 404, and `sm` in the sidebar, mobile bar and footer.
-- **Landing photo:** `public/images/landing-video-call.jpg`, from Unsplash (photo `HJgaV1qjHS0`), free under the Unsplash License. Attribution isn't required.
-- **Source files:** `brand-assets/` (SVG with metadata stripped; PNG/ICO re-saved as pixels only). Served copies: `src/app/icon.svg` (switches colour with `prefers-color-scheme`), `src/app/favicon.ico`, `src/app/apple-icon.png`, `public/icon-512.png`. The manifest is `src/app/manifest.ts` (theme `#FAFAF9`).
+- **Lockup:** `<Logo size="sm|md|lg" />` (text 16/18/19px, mark 18/21/22px, gap 8/9/10px; mark ≈ 1.15× the text, gap ≈ 0.5×). The wordmark is Plus Jakarta Sans 700 at −0.03em. `markOnly` renders the mark alone. Use `lg` in the landing header, `md` on auth and 404, and `sm` in the sidebar, mobile bar and footer.
+- **Landing photo:** `public/images/landing-video-call.jpg`, from Unsplash (photo `HJgaV1qjHS0`), free under the Unsplash License. Attribution isn't required. It appears in the Coaching section; every other landing visual is built from the real report components and the fictional sample reports (`src/components/marketing/mock.tsx`, `hero-visual.tsx`, `feature-blocks.tsx`).
+- **Source files:** `brand-assets/` (SVG with metadata stripped; PNG/ICO re-saved as pixels only). Served copies: `src/app/icon.svg` (switches colour with `prefers-color-scheme`), `src/app/favicon.ico`, `src/app/apple-icon.png`, `public/icon-512.png`. The manifest is `src/app/manifest.ts` (theme `#F7F8FA`).
 
-## Design system (v2)
+## Design system (v3)
 
-All colours, type sizes, radii and shadows live in `src/app/globals.css`. Components use tokens only: no hex values, Tailwind palette classes, default text sizes or direct font weights.
+All colours, type sizes, radii and shadows live in `src/app/globals.css`. Components use tokens only: no hex values, Tailwind palette classes, default text sizes or direct font weights. Every custom text, radius and shadow class must also be listed in `src/lib/utils.ts` (see `cn()` below).
 
-- **Font:** Inter via `next/font/google`, variable with the optical-size axis, so UI text uses the text cut and headlines get the tighter display cut automatically. Letter-spacing follows Inter's size-based recommendation (from −0.028em on the display size to 0 on captions). Weights 400/500/600 (650 for the wordmark). Geist Mono (`text-mono-meta`, 12px) is used only for transcript turn IDs.
+- **Fonts:** Plus Jakarta Sans (`--font-display`, weights 500–800) sets display type, titles, metrics and the wordmark. Inter (variable, optical sizing) sets everything else. Geist Mono sets transcript turn IDs (`text-mono-meta`) and eyebrow labels (`text-eyebrow`, uppercase).
 - **Type scale:** each class sets size, line height, weight and tracking.
 
-  | Class | Size | Weight | Notes |
+  | Class | Size | Font / weight | Notes |
   | --- | --- | --- | --- |
-  | `text-display` | 52/56 (36/40 mobile) | 600 | −0.04em, landing hero |
-  | `text-headline` | 32/38 (26/32 mobile) | 600 | −0.03em, landing sections, 404 |
-  | `text-title` | 22/28 | 600 | Page titles |
-  | `text-title-sm` | 20/28 | 600 | Auth card titles |
-  | `text-heading` | 15/22 | 500 | Section titles |
-  | `text-subheading` | 14/20 | 500 | Card and finding titles |
-  | `text-body` | 14/22 | 400 | |
-  | `text-prose` | 15/26 | 400 | Report prose, with `.prose-measure` (66ch) |
-  | `text-label` | 13/18 | 500 | |
-  | `text-meta` | 13/18 | 400 | |
-  | `text-caption` | 12/16 | 500 | +0.01em, never uppercase |
-  | `text-metric` | 28/32 | 500 | −0.03em, tabular |
-  | `text-button` / `text-button-lg` | 13/20 / 14/20 | 500 | |
+  | `text-display` | 64/68 (56/60 tablet, 40/44 mobile) | Jakarta 700 | Landing hero |
+  | `text-headline` | 40/46 (30/36 mobile) | Jakarta 700 | Landing sections, 404 |
+  | `text-title` | 24/30 | Jakarta 700 | Page titles |
+  | `text-title-sm` | 20/28 | Jakarta 700 | |
+  | `text-card-title` | 17/24 | Jakarta 650 | Card and plan titles |
+  | `text-metric` / `-sm` / `-xl` | 30/36 · 22/28 · 40/40 | Jakarta 700 | Tabular numbers |
+  | `text-lead` | 19/30 (17/28 mobile) | Inter 400 | Landing subheads |
+  | `text-eyebrow` | 12/16 | Mono 500 | Uppercase section labels |
+  | `text-heading` | 15/22 | Inter 600 | Section and card headers |
+  | `text-subheading` | 14/20 | Inter 600 | Finding and list titles |
+  | `text-body` / `text-prose` | 14/22 · 15/26 | Inter 400 | |
+  | `text-label` / `text-meta` | 13/18 | Inter 500 / 400 | |
+  | `text-caption` | 12/16 | Inter 500 | |
+  | `text-button` / `text-button-lg` | 13/20 · 15/20 | Inter 550 | |
 - **Colour (light / dark):**
-  - Neutrals: background `#FAFAF9` / `#0B0B0B`; card `#FFFFFF` / `#111111`; foreground `#191919` / `#EDEDED`; border `#EAEAEA` / `#222222`.
-  - Primary buttons are foreground-coloured (`#191919` with white text; `#EDEDED` with `#111111` text in dark mode).
-  - Teal `brand` (`#0D9488` / `#14B8A6`) is for non-text marks only: focus ring, active-nav bar, evidence rule, score and usage bars. Text links use `brand-text` (`#0F766E` / `#2DD4BF`). Aim for at most about three teal elements per screen.
-  - `success`, `warning` and `destructive` (each with `-subtle`) appear only on small badges, 6px dots (`<Dot />`, `<DotLabel />`) and thin bars. There are no coloured card backgrounds and no gradients or glows.
-- **Contrast (AA), deliberate deviations from the spec values:**
-  - `muted-foreground` is `#707070`, not `#737373`, so it passes on `muted` surfaces.
-  - `tertiary-foreground` (`#A3A3A3` / `#6B6B6B`) is for disabled text only. Placeholders use `muted-foreground`.
-  - Small destructive text on `destructive-subtle` uses `destructive-text` (`#B91C1C`).
-- **Shape and depth:** radii are badges 4px, buttons/inputs 6px, cards 8px, dialogs 10px (`rounded-badge`, `rounded-control`, `rounded-card`, `rounded-dialog`). Cards have no shadow; popovers use `shadow-popover` and dialogs `shadow-dialog`. Avoid box-in-box: inside a card, separate content with spacing and dividers.
-- **Spacing and sizing:**
-  - Page padding is 40px desktop / 20px mobile, with content max 1120px.
-  - Spacing is 40px between sections, 16px between related blocks and between form fields; card padding is 20px.
-  - Buttons are 30/34/40px tall and inputs 36px (40px on auth screens).
-  - The sidebar is 232px with 32px rows; the mobile top bar is 52px.
-- **Motion:** 120–150ms, colour and opacity only. `prefers-reduced-motion` is respected.
+  - Neutrals are cool slate: background `#F7F8FA` / `#0A0D13`, card white / `#11151C`, foreground `#111827`, border `#E4E7EC`, `border-strong` `#D0D5DD`.
+  - Primary buttons are deep teal `#0F766E` with white text (5.5:1); in dark mode `#2DD4BF` with dark text. `brand` (`#0D9488`) marks focus rings, active nav, tab underlines and bars; `brand-text` is for links.
+  - Decorative partner hues `indigo`, `violet` and `sky` (each with `-subtle`) tint icon tiles, monograms and hero glows only.
+  - `ink` (`#0B1120`) with `ink-raised`, `ink-border`, `ink-foreground` and `ink-muted` is the inverse surface for the landing proof band, the final CTA and the auth panel.
+  - `success`, `warning` and `destructive` (each with `-subtle`) mark status: badges, dots, pills and thin bars.
+- **Shape and depth:** radii are badges 6px, controls 8px, cards 12px, dialogs 16px, panels 20px (`rounded-panel`, for landing stages, app windows and the dashboard banner). Shadows: `shadow-xs` (secondary buttons), `shadow-card` (every card), `shadow-card-hover`, `shadow-float` (menus, floating product cards), `shadow-popover`, `shadow-dialog`, `shadow-button`.
+- **Backgrounds:** `bg-grid`, `bg-grid-ink` and `bg-dots` patterns, faded with `mask-fade-radial` or `mask-fade-b`, plus blurred brand/indigo glows. `text-gradient-brand` is used once, on the hero headline.
+- **Layout:**
+  - Landing content is max 1240px with 32px side padding; sections are 96–128px apart.
+  - The app sidebar is 256px (white, grouped Workspace / Account navigation, usage card, account menu). The top bar is 64px on desktop (breadcrumbs, preview badge, theme toggle, New analysis) and 56px on mobile.
+  - Page padding is 40px desktop / 20px mobile, content max 1200px. Card padding is 20–24px.
+  - The report's tab bar sticks under the top bar.
+- **Motion:** 150–200ms colour, shadow and transform transitions; floating hero cards drift slowly (`animate-float`). `prefers-reduced-motion` turns all of it off.
 - **Validation timing:** no errors before the first submit. After a failed submit, fields re-validate on change and on blur (`src/hooks/use-form-validation.ts`).
 - **`cn()`:** always import from `@/lib/utils`. It's configured to know the custom type scale, radii and shadows; the bare `cn` package would drop `text-caption` when merged with a colour class. shadcn's CLI writes `import { cn } from "cn"` into new components, so change that import after `shadcn add`.
 - **Report components** (`src/components/report/`):

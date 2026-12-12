@@ -13,7 +13,7 @@ import { getPlan } from "@/lib/plans";
 export function UpgradePrompt({ usage }: { usage: UsageSummary }) {
   const plan = getPlan(usage.planId);
   return (
-    <div className="rounded-card border bg-card">
+    <div className="rounded-card border bg-card shadow-card">
       <EmptyState
         title={`You've used ${usage.used} of ${usage.limit} ${plan.name.toLowerCase()} analyses this month`}
         description={`Your limit resets on ${formatShortDate(usage.resetsAt)}. Paid plans are coming soon. Your existing reports stay available.`}

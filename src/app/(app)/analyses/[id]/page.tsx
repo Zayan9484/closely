@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Loader2, RotateCcw } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, Loader2, RotateCcw } from "lucide-react";
 
 import { EmptyState } from "@/components/app/empty-state";
-import { PreviewBadge } from "@/components/app/preview-badge";
+import { SyntheticBadge } from "@/components/shared/synthetic-badge";
 import { AutoRefresh } from "@/components/report/auto-refresh";
 import { CopyEmailButton, DeleteAnalysisButton } from "@/components/report/report-actions";
 import { ReportView } from "@/components/report/report-view";
@@ -15,7 +15,6 @@ import { preprocessTranscript } from "@/lib/ai/preprocess";
 import { getAnalysis } from "@/lib/data";
 import type { AnalysisDetail } from "@/lib/data/types";
 import { formatDate } from "@/lib/dates";
-import { isPreviewMode } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "Analysis report" };
 
@@ -69,23 +68,41 @@ async function Report({ params }: { params: PageProps<"/analyses/[id]">["params"
 }
 
 function ReportHeader({ analysis }: { analysis: AnalysisDetail }) {
-  const meta = [
-    analysis.prospectCompany,
-    formatDate(analysis.createdAt),
-    analysis.isSample ? "Sample report · fictional conversation" : null,
-  ]
+  const hasActions = Boolean(analysis.result) || !analysis.isSample;
+  const initials = (analysis.prospectCompany ?? analysis.title)
+    .split(/\s+/)
     .filter(Boolean)
-    .join(" · ");
-  const hasActions = Boolean(analysis.result) || !analysis.isSample || isPreviewMode();
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
   return (
-    <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <h1 className="text-title text-foreground">{analysis.title}</h1>
-        <p className="mt-1.5 text-meta text-muted-foreground">{meta}</p>
+    <header className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-4">
+        <span
+          className="hidden size-14 shrink-0 items-center justify-center rounded-card bg-gradient-to-br from-brand to-indigo font-display text-heading font-bold text-primary-foreground shadow-button sm:flex dark:text-background"
+          aria-hidden="true"
+        >
+          {initials || "?"}
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-title text-foreground">{analysis.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta text-muted-foreground">
+            {analysis.prospectCompany && (
+              <span className="inline-flex items-center gap-1.5">
+                <Building2 className="size-3.5" aria-hidden="true" />
+                {analysis.prospectCompany}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="size-3.5" aria-hidden="true" />
+              {formatDate(analysis.createdAt)}
+            </span>
+            {analysis.isSample && <SyntheticBadge label="Sample report · fictional conversation" />}
+          </div>
+        </div>
       </div>
       {hasActions && (
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isPreviewMode() && <PreviewBadge className="hidden lg:inline-flex" />}
           {analysis.result && (
             <CopyEmailButton subject={analysis.result.follow_up_email.subject} body={analysis.result.follow_up_email.body} />
           )}
@@ -111,7 +128,7 @@ function ProcessingState() {
 
 function FailedState({ analysis }: { analysis: AnalysisDetail }) {
   return (
-    <div className="rounded-card border bg-card">
+    <div className="rounded-card border bg-card shadow-card">
       <EmptyState
         title="This analysis didn't finish"
         description={analysis.errorMessage ?? "Something went wrong. No credit was used."}
