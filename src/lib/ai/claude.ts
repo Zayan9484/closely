@@ -1,5 +1,9 @@
 import "server-only";
 
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
@@ -71,10 +75,24 @@ export function agentConfig(agent: AgentName): AgentConfig {
   return { model, effort, fallback: fallbackSetting !== "off" && FALLBACK_MODELS.has(model) };
 }
 
+/**
+ * True when the SDK can find a sign-in profile (`ant auth login`) for local
+ * development. Deployed servers use ANTHROPIC_API_KEY.
+ */
+function hasCliProfile(): boolean {
+  if (process.env.ANTHROPIC_PROFILE) return true;
+  const dir = process.env.ANTHROPIC_CONFIG_DIR ?? join(homedir(), ".config", "anthropic");
+  try {
+    return existsSync(dir);
+  } catch {
+    return false;
+  }
+}
+
 /** Describes what's wrong with the Claude env config, or null if it's usable. Never includes values. */
 export function claudeConfigProblem(): string | null {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key && !process.env.ANTHROPIC_AUTH_TOKEN) return "ANTHROPIC_API_KEY is not set";
+  if (!key && !process.env.ANTHROPIC_AUTH_TOKEN && !hasCliProfile()) return "ANTHROPIC_API_KEY is not set";
   if (key && (key !== key.trim() || /^["']|["']$/.test(key))) return "ANTHROPIC_API_KEY has surrounding whitespace or quotes";
   for (const agent of ["deal", "coach", "dynamics"] as const) {
     const { model, effort } = agentConfig(agent);

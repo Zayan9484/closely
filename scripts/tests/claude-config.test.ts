@@ -19,6 +19,8 @@ const VARS = [
   "CLAUDE_EFFORT_DYNAMICS",
   "CLAUDE_MAX_RETRIES",
   "CLAUDE_REFUSAL_FALLBACK",
+  "ANTHROPIC_PROFILE",
+  "ANTHROPIC_CONFIG_DIR",
 ];
 
 /** Runs fn with exactly these Claude-related env vars set (all others cleared). */
@@ -67,7 +69,8 @@ test("the refusal fallback can be turned off", () => {
 });
 
 test("config problems name the variable, never its value", () => {
-  withEnv({}, () => assert.equal(claudeConfigProblem(), "ANTHROPIC_API_KEY is not set"));
+  withEnv({ ANTHROPIC_CONFIG_DIR: "/nonexistent/closely-test" }, () => assert.equal(claudeConfigProblem(), "ANTHROPIC_API_KEY is not set"));
+  withEnv({ ANTHROPIC_PROFILE: "work" }, () => assert.equal(claudeConfigProblem(), null, "an ant auth profile is enough locally"));
   withEnv({ ANTHROPIC_API_KEY: "secret-value", CLAUDE_MODEL_DEAL: "CLAUDE_MODEL_DEAL=claude-sonnet-5-5" }, () => {
     const p = claudeConfigProblem() ?? "";
     assert.match(p, /CLAUDE_MODEL_DEAL is malformed.*repeated/);
