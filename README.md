@@ -9,7 +9,7 @@ CallProof is a SaaS platform for sales conversation intelligence. It analyzes sa
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | 1 — Foundation | Next.js app, design system, landing page, auth screens, app shell & dashboard | ✅ Done |
-| 1.5 — Design refinement | Manrope + petrol-teal tokens, component pass, dashboard hierarchy, validation timing | ✅ Done |
+| 1.5 — Design refinement | Geist + neutral palette with teal accent, component pass, dashboard hierarchy, validation timing | ✅ Done |
 | 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | Built — Phase C live checks pending (see below) |
 | 3 — Monetization | Plans, credit tracking, upgrade flows, Stripe test mode | Not started |
 | 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
@@ -20,7 +20,7 @@ The app runs in **preview mode** with fictional sample data, marked by a small "
 
 - Next.js 16 (App Router, Cache Components, Turbopack)
 - React 19, TypeScript
-- Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Manrope
+- Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Geist
 - next-themes (light / dark / system)
 
 ## Getting started
@@ -144,9 +144,10 @@ scripts/                  node:test unit tests, fixtures runner, RLS check
 
 All colours, type sizes, radii and shadows live in `src/app/globals.css`. Components use tokens only: no hex values or Tailwind palette classes (`bg-white`, `text-gray-500`, …).
 
-- **Font:** Manrope (`next/font/google`). Geist Mono only for timestamps, transcript turn IDs and keyboard hints. Weights 400/500/600 in the app; 700 only for the landing hero and the wordmark.
-- **Colour:** warm neutrals + one accent, petrol teal (`primary`). Teal is reserved for primary buttons, links, the active nav item, focus rings, the logo mark and the evidence-quote rule. Semantic tokens (`success`, `warning`, `destructive` + `-subtle`) appear only as small badges, icons and thin indicators.
-- **Type scale:** `text-display`, `text-landing-h2`, `text-page-title`, `text-section-title`, `text-card-title`, `text-body`, `text-body-lg`, `text-label`, `text-meta`, `text-caption`, `text-metric`, `text-button`. Each sets size, line height, tracking and weight.
+- **Font:** Geist (`next/font/google`). Geist Mono only for transcript turn IDs, timestamps and keyboard hints. Weights 400/500/600 everywhere; only the wordmark is bold.
+- **Colour:** cool, untinted neutrals (zinc-like greys on `#FAFAFA`; `#0A0A0B` in dark) with one teal accent (`primary`, `#0F766E`; `#3FA7AE` with dark text in dark mode). Teal is reserved for primary buttons, links, the active nav item, focus rings, the logo mark and the evidence-quote rule. Semantic tokens (`success`, `warning`, `destructive` + `-subtle`) appear only as small badges, icons and thin indicators. `destructive-text` (`#B91C1C`) is used for small text on `destructive-subtle`, where `#DC2626` falls below AA.
+- **Contrast:** body and secondary text meet WCAG AA in both themes. `subtle-foreground` passes on `background` and `card` only; on `muted`/`accent` surfaces use `muted-foreground`.
+- **Type scale:** `text-display` (56/60, 600, −0.035em, landing hero), `text-landing-h2`, `text-page-title` (24/32), `text-section-title` (16/24), `text-card-title` (14/20), `text-body` (14/22), `text-prose` (15/24, report prose, with `.prose-measure` = 68ch), `text-body-lg` (landing copy), `text-label` (13/20, 500), `text-meta` (13/20), `text-caption` (12/16, 500), `text-metric` (28/32, tabular), `text-button` (14/20, 500). Each sets size, line height, tracking and weight.
 - **Surfaces:** cards are border-only (`rounded-xl border bg-card`), no shadows. Only popovers and dialogs have elevation (`shadow-popover`, `shadow-dialog`).
 - **`cn()`:** always import from `@/lib/utils`. It's configured to know the custom type scale; the bare `cn` package would drop `text-caption` when merged with a colour class. shadcn's CLI writes `import { cn } from "cn"` into new components, so change that import after `shadcn add`.
 - **Report components** (`src/components/report/`): `EvidenceQuote`, `FindingBasis` (Stated vs Inferred), `InterestScore`/`InterestBadge` (0–100; Low 0–39, Medium 40–69, High 70–100, bands in `src/lib/interest.ts`), `FindingCard`.

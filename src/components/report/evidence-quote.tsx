@@ -31,11 +31,11 @@ export function EvidenceQuote({
     <>
       <span className="flex items-center gap-2">
         <span className="text-caption font-semibold text-foreground">{speaker}</span>
-        {turnId && <span className="font-mono text-caption text-subtle-foreground">{turnId}</span>}
+        {turnId && <span className="font-mono text-caption font-normal text-muted-foreground">{turnId}</span>}
       </span>
-      <q className="mt-1 block text-body text-foreground before:content-['“'] after:content-['”']">{quote}</q>
+      <q className="mt-1.5 block text-body text-foreground before:content-['“'] after:content-['”']">{quote}</q>
       {verified && (
-        <span className="mt-1.5 flex items-center gap-1 text-caption text-subtle-foreground">
+        <span className="mt-2 flex items-center gap-1 text-caption font-normal text-muted-foreground">
           <CircleCheck className="size-3.5" aria-hidden="true" />
           Verified in transcript
         </span>
@@ -44,7 +44,7 @@ export function EvidenceQuote({
   );
 
   const classes = cn(
-    "block w-full rounded-r-lg border-l-2 border-primary bg-muted/60 px-4 py-3 text-left",
+    "block w-full rounded-r-lg border-l-2 border-primary bg-muted px-4 py-3 text-left",
     className
   );
 
@@ -55,7 +55,7 @@ export function EvidenceQuote({
         onClick={onSelect}
         className={cn(
           classes,
-          "transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+          "transition-colors duration-150 hover:bg-brand-subtle focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
         )}
       >
         {body}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, CircleCheck, Copy, Info, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import { EvidenceQuote } from "@/components/report/evidence-quote";
 import { FindingCard } from "@/components/report/finding-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -39,7 +40,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 space-y-3">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 space-y-4">
       <h2 id={`${id}-title`} className="flex items-center gap-2 text-section-title text-foreground">
         {title}
         {count !== undefined && <span className="text-body font-normal text-muted-foreground tabular">{count}</span>}
@@ -110,7 +111,7 @@ export function ReportView({ result, turns }: Props) {
   const { meta } = result;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       {(quality.transcript_quality !== "good" || !quality.speaker_labels_detected) && (
         <Alert variant={quality.transcript_quality === "poor" ? "warning" : "default"}>
           <TriangleAlert aria-hidden="true" />
@@ -131,27 +132,26 @@ export function ReportView({ result, turns }: Props) {
       )}
 
       <Section id="summary" title="Summary">
-        <div className="rounded-xl border bg-card p-5">
-          <p className="prose-measure text-body-lg text-pretty text-foreground">{result.summary}</p>
-          <p className="prose-measure mt-3 text-body text-pretty text-muted-foreground">
-            <span className="font-semibold text-foreground">Interest: </span>
-            {result.interest.rationale}
-          </p>
-          {result.interest.evidence.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {result.interest.evidence.map((e, i) => (
-                <button
-                  key={`${e.turn_id}-${i}`}
-                  type="button"
-                  onClick={() => showTurn(e.turn_id)}
-                  className="rounded-md border bg-muted/50 px-2 py-1 text-left text-meta text-foreground transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
-                >
-                  <span className="mr-1.5 font-mono text-caption text-subtle-foreground">{e.turn_id}</span>
-                  &ldquo;{e.quote}&rdquo;
-                </button>
-              ))}
-            </div>
-          )}
+        <div className="rounded-xl border bg-card p-5 sm:p-6">
+          <p className="prose-measure text-prose text-pretty text-foreground">{result.summary}</p>
+          <div className="mt-5 border-t pt-5">
+            <h3 className="text-card-title text-foreground">Why this interest score</h3>
+            <p className="prose-measure mt-1 text-prose text-pretty text-muted-foreground">{result.interest.rationale}</p>
+            {result.interest.evidence.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {result.interest.evidence.map((e, i) => (
+                  <EvidenceQuote
+                    key={`${e.turn_id}-${i}`}
+                    speaker={e.speaker}
+                    turnId={e.turn_id}
+                    quote={e.quote}
+                    verified
+                    onSelect={() => showTurn(e.turn_id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </Section>
 
@@ -183,7 +183,7 @@ export function ReportView({ result, turns }: Props) {
 
       <Section id="buying-signals" title="Buying signals" count={result.buying_signals.length}>
         {result.buying_signals.length ? (
-          <div className="grid gap-3">
+          <div className="grid gap-4">
             {result.buying_signals.map((f, i) => (
               <FindingCard
                 key={i}
@@ -199,7 +199,7 @@ export function ReportView({ result, turns }: Props) {
 
       <Section id="objections" title="Objections" count={result.objections.length}>
         {result.objections.length ? (
-          <div className="grid gap-3">
+          <div className="grid gap-4">
             {result.objections.map((f, i) => (
               <FindingCard
                 key={i}
@@ -220,7 +220,7 @@ export function ReportView({ result, turns }: Props) {
 
       <Section id="pain-points" title="Pain points & needs" count={needsAndPains.length}>
         {needsAndPains.length ? (
-          <div className="grid gap-3">
+          <div className="grid gap-4">
             {result.pain_points.map((f, i) => (
               <FindingCard key={`p${i}`} {...findingProps(f)} badges={<Badge variant="neutral">Pain point</Badge>} />
             ))}
@@ -235,7 +235,7 @@ export function ReportView({ result, turns }: Props) {
 
       <Section id="missed-opportunities" title="Missed opportunities" count={result.missed_opportunities.length}>
         {result.missed_opportunities.length ? (
-          <div className="grid gap-3">
+          <div className="grid gap-4">
             {result.missed_opportunities.map((f, i) => (
               <FindingCard key={i} {...findingProps(f)}>
                 <p className="prose-measure mt-3 text-body text-pretty text-foreground">
@@ -252,7 +252,7 @@ export function ReportView({ result, turns }: Props) {
 
       <Section id="competitors" title="Competitor mentions" count={result.competitor_mentions.length}>
         {result.competitor_mentions.length ? (
-          <div className="grid gap-3">
+          <div className="grid gap-4">
             {result.competitor_mentions.map((c, i) => (
               <FindingCard
                 key={i}
@@ -272,7 +272,7 @@ export function ReportView({ result, turns }: Props) {
 
       <Section id="rep-performance" title="Rep performance">
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-3">
+          <div className="space-y-4">
             <h3 className="text-card-title text-foreground">Strengths</h3>
             {result.rep_performance.strengths.length ? (
               result.rep_performance.strengths.map((f, i) => <FindingCard key={i} {...findingProps(f)} />)
@@ -280,7 +280,7 @@ export function ReportView({ result, turns }: Props) {
               <Empty>No specific strengths were identified.</Empty>
             )}
           </div>
-          <div className="space-y-3">
+          <div className="space-y-4">
             <h3 className="text-card-title text-foreground">To improve</h3>
             {result.rep_performance.improvements.length ? (
               result.rep_performance.improvements.map((f, i) => <FindingCard key={i} {...findingProps(f)} />)
@@ -303,7 +303,7 @@ export function ReportView({ result, turns }: Props) {
               Copy email
             </Button>
           </div>
-          <p className="prose-measure px-5 py-4 text-body whitespace-pre-line text-foreground">{result.follow_up_email.body}</p>
+          <p className="prose-measure px-5 py-5 text-prose whitespace-pre-line text-foreground sm:px-6">{result.follow_up_email.body}</p>
         </div>
         <p className="text-meta text-muted-foreground">Review before sending. It only references what was discussed.</p>
       </Section>
@@ -341,7 +341,7 @@ export function ReportView({ result, turns }: Props) {
                     highlighted === t.id && "bg-brand-subtle"
                   )}
                 >
-                  <span className="pt-0.5 font-mono text-caption text-subtle-foreground">{t.id}</span>
+                  <span className="pt-0.5 font-mono text-caption font-normal text-muted-foreground">{t.id}</span>
                   <p className="text-body text-foreground">
                     <span className="font-semibold">{t.speaker}: </span>
                     {t.text}

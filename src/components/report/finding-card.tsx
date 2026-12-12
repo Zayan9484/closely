@@ -29,7 +29,7 @@ export function FindingCard({
   className?: string;
 }) {
   return (
-    <article className={cn("rounded-xl border bg-card p-5", className)}>
+    <article className={cn("rounded-xl border bg-card p-5 sm:p-6", className)}>
       <div className="flex flex-wrap items-center gap-2">
         {badges}
         <FindingBasis basis={basis} />
@@ -38,7 +38,7 @@ export function FindingCard({
       <h3 className="mt-3 text-card-title text-foreground">{title}</h3>
       {explanation && <p className="prose-measure mt-1 text-body text-pretty text-muted-foreground">{explanation}</p>}
       {evidence.length > 0 && (
-        <div className="mt-3 space-y-2">
+        <div className="mt-4 space-y-3">
           {evidence.map((e, i) => (
             <EvidenceQuote
               key={`${e.turnId}-${i}`}

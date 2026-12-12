@@ -7,7 +7,7 @@ import { ArrowLeft, CircleAlert, Loader2, RotateCcw } from "lucide-react";
 import { EmptyState } from "@/components/app/empty-state";
 import { PreviewBadge } from "@/components/app/preview-badge";
 import { AutoRefresh } from "@/components/report/auto-refresh";
-import { InterestScore } from "@/components/report/interest-score";
+import { InterestBar, InterestMetric } from "@/components/report/interest-score";
 import { CopyEmailButton, DeleteAnalysisButton } from "@/components/report/report-actions";
 import { ReportView } from "@/components/report/report-view";
 import { Badge } from "@/components/ui/badge";
@@ -56,24 +56,33 @@ async function Report({ params }: { params: PageProps<"/analyses/[id]">["params"
 
 function ReportHeader({ analysis }: { analysis: AnalysisDetail }) {
   const meta = [analysis.prospectCompany, formatDate(analysis.createdAt)].filter(Boolean).join(" · ");
+  const score = analysis.result?.interest.score;
+  const hasBadges = analysis.isSample || isPreviewMode();
+  const hasActions = Boolean(analysis.result) || !analysis.isSample;
   return (
-    <header className="flex flex-col gap-6 border-b pb-6 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {analysis.isSample && <Badge variant="outline">Sample report · fictional conversation</Badge>}
-          {isPreviewMode() && <PreviewBadge className="hidden lg:inline-flex" />}
+    <header className="space-y-4 border-b pb-6">
+      {(hasBadges || hasActions) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {analysis.isSample && <Badge variant="outline">Sample report · fictional conversation</Badge>}
+            {isPreviewMode() && <PreviewBadge className="hidden lg:inline-flex" />}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {analysis.result && (
+              <CopyEmailButton subject={analysis.result.follow_up_email.subject} body={analysis.result.follow_up_email.body} />
+            )}
+            {!analysis.isSample && <DeleteAnalysisButton id={analysis.id} title={analysis.title} />}
+          </div>
         </div>
-        <h1 className="text-page-title text-foreground">{analysis.title}</h1>
-        <p className="text-body text-muted-foreground">{meta}</p>
+      )}
+      {/* Title and interest score share a baseline on desktop. */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-baseline lg:justify-between lg:gap-8">
+        <h1 className="min-w-0 text-page-title text-foreground">{analysis.title}</h1>
+        {score !== undefined && <InterestMetric score={score} className="shrink-0" />}
       </div>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        {analysis.result && <InterestScore score={analysis.result.interest.score} className="sm:w-52" />}
-        <div className="flex flex-wrap gap-2">
-          {analysis.result && (
-            <CopyEmailButton subject={analysis.result.follow_up_email.subject} body={analysis.result.follow_up_email.body} />
-          )}
-          {!analysis.isSample && <DeleteAnalysisButton id={analysis.id} title={analysis.title} />}
-        </div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+        <p className="text-body text-muted-foreground">{meta}</p>
+        {score !== undefined && <InterestBar score={score} className="w-full lg:w-64" />}
       </div>
     </header>
   );

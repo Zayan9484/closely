@@ -20,6 +20,7 @@ export const cn = createCn({
             "card-title",
             "body",
             "body-lg",
+            "prose",
             "label",
             "meta",
             "caption",
