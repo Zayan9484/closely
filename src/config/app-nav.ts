@@ -1,0 +1,33 @@
+import {
+  CreditCard,
+  FileText,
+  LayoutDashboard,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
+
+export type AppNavItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  /** Match nested routes as active (e.g. /analyses/123). */
+  matchNested?: boolean;
+};
+
+export const primaryNav: AppNavItem[] = [
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Analyses", href: "/analyses", icon: FileText, matchNested: true },
+];
+
+export const secondaryNav: AppNavItem[] = [
+  { label: "Billing", href: "/billing", icon: CreditCard },
+  { label: "Settings", href: "/settings", icon: Settings },
+];
+
+export function isNavItemActive(item: AppNavItem, pathname: string): boolean {
+  if (pathname === item.href) return true;
+  if (!item.matchNested) return false;
+  // "/analyses/new" has its own primary button, so don't light up "Analyses" for it.
+  if (pathname === "/analyses/new") return false;
+  return pathname.startsWith(`${item.href}/`);
+}

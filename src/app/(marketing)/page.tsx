@@ -1,0 +1,21 @@
+import { Capabilities } from "@/components/marketing/capabilities";
+import { Evidence } from "@/components/marketing/evidence";
+import { Faq } from "@/components/marketing/faq";
+import { FinalCta } from "@/components/marketing/final-cta";
+import { Hero } from "@/components/marketing/hero";
+import { HowItWorks } from "@/components/marketing/how-it-works";
+import { Pricing } from "@/components/marketing/pricing";
+
+export default function HomePage() {
+  return (
+    <>
+      <Hero />
+      <Capabilities />
+      <Evidence />
+      <HowItWorks />
+      <Pricing />
+      <Faq />
+      <FinalCta />
+    </>
+  );
+}
