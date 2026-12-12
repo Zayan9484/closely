@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   Award,
@@ -12,29 +13,32 @@ import {
   Copy,
   Flag,
   Gauge,
+  HeartPulse,
   HelpCircle,
   Lightbulb,
   ListChecks,
   Mail,
+  MessageCircleQuestion,
   MessageSquareQuote,
   MessagesSquare,
   Minus,
+  PieChart,
   Search,
   ShieldAlert,
   Sparkles,
   Swords,
   Target,
-  ThumbsDown,
   ThumbsUp,
   TrendingDown,
   TrendingUp,
   UserCheck,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { DimensionBars, ScoreBar, SentimentChart, TalkShareBar, TalkTimeline } from "@/components/report/charts";
+import { DimensionBars, ScoreBar, ScoreRing, SentimentTimeline, SpeakerLanes, TalkShareBar, TopicBars } from "@/components/report/charts";
 import { EvidenceQuote } from "@/components/report/evidence-quote";
 import { FindingCard } from "@/components/report/finding-card";
 import { InterestBadge } from "@/components/report/interest-badge";
@@ -47,6 +51,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Turn } from "@/lib/ai/preprocess";
 import { QUALIFICATION_KEYS, type AnalysisResult, type Finding, type QualificationKey } from "@/lib/ai/schema";
 import { roleLookup, type SpeakerRole } from "@/lib/ai/metrics";
+import type { ConversationStats, DealHealth, TimelineTurn, TopicShare } from "@/lib/insights";
 import { callScoreLabel } from "@/lib/scores";
 import { cn } from "@/lib/utils";
 
@@ -107,29 +112,66 @@ const outcomeCopy = {
   negative: { label: "Negative", icon: TrendingDown, className: "bg-destructive-subtle text-destructive-text", context: "Set the deal back" },
 } as const;
 
+export const healthCopy = {
+  healthy: { label: "Healthy", className: "text-success" },
+  attention: { label: "Needs attention", className: "text-warning" },
+  at_risk: { label: "At risk", className: "text-destructive-text" },
+} as const;
+
+/** Everything the panels need, derived once in ReportView. */
+export type ReportData = {
+  result: R;
+  turns: Turn[];
+  timeline: TimelineTurn[];
+  stats: ConversationStats | null;
+  health: DealHealth | null;
+  topics: TopicShare[];
+};
+
 // ---------------------------------------------------------------------------
 // Overview
 
-export function OverviewPanel({ result }: { result: R }) {
+export function OverviewPanel({ data }: { data: ReportData }) {
+  const { result, timeline, health, topics } = data;
   const { showTurn, openTab } = useReportNav();
   const outcome = result.sentiment ? outcomeCopy[result.sentiment.outcome] : null;
   const share = result.metrics?.talk_share;
   const unresolved = result.objections.filter((o) => o.status !== "resolved").length;
   const strong = result.buying_signals.filter((s) => s.strength === "strong").length;
   const highRisks = result.risks?.filter((r) => r.severity === "high").length ?? 0;
+  const unanswered = result.customer_questions?.filter((q) => q.status !== "answered").length ?? 0;
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {health ? (
+          <button
+            type="button"
+            onClick={() => openTab("qualification")}
+            className="flex min-w-0 items-center gap-4 rounded-card border bg-card p-5 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+          >
+            <span className="relative shrink-0">
+              <ScoreRing value={health.score} />
+              <span className="absolute inset-0 flex items-center justify-center text-subheading text-foreground tabular">{health.score}</span>
+            </span>
+            <span className="min-w-0">
+              <span className="block text-meta text-muted-foreground">Deal health</span>
+              <span className={cn("mt-0.5 block text-heading", healthCopy[health.band].className)}>{healthCopy[health.band].label}</span>
+              <span className="mt-0.5 block text-meta text-muted-foreground">Interest, BANT, outcome, risks</span>
+            </span>
+          </button>
+        ) : (
+          <StatTile icon={HeartPulse} label="Deal health" value="—" context="Not available for this report" />
+        )}
         <StatTile
           icon={Gauge}
           label="Customer interest"
           value={result.interest.score}
           suffix="/100"
           context={<InterestBadge score={result.interest.score} />}
-          iconClassName="text-brand-text"
+          iconClassName="text-chart-customer"
         >
-          <ScoreBar value={result.interest.score} label="Customer interest" />
+          <ScoreBar value={result.interest.score} label="Customer interest" className="bg-chart-customer" />
         </StatTile>
         {result.call_score ? (
           <StatTile
@@ -149,19 +191,6 @@ export function OverviewPanel({ result }: { result: R }) {
           <StatTile icon={outcome.icon} label="Call outcome" value={outcome.label} context={outcome.context} iconClassName={outcome.className} />
         ) : (
           <StatTile icon={TrendingUp} label="Call outcome" value="—" context="Not available for this report" />
-        )}
-        {share ? (
-          <StatTile
-            icon={MessagesSquare}
-            label="Customer talk time"
-            value={Math.round(share.customer)}
-            suffix="%"
-            context={`Rep ${Math.round(share.rep)}% · ~${result.metrics!.estimated_minutes} min`}
-          >
-            <TalkShareBar share={share} />
-          </StatTile>
-        ) : (
-          <StatTile icon={MessagesSquare} label="Customer talk time" value="—" context="Needs speaker labels" />
         )}
       </div>
 
@@ -189,8 +218,12 @@ export function OverviewPanel({ result }: { result: R }) {
           <ul className="space-y-0.5">
             <CountLink icon={TrendingUp} label="Buying signals" count={result.buying_signals.length} detail={strong ? `${strong} strong` : undefined} tab="insights" />
             <CountLink icon={ShieldAlert} label="Objections" count={result.objections.length} detail={unresolved ? `${unresolved} open` : undefined} tab="insights" />
+            {result.customer_questions && (
+              <CountLink icon={MessageCircleQuestion} label="Customer questions" count={result.customer_questions.length} detail={unanswered ? `${unanswered} open` : undefined} tab="insights" />
+            )}
             <CountLink icon={Target} label="Needs & pains" count={result.customer_needs.length + result.pain_points.length} tab="insights" />
             <CountLink icon={Swords} label="Competitors" count={result.competitor_mentions.length} tab="insights" />
+            {result.stakeholders && <CountLink icon={Users} label="Stakeholders" count={result.stakeholders.length} tab="qualification" />}
             {result.risks && <CountLink icon={AlertTriangle} label="Deal risks" count={result.risks.length} detail={highRisks ? `${highRisks} high` : undefined} tab="qualification" />}
             <CountLink icon={Lightbulb} label="Missed opportunities" count={result.missed_opportunities.length} tab="coaching" />
             <CountLink icon={ListChecks} label="Next steps" count={result.next_steps.length} tab="follow-up" />
@@ -202,24 +235,26 @@ export function OverviewPanel({ result }: { result: R }) {
         <div className="grid gap-4 lg:grid-cols-3">
           <ReportCard
             title="Customer sentiment through the call"
-            icon={TrendingUp}
-            description={`Overall ${result.sentiment.overall}. Hover a phase for what drove it.`}
+            icon={Activity}
+            description={`Overall ${result.sentiment.overall}. Hover a phase for what drove it; select it to read that part.`}
             className="lg:col-span-2"
           >
-            <SentimentChart segments={result.sentiment.segments} />
+            <SentimentTimeline segments={result.sentiment.segments} timeline={timeline} moments={result.key_moments} onSelectTurn={showTurn} />
           </ReportCard>
           <ReportCard title="Key moments" icon={Flag}>
             {result.key_moments?.length ? (
               <ul className="space-y-3">
                 {result.key_moments.map((m, i) => (
                   <li key={i} className="flex gap-2.5">
-                    {m.type === "positive" ? (
-                      <ThumbsUp className="mt-0.5 size-4 shrink-0 text-success" aria-label="Positive" />
-                    ) : (
-                      <ThumbsDown className="mt-0.5 size-4 shrink-0 text-destructive-text" aria-label="Negative" />
-                    )}
+                    <span
+                      className={cn("mt-1 size-3 shrink-0 rounded-full border-2 border-card ring-1 ring-border", m.type === "positive" ? "bg-chart-positive" : "bg-chart-negative")}
+                      aria-hidden="true"
+                    />
                     <div className="min-w-0">
-                      <p className="text-body text-foreground">{m.title}</p>
+                      <p className="text-body text-foreground">
+                        <span className="sr-only">{m.type === "positive" ? "Positive: " : "Negative: "}</span>
+                        {m.title}
+                      </p>
                       <button
                         type="button"
                         onClick={() => showTurn(m.evidence[0].turn_id)}
@@ -238,26 +273,45 @@ export function OverviewPanel({ result }: { result: R }) {
         </div>
       )}
 
-      {result.next_steps.length > 0 && (
-        <ReportCard
-          title="Next steps"
-          icon={ArrowRight}
-          action={
-            <Button variant="ghost" size="sm" onClick={() => openTab("follow-up")}>
-              Follow-up email
-              <ArrowRight data-icon="inline-end" />
-            </Button>
-          }
-        >
-          <NextStepList steps={result.next_steps.slice(0, 3)} />
-        </ReportCard>
-      )}
+      <div className="grid gap-4 lg:grid-cols-3">
+        {topics.length > 0 && (
+          <ReportCard title="Time by topic" icon={PieChart} description="Share of the conversation per phase.">
+            <TopicBars topics={topics} />
+          </ReportCard>
+        )}
+        {share && (
+          <ReportCard title="Talk ratio" icon={MessagesSquare} description={`~${result.metrics!.estimated_minutes} min · ${result.metrics!.total_turns} turns`}>
+            <TalkShareBar share={share} />
+          </ReportCard>
+        )}
+        {result.next_steps.length > 0 && (
+          <ReportCard
+            title="Next steps"
+            icon={ArrowRight}
+            className={cn(!topics.length && !share && "lg:col-span-3")}
+            action={
+              <Button variant="ghost" size="sm" onClick={() => openTab("follow-up")}>
+                All
+                <ArrowRight data-icon="inline-end" />
+              </Button>
+            }
+          >
+            <NextStepList steps={result.next_steps.slice(0, 3)} compact />
+          </ReportCard>
+        )}
+      </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
 // Deal insights
+
+const questionStatus = {
+  answered: { label: "Answered", variant: "success", icon: CheckCircle2 },
+  partially_answered: { label: "Partly answered", variant: "warning", icon: CircleDashed },
+  unanswered: { label: "Unanswered", variant: "danger", icon: CircleHelp },
+} as const;
 
 export function InsightsPanel({ result }: { result: R }) {
   const findingProps = useFindingProps();
@@ -268,6 +322,9 @@ export function InsightsPanel({ result }: { result: R }) {
     { id: "objections", label: "Objections", icon: ShieldAlert, count: result.objections.length },
     { id: "needs", label: "Needs & pains", icon: Target, count: needs },
     { id: "competitors", label: "Competitors", icon: Swords, count: result.competitor_mentions.length },
+    ...(result.customer_questions
+      ? [{ id: "questions", label: "Customer questions", icon: MessageCircleQuestion, count: result.customer_questions.length }]
+      : []),
   ];
   return (
     <Tabs defaultValue="signals" className="gap-4">
@@ -328,6 +385,40 @@ export function InsightsPanel({ result }: { result: R }) {
         )}
       </TabsContent>
 
+      {result.customer_questions && (
+        <TabsContent value="questions">
+          {result.customer_questions.length ? (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {result.customer_questions.map((q, i) => {
+                const st = questionStatus[q.status];
+                return (
+                  <article key={i} className="rounded-card border bg-card p-5">
+                    <header className="flex items-start justify-between gap-3">
+                      <h4 className="text-subheading text-foreground">{q.question}</h4>
+                      <Badge variant={st.variant}>
+                        <st.icon className="size-3" aria-hidden="true" />
+                        {st.label}
+                      </Badge>
+                    </header>
+                    <div className="mt-3 space-y-2">
+                      {q.evidence.map((e, j) => (
+                        <EvidenceQuote key={j} speaker={e.speaker} turnId={e.turn_id} quote={e.quote} onSelect={() => showTurn(e.turn_id)} />
+                      ))}
+                    </div>
+                    <p className="mt-3 text-body text-muted-foreground">
+                      <span className="text-label text-foreground">{q.status === "answered" ? "Answer: " : "Still owed: "}</span>
+                      {q.answer_summary}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyNote>The customer didn&apos;t ask any questions in this conversation.</EmptyNote>
+          )}
+        </TabsContent>
+      )}
+
       <TabsContent value="competitors">
         {result.competitor_mentions.length ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -371,7 +462,120 @@ const severityCopy = {
   low: { label: "Low", variant: "neutral" },
 } as const;
 
-export function QualificationPanel({ result, failed }: { result: R; failed: boolean }) {
+const buyingRoleCopy = {
+  decision_maker: "Decision maker",
+  champion: "Champion",
+  influencer: "Influencer",
+  evaluator: "Evaluator",
+  blocker: "Blocker",
+  end_user: "End user",
+  unknown: "Role unclear",
+} as const;
+const stanceCopy: Record<"supportive" | "neutral" | "skeptical" | "unknown", { label: string; tone: DotTone }> = {
+  supportive: { label: "Supportive", tone: "success" },
+  neutral: { label: "Neutral", tone: "neutral" },
+  skeptical: { label: "Skeptical", tone: "warning" },
+  unknown: { label: "Stance unknown", tone: "neutral" },
+};
+
+function DealHealthCard({ health }: { health: DealHealth }) {
+  return (
+    <ReportCard title="Deal health" icon={HeartPulse} description="A weighted blend of four signals, computed from this report.">
+      <div className="grid gap-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+        <div className="flex items-center gap-4">
+          <span className="relative">
+            <ScoreRing value={health.score} size={88} />
+            <span className="absolute inset-0 flex items-center justify-center text-metric text-foreground tabular">{health.score}</span>
+          </span>
+          <span>
+            <span className={cn("block text-heading", healthCopy[health.band].className)}>{healthCopy[health.band].label}</span>
+            <span className="block text-meta text-muted-foreground">70+ healthy · 45–69 needs attention</span>
+          </span>
+        </div>
+        <ul className="space-y-3">
+          {health.factors.map((f) => (
+            <li key={f.key} className="grid grid-cols-[10.5rem_minmax(0,1fr)_auto] items-center gap-3">
+              <span className="text-body text-foreground">
+                {f.label} <span className="text-meta text-muted-foreground">{Math.round(f.weight * 100)}%</span>
+              </span>
+              <span className="h-2 rounded-full bg-muted" aria-hidden="true">
+                <span className="block h-full rounded-full bg-chart-score" style={{ width: `${f.value * 100}%` }} />
+              </span>
+              <span className="text-right text-meta text-muted-foreground">{f.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </ReportCard>
+  );
+}
+
+function Stakeholders({ people }: { people: NonNullable<R["stakeholders"]> }) {
+  const { showTurn } = useReportNav();
+  const customer = people.filter((p) => p.side === "customer");
+  const others = people.filter((p) => p.side !== "customer");
+  return (
+    <section aria-labelledby="people-title">
+      <h3 id="people-title" className="flex items-center gap-2 text-heading text-foreground">
+        <Users className="size-4 text-muted-foreground" aria-hidden="true" />
+        Stakeholders <span className="text-meta text-muted-foreground tabular">{people.length}</span>
+      </h3>
+      <p className="mt-1 text-meta text-muted-foreground">Who is involved in the decision, as far as this conversation shows.</p>
+      {people.length ? (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[...customer, ...others].map((p, i) => {
+            const initials = p.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+            return (
+              <article key={i} className="flex flex-col rounded-card border bg-card p-5">
+                <header className="flex items-start gap-3">
+                  <span
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-full text-caption",
+                      p.side === "customer" ? "bg-chart-customer/15 text-foreground" : "bg-muted text-muted-foreground"
+                    )}
+                    aria-hidden="true"
+                  >
+                    {initials}
+                  </span>
+                  <div className="min-w-0">
+                    <h4 className="truncate text-subheading text-foreground">{p.name}</h4>
+                    <p className="truncate text-meta text-muted-foreground">
+                      {[p.title, p.side === "seller" ? "Your side" : null, p.present ? "On the call" : "Mentioned"].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                </header>
+                {p.side === "customer" && (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Badge variant={p.buying_role === "decision_maker" ? "brand" : p.buying_role === "blocker" ? "danger" : "neutral"}>
+                      {buyingRoleCopy[p.buying_role]}
+                    </Badge>
+                    <DotLabel tone={stanceCopy[p.stance].tone} className="text-muted-foreground">
+                      {stanceCopy[p.stance].label}
+                    </DotLabel>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => showTurn(p.evidence[0].turn_id)}
+                  className="mt-3 text-left text-meta text-muted-foreground underline-offset-4 outline-hidden hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+                >
+                  {p.evidence[0].turn_id} · &ldquo;{p.evidence[0].quote}&rdquo;
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mt-4">
+          <EmptyNote>No one besides the speakers was identified.</EmptyNote>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function QualificationPanel({ data, failed }: { data: ReportData; failed: boolean }) {
+  const { result, health } = data;
   const { showTurn } = useReportNav();
   if (!result.qualification || !result.risks) {
     return (
@@ -389,7 +593,8 @@ export function QualificationPanel({ result, failed }: { result: R; failed: bool
   const risks = [...result.risks].sort((a, b) => order[a.severity] - order[b.severity]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {health && <DealHealthCard health={health} />}
       <section aria-labelledby="bant-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -450,6 +655,8 @@ export function QualificationPanel({ result, failed }: { result: R; failed: bool
         </div>
       </section>
 
+      {result.stakeholders && <Stakeholders people={result.stakeholders} />}
+
       <section aria-labelledby="risks-title">
         <h3 id="risks-title" className="text-heading text-foreground">
           Deal risks <span className="text-meta text-muted-foreground tabular">{risks.length}</span>
@@ -496,12 +703,13 @@ export function QualificationPanel({ result, failed }: { result: R; failed: bool
 // ---------------------------------------------------------------------------
 // Coaching
 
-export function CoachingPanel({ result, failed }: { result: R; failed: boolean }) {
+const fmtSec = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`);
+
+export function CoachingPanel({ data, failed }: { data: ReportData; failed: boolean }) {
+  const { result, timeline, stats } = data;
   const findingProps = useFindingProps();
+  const { showTurn } = useReportNav();
   const m = result.metrics;
-  const rep = m?.speakers.filter((s) => s.role === "rep") ?? [];
-  const repQuestions = rep.reduce((n, s) => n + s.questions, 0);
-  const longestRep = rep.reduce((n, s) => Math.max(n, s.longest_turn_words), 0);
   const cs = result.call_score;
 
   return (
@@ -519,7 +727,7 @@ export function CoachingPanel({ result, failed }: { result: R; failed: boolean }
             </div>
             <p className="mt-4 text-body text-muted-foreground">{cs.coaching_summary}</p>
           </ReportCard>
-          <ReportCard title="Score by skill" icon={Gauge} description="0–10 each. Hover a row for the reason." className="lg:col-span-2">
+          <ReportCard title="Score by skill" icon={Gauge} description="Each skill scored 0–10 against a fixed rubric." className="lg:col-span-2">
             <DimensionBars dimensions={cs.dimensions} />
           </ReportCard>
         </div>
@@ -531,34 +739,39 @@ export function CoachingPanel({ result, failed }: { result: R; failed: boolean }
         </Unavailable>
       )}
 
-      {m?.talk_share && m.talk_timeline && (
-        <ReportCard title="Talk dynamics" icon={MessagesSquare} description="Computed from the transcript, not by the AI.">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      {m?.talk_share && (
+        <ReportCard title="Talk dynamics" icon={MessagesSquare} description="Computed from the transcript, not by the AI. Times are estimated at 150 words per minute.">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
             <div>
               <p className="text-label text-foreground">Talk ratio</p>
               <div className="mt-2">
                 <TalkShareBar share={m.talk_share} />
               </div>
-              <dl className="mt-5 grid grid-cols-3 gap-3">
-                {[
-                  { k: "Rep questions", v: repQuestions },
-                  { k: "Longest rep turn", v: `${longestRep}w` },
-                  { k: "Turns", v: m.total_turns },
-                ].map((x) => (
-                  <div key={x.k} className="rounded-control bg-muted px-3 py-2.5">
-                    <dt className="text-caption text-muted-foreground">{x.k}</dt>
-                    <dd className="mt-0.5 text-subheading text-foreground tabular">{x.v}</dd>
-                  </div>
-                ))}
-              </dl>
             </div>
             <div>
-              <p className="text-label text-foreground">Who spoke, start to end</p>
-              <div className="mt-2">
-                <TalkTimeline timeline={m.talk_timeline} />
+              <p className="text-label text-foreground">Who spoke when</p>
+              <p className="text-meta text-muted-foreground">Select a turn to read it.</p>
+              <div className="mt-3">
+                <SpeakerLanes timeline={timeline} onSelectTurn={showTurn} />
               </div>
             </div>
           </div>
+          {stats && (
+            <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { k: "Interactivity", v: `${stats.interactivity}`, hint: "Speaker switches per minute" },
+                { k: "Longest rep monologue", v: fmtSec(stats.longestRepMonologueSec), hint: "Shorter keeps the customer engaged" },
+                { k: "Longest customer story", v: fmtSec(stats.longestCustomerStorySec), hint: "Longer usually means better discovery" },
+                { k: "Rep questions", v: `${stats.repQuestions}`, hint: `Customer asked ${stats.customerQuestions}` },
+              ].map((x) => (
+                <div key={x.k} className="rounded-control border bg-background px-3.5 py-3">
+                  <dt className="text-meta text-muted-foreground">{x.k}</dt>
+                  <dd className="mt-1 text-title text-foreground tabular">{x.v}</dd>
+                  <dd className="mt-0.5 text-caption text-muted-foreground">{x.hint}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </ReportCard>
       )}
 
@@ -630,7 +843,7 @@ export function CoachingPanel({ result, failed }: { result: R; failed: boolean }
 // ---------------------------------------------------------------------------
 // Follow-up
 
-function NextStepList({ steps }: { steps: R["next_steps"] }) {
+function NextStepList({ steps, compact = false }: { steps: R["next_steps"]; compact?: boolean }) {
   return (
     <ol className="space-y-4">
       {steps.map((s, i) => (
@@ -638,7 +851,7 @@ function NextStepList({ steps }: { steps: R["next_steps"] }) {
           <span className="flex size-6 items-center justify-center rounded-full bg-muted text-caption text-foreground tabular">{i + 1}</span>
           <div className="min-w-0">
             <p className="text-body text-foreground">{s.action}</p>
-            <p className="mt-0.5 text-meta text-muted-foreground">{s.rationale}</p>
+            {!compact && <p className="mt-0.5 text-meta text-muted-foreground">{s.rationale}</p>}
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <Badge variant="neutral">Owner: {ownerCopy[s.owner]}</Badge>
               {s.timing && (

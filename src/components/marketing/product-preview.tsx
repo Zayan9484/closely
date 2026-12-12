@@ -1,12 +1,14 @@
 import { Award, Gauge, MessagesSquare, TrendingUp } from "lucide-react";
 
-import { ScoreBar, SentimentChart } from "@/components/report/charts";
+import { ScoreBar, SentimentTimeline } from "@/components/report/charts";
 import { FindingCard } from "@/components/report/finding-card";
 import { InterestBadge } from "@/components/report/interest-badge";
 import { callScoreLabel } from "@/lib/scores";
 import { FindingChip } from "@/components/shared/finding-chip";
 import { SyntheticBadge } from "@/components/shared/synthetic-badge";
+import { preprocessTranscript } from "@/lib/ai/preprocess";
 import { getPreviewReport } from "@/lib/data/preview-reports";
+import { speakerTimeline } from "@/lib/insights";
 
 function Stat({ icon: Icon, label, value, suffix, children }: { icon: typeof Gauge; label: string; value: React.ReactNode; suffix?: string; children?: React.ReactNode }) {
   return (
@@ -33,6 +35,7 @@ export function ProductPreview() {
   if (!report) return null;
   const r = report.result;
   const signal = r.buying_signals[0];
+  const timeline = speakerTimeline(preprocessTranscript(report.transcript).turns, r.speakers);
 
   return (
     <div className="overflow-hidden rounded-card border bg-card text-left shadow-dialog">
@@ -68,7 +71,7 @@ export function ProductPreview() {
           <div className="min-w-0 p-5">
             <p className="text-label text-foreground">Customer sentiment through the call</p>
             <div className="mt-4">
-              <SentimentChart segments={r.sentiment.segments} />
+              <SentimentTimeline segments={r.sentiment.segments} timeline={timeline} moments={r.key_moments} />
             </div>
           </div>
         )}

@@ -1,32 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 
 import type { AnalysisResult, CallDimension } from "@/lib/ai/schema";
+import { REP_TALK_RANGE, talkVerdict, type TimelineTurn, type TopicShare } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
 /**
- * Small, dependency-free charts for the report. Colors come from the
- * --chart-* tokens (validated for color-vision deficiency and contrast in
- * light and dark). Every chart has a legend or direct labels, a hover/focus
- * tooltip and a screen-reader table.
+ * Dependency-free report charts. Colors come from the --chart-* tokens
+ * (dataviz reference hues, validated for color-vision deficiency and
+ * contrast in both themes): customer = aqua, rep = violet, sentiment =
+ * blue (positive) / red (negative), single measures = blue. Every chart has
+ * a legend or direct labels, hover/focus details and a screen-reader table.
  */
 
 type Segment = NonNullable<AnalysisResult["sentiment"]>["segments"][number];
+type Moment = NonNullable<AnalysisResult["key_moments"]>[number];
 
-function Tooltip({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+function Tip({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
       role="tooltip"
       className={cn(
-        "pointer-events-none absolute z-20 w-max max-w-56 rounded-control border bg-popover px-2.5 py-1.5 text-meta text-popover-foreground shadow-popover",
-        className,
+        "pointer-events-none absolute z-20 w-max max-w-64 rounded-control border bg-popover px-2.5 py-1.5 text-left text-meta text-popover-foreground shadow-popover",
+        className
       )}
     >
       {children}
@@ -34,15 +32,7 @@ function Tooltip({
   );
 }
 
-function SrTable({
-  caption,
-  head,
-  rows,
-}: {
-  caption: string;
-  head: string[];
-  rows: (string | number)[][];
-}) {
+function SrTable({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
   // sr-only on the wrapper: tables ignore the width clamp, so clip a div instead.
   return (
     <div className="sr-only">
@@ -71,100 +61,126 @@ function SrTable({
   );
 }
 
-/** Diverging columns: the customer's sentiment per phase, -100 to 100, around a zero baseline. */
-export function SentimentChart({ segments }: { segments: Segment[] }) {
+function Swatch({ className, label, value }: { className: string; label: string; value?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground">
+      <span className={cn("size-2.5 rounded-[3px]", className)} aria-hidden="true" />
+      {label}
+      {value && <span className="text-label text-foreground tabular">{value}</span>}
+    </span>
+  );
+}
+
+/** Position of a turn (0–1) along the call, from the speaker timeline. */
+function positionOf(timeline: TimelineTurn[], turnId: string, edge: "start" | "end" | "mid" = "mid") {
+  const t = timeline.find((x) => x.id === turnId);
+  if (!t) return null;
+  return edge === "start" ? t.start : edge === "end" ? t.start + t.width : t.start + t.width / 2;
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * Sentiment through the call: one block per phase, as wide as the phase's
+ * share of the conversation, rising above or dropping below the neutral line
+ * (blue = positive, red = negative). Key moments are pinned on top.
+ */
+export function SentimentTimeline({
+  segments,
+  timeline,
+  moments = [],
+  onSelectTurn,
+}: {
+  segments: Segment[];
+  timeline: TimelineTurn[];
+  moments?: Moment[];
+  onSelectTurn?: (turnId: string) => void;
+}) {
   const [active, setActive] = useState<number | null>(null);
-  if (!segments.length) return null;
-  const half = 72; // px above and below the baseline
+  const half = 64;
+  const blocks = segments
+    .map((s) => ({ s, a: positionOf(timeline, s.start_turn, "start"), b: positionOf(timeline, s.end_turn, "end") }))
+    .filter((x): x is { s: Segment; a: number; b: number } => x.a !== null && x.b !== null);
+  if (!blocks.length) return null;
+  const pins = moments
+    .map((m) => ({ m, x: positionOf(timeline, m.evidence[0]?.turn_id ?? "", "mid") }))
+    .filter((p): p is { m: Moment; x: number } => p.x !== null);
 
   return (
     <figure className="min-w-0">
       <div className="flex gap-3">
-        {/* Y axis */}
-        <div
-          className="flex w-14 shrink-0 flex-col justify-between py-0 text-right text-meta text-muted-foreground"
-          style={{ height: half * 2 }}
-          aria-hidden="true"
-        >
+        <div className="flex w-16 shrink-0 flex-col justify-between text-right text-caption text-muted-foreground" style={{ height: half * 2 }} aria-hidden="true">
           <span>Positive</span>
           <span>Neutral</span>
           <span>Negative</span>
         </div>
         <div className="relative min-w-0 flex-1" style={{ height: half * 2 }}>
-          {/* grid */}
-          <div
-            className="absolute inset-x-0 top-0 border-t"
-            aria-hidden="true"
-          />
-          <div
-            className="absolute inset-x-0 border-t border-foreground/25"
-            style={{ top: half }}
-            aria-hidden="true"
-          />
-          <div
-            className="absolute inset-x-0 bottom-0 border-t"
-            aria-hidden="true"
-          />
-          <div
-            className="absolute inset-0 flex items-stretch gap-0.5"
-            aria-hidden="true"
-          >
-            {segments.map((s, i) => {
-              const h = Math.max(2, (Math.abs(s.score) / 100) * half);
-              const positive = s.score >= 0;
-              return (
-                <div
-                  key={i}
-                  className="relative flex flex-1 justify-center"
-                  onMouseEnter={() => setActive(i)}
-                  onMouseLeave={() => setActive((a) => (a === i ? null : a))}
-                >
-                  <div
-                    className={cn(
-                      "absolute w-full max-w-6 transition-opacity duration-150",
-                      positive
-                        ? "rounded-t-[4px] bg-chart-positive"
-                        : "rounded-b-[4px] bg-chart-negative",
-                      active !== null && active !== i && "opacity-40",
-                    )}
-                    style={
-                      positive
-                        ? { bottom: half, height: h }
-                        : { top: half, height: h }
-                    }
-                  />
-                  {active === i && (
-                    <Tooltip
-                      className={cn(
-                        "left-1/2 -translate-x-1/2",
-                        positive
-                          ? "bottom-[calc(50%+0.5rem)]"
-                          : "top-[calc(50%+0.5rem)]",
-                      )}
-                    >
-                      <p className="text-label text-foreground">
-                        {s.label} · {s.score > 0 ? "+" : ""}
-                        {s.score}
-                      </p>
-                      <p className="text-muted-foreground">
-                        {s.start_turn}–{s.end_turn}: {s.note}
-                      </p>
-                    </Tooltip>
+          {/* Zones and gridlines */}
+          <div className="absolute inset-x-0 top-0 rounded-t-control bg-chart-positive/[0.04]" style={{ height: half }} aria-hidden="true" />
+          <div className="absolute inset-x-0 bottom-0 rounded-b-control bg-chart-negative/[0.04]" style={{ height: half }} aria-hidden="true" />
+          <div className="absolute inset-x-0 border-t border-dashed border-foreground/25" style={{ top: half }} aria-hidden="true" />
+          {blocks.map(({ s, a, b }, i) => {
+            const h = Math.max(3, (Math.abs(s.score) / 100) * (half - 6));
+            const positive = s.score >= 0;
+            return (
+              <button
+                key={i}
+                type="button"
+                className="group absolute top-0 h-full outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                style={{ left: `calc(${a * 100}% + 1px)`, width: `calc(${(b - a) * 100}% - 2px)` }}
+                onMouseEnter={() => setActive(i)}
+                onMouseLeave={() => setActive((x) => (x === i ? null : x))}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive((x) => (x === i ? null : x))}
+                onClick={() => onSelectTurn?.(s.start_turn)}
+                aria-label={`${s.label}: sentiment ${s.score}, turns ${s.start_turn} to ${s.end_turn}`}
+              >
+                <span
+                  className={cn(
+                    "absolute inset-x-0 transition-opacity duration-150",
+                    positive ? "rounded-t-[4px] bg-chart-positive" : "rounded-b-[4px] bg-chart-negative",
+                    active !== null && active !== i && "opacity-35"
                   )}
-                </div>
-              );
-            })}
-          </div>
+                  style={positive ? { bottom: half, height: h } : { top: half, height: h }}
+                />
+                {active === i && (
+                  <Tip className={cn("left-1/2 -translate-x-1/2", positive ? "top-[calc(50%+0.5rem)]" : "bottom-[calc(50%+0.5rem)]")}>
+                    <span className="block text-label text-foreground">
+                      {s.label} · {s.score > 0 ? "+" : ""}
+                      {s.score}
+                    </span>
+                    <span className="block text-muted-foreground">
+                      {s.start_turn}–{s.end_turn}: {s.note}
+                    </span>
+                  </Tip>
+                )}
+              </button>
+            );
+          })}
+          {/* Key-moment pins */}
+          {pins.map(({ m, x }, i) => (
+            <span
+              key={i}
+              className={cn(
+                "pointer-events-none absolute -top-1.5 size-3 -translate-x-1/2 rounded-full border-2 border-card",
+                m.type === "positive" ? "bg-chart-positive" : "bg-chart-negative"
+              )}
+              style={{ left: `${x * 100}%` }}
+              title={m.title}
+              aria-hidden="true"
+            />
+          ))}
         </div>
       </div>
-      {/* X labels */}
+      {/* Phase labels on the same time axis */}
       <div className="mt-2 flex gap-3" aria-hidden="true">
-        <div className="w-14 shrink-0" />
-        <div className="flex min-w-0 flex-1 gap-0.5">
-          {segments.map((s, i) => (
+        <div className="w-16 shrink-0" />
+        <div className="relative h-8 min-w-0 flex-1">
+          {blocks.map(({ s, a, b }, i) => (
             <p
               key={i}
-              className="line-clamp-2 min-w-0 flex-1 text-center text-caption break-words text-muted-foreground"
+              className="absolute top-0 line-clamp-2 px-0.5 text-center text-caption break-words text-muted-foreground"
+              style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%` }}
               title={s.label}
             >
               {s.label}
@@ -172,19 +188,83 @@ export function SentimentChart({ segments }: { segments: Segment[] }) {
           ))}
         </div>
       </div>
+      <figcaption className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 pl-19">
+        <Swatch className="bg-chart-positive" label="Positive" />
+        <Swatch className="bg-chart-negative" label="Negative" />
+        {pins.length > 0 && <span className="text-meta text-muted-foreground">Dots mark key moments</span>}
+        <span className="text-meta text-muted-foreground">Width = share of the call</span>
+      </figcaption>
       <SrTable
         caption="Customer sentiment by phase of the conversation, from -100 to 100"
         head={["Phase", "Turns", "Sentiment", "What drove it"]}
-        rows={segments.map((s) => [
-          s.label,
-          `${s.start_turn}–${s.end_turn}`,
-          s.score,
-          s.note,
-        ])}
+        rows={blocks.map(({ s }) => [s.label, `${s.start_turn}–${s.end_turn}`, s.score, s.note])}
       />
     </figure>
   );
 }
+
+// ---------------------------------------------------------------------------
+
+/** Who spoke when: two lanes (customer, rep), each turn a block as long as it took. Click a block to read it. */
+export function SpeakerLanes({ timeline, onSelectTurn }: { timeline: TimelineTurn[]; onSelectTurn?: (turnId: string) => void }) {
+  const [active, setActive] = useState<string | null>(null);
+  const lanes = [
+    { role: "customer" as const, label: "Customer", className: "bg-chart-customer" },
+    { role: "rep" as const, label: "Rep", className: "bg-chart-rep" },
+  ];
+  const hasOther = timeline.some((t) => t.role === "other");
+  if (hasOther) lanes.push({ role: "other" as never, label: "Other", className: "bg-muted-foreground/50" });
+
+  return (
+    <figure>
+      <div className="space-y-1.5">
+        {lanes.map((lane) => (
+          <div key={lane.role} className="flex items-center gap-3">
+            <span className="w-16 shrink-0 text-right text-caption text-muted-foreground">{lane.label}</span>
+            <div className="relative h-6 min-w-0 flex-1 rounded-badge bg-muted">
+              {timeline
+                .filter((t) => t.role === lane.role)
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={cn(
+                      "absolute inset-y-0 rounded-[2px] outline-hidden transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring",
+                      lane.className,
+                      active && active !== t.id && "opacity-40"
+                    )}
+                    style={{ left: `${t.start * 100}%`, width: `max(2px, calc(${t.width * 100}% - 1px))` }}
+                    onMouseEnter={() => setActive(t.id)}
+                    onMouseLeave={() => setActive((x) => (x === t.id ? null : x))}
+                    onFocus={() => setActive(t.id)}
+                    onBlur={() => setActive((x) => (x === t.id ? null : x))}
+                    onClick={() => onSelectTurn?.(t.id)}
+                    aria-label={`${t.id}, ${t.speaker}`}
+                  >
+                    {active === t.id && (
+                      <Tip className="bottom-[calc(100%+0.4rem)] left-1/2 -translate-x-1/2">
+                        <span className="block text-label text-foreground">
+                          {t.id} · {t.speaker}
+                        </span>
+                        <span className="block text-muted-foreground">Select to read this turn</span>
+                      </Tip>
+                    )}
+                  </button>
+                ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex justify-between pl-19 text-caption text-muted-foreground" aria-hidden="true">
+        <span>Start</span>
+        <span>End</span>
+      </div>
+      <SrTable caption="Turns in order, by speaker" head={["Turn", "Speaker", "Share of the call"]} rows={timeline.map((t) => [t.id, t.speaker, `${Math.round(t.width * 1000) / 10}%`])} />
+    </figure>
+  );
+}
+
+// ---------------------------------------------------------------------------
 
 const DIMENSION_LABELS: Record<CallDimension, string> = {
   discovery: "Discovery",
@@ -193,229 +273,148 @@ const DIMENSION_LABELS: Record<CallDimension, string> = {
   objection_handling: "Objection handling",
   next_steps: "Next steps",
 };
+export { DIMENSION_LABELS };
 
-/** Horizontal bars, 0–10 per coaching dimension, value at the tip. */
-export function DimensionBars({
-  dimensions,
-}: {
-  dimensions: NonNullable<AnalysisResult["call_score"]>["dimensions"];
-}) {
+/** Horizontal bars on a 0–10 scale with tick marks, value at the tip. */
+export function DimensionBars({ dimensions }: { dimensions: NonNullable<AnalysisResult["call_score"]>["dimensions"] }) {
   const keys = Object.keys(DIMENSION_LABELS) as CallDimension[];
   return (
     <figure>
-      <ul className="space-y-3.5">
+      <ul className="space-y-4">
         {keys.map((k) => {
           const d = dimensions[k];
           return (
-            <li
-              key={k}
-              className="group/dim grid grid-cols-[9.5rem_minmax(0,1fr)_2rem] items-center gap-3"
-              title={d.rationale}
-            >
-              <span className="truncate text-body text-foreground">
-                {DIMENSION_LABELS[k]}
-              </span>
-              <span className="h-2 rounded-full bg-muted" aria-hidden="true">
-                <span
-                  className="block h-full rounded-full bg-chart-rep"
-                  style={{ width: `${d.score * 10}%` }}
-                />
-              </span>
-              <span className="text-right text-label text-foreground tabular">
-                {d.score}
-              </span>
+            <li key={k}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-body text-foreground">{DIMENSION_LABELS[k]}</span>
+                <span className="text-label text-foreground tabular">
+                  {d.score}
+                  <span className="text-meta text-muted-foreground">/10</span>
+                </span>
+              </div>
+              <div className="relative mt-1.5 h-2 rounded-full bg-muted" aria-hidden="true">
+                <div className="h-full rounded-full bg-chart-score" style={{ width: `${d.score * 10}%` }} />
+                {[2, 4, 6, 8].map((t) => (
+                  <span key={t} className="absolute inset-y-0 w-px bg-card" style={{ left: `${t * 10}%` }} />
+                ))}
+              </div>
+              <p className="mt-1.5 text-meta text-muted-foreground">{d.rationale}</p>
             </li>
           );
         })}
       </ul>
       <SrTable
-        caption="Call score by dimension, 0 to 10"
-        head={["Dimension", "Score", "Why"]}
-        rows={keys.map((k) => [
-          DIMENSION_LABELS[k],
-          dimensions[k].score,
-          dimensions[k].rationale,
-        ])}
+        caption="Call score by skill, 0 to 10"
+        head={["Skill", "Score", "Why"]}
+        rows={keys.map((k) => [DIMENSION_LABELS[k], dimensions[k].score, dimensions[k].rationale])}
       />
     </figure>
   );
 }
 
-export { DIMENSION_LABELS };
+// ---------------------------------------------------------------------------
 
-/** Legend swatch + label + value. */
-function LegendItem({
-  className,
-  label,
-  value,
-}: {
-  className: string;
-  label: string;
-  value?: string;
-}) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground">
-      <span
-        className={cn("size-2.5 rounded-[3px]", className)}
-        aria-hidden="true"
-      />
-      {label}
-      {value && (
-        <span className="text-label text-foreground tabular">{value}</span>
-      )}
-    </span>
-  );
-}
-
-/** Who talked how much: one stacked bar, customer vs rep. */
-export function TalkShareBar({
-  share,
-}: {
-  share: { rep: number; customer: number; other: number };
-}) {
+/** Talk ratio: one bar (customer, then rep) with the recommended rep range marked, and a verdict. */
+export function TalkShareBar({ share, showBenchmark = true }: { share: { rep: number; customer: number; other: number }; showBenchmark?: boolean }) {
   const parts = [
-    {
-      key: "customer",
-      label: "Customer",
-      value: share.customer,
-      className: "bg-chart-customer",
-    },
+    { key: "customer", label: "Customer", value: share.customer, className: "bg-chart-customer" },
     { key: "rep", label: "Rep", value: share.rep, className: "bg-chart-rep" },
-    {
-      key: "other",
-      label: "Other",
-      value: share.other,
-      className: "bg-muted-foreground/40",
-    },
+    { key: "other", label: "Other", value: share.other, className: "bg-muted-foreground/40" },
   ].filter((p) => p.value > 0);
+  const verdict = talkVerdict(share.rep);
+  // The customer|rep boundary sits at the customer share; the recommended rep range maps to this band on the bar.
+  const bandStart = 100 - REP_TALK_RANGE.max - share.other;
+  const bandEnd = 100 - REP_TALK_RANGE.min - share.other;
+
   return (
     <figure>
-      <div
-        className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
-        aria-hidden="true"
-      >
-        {parts.map((p) => (
-          <span
-            key={p.key}
-            className={p.className}
-            style={{ width: `${p.value}%` }}
-            title={`${p.label} ${Math.round(p.value)}%`}
+      {showBenchmark && (
+        <div className="relative mb-1 h-6" aria-hidden="true">
+          <div
+            className="absolute bottom-0 h-2 rounded-t-[3px] border-x border-t border-foreground/45"
+            style={{ left: `${Math.max(0, bandStart)}%`, width: `${bandEnd - bandStart}%` }}
           />
+          <span
+            className="absolute top-0 -translate-x-1/2 text-caption whitespace-nowrap text-muted-foreground"
+            style={{ left: `${Math.max(0, bandStart) + (bandEnd - bandStart) / 2}%` }}
+          >
+            Ideal split
+          </span>
+        </div>
+      )}
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+        {parts.map((p) => (
+          <span key={p.key} className={p.className} style={{ width: `${p.value}%` }} />
         ))}
       </div>
       <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
         {parts.map((p) => (
-          <LegendItem
-            key={p.key}
-            className={p.className}
-            label={p.label}
-            value={`${Math.round(p.value)}%`}
-          />
+          <Swatch key={p.key} className={p.className} label={p.label} value={`${Math.round(p.value)}%`} />
         ))}
       </figcaption>
+      {showBenchmark && (
+        <p className={cn("mt-2 flex items-center gap-1.5 text-meta", verdict.status === "ok" ? "text-success" : "text-warning")}>
+          {verdict.status === "ok" ? <CircleCheck className="size-3.5" aria-hidden="true" /> : <TriangleAlert className="size-3.5" aria-hidden="true" />}
+          {verdict.label}: rep {REP_TALK_RANGE.min}–{REP_TALK_RANGE.max}%
+        </p>
+      )}
     </figure>
   );
 }
 
-/** 100%-stacked columns: the talk balance across ten slices of the conversation. */
-export function TalkTimeline({
-  timeline,
-}: {
-  timeline: NonNullable<
-    NonNullable<AnalysisResult["metrics"]>["talk_timeline"]
-  >;
-}) {
-  const [active, setActive] = useState<number | null>(null);
-  const height = 96;
+// ---------------------------------------------------------------------------
+
+/** Time by topic: horizontal bars, share of the conversation. */
+export function TopicBars({ topics }: { topics: TopicShare[] }) {
+  const max = Math.max(...topics.map((t) => t.share), 1);
   return (
     <figure>
-      <div
-        className="flex items-end gap-0.5"
-        style={{ height }}
-        aria-hidden="true"
-      >
-        {timeline.map((s, i) => {
-          const total = s.rep + s.customer + s.other || 1;
-          const customer = (s.customer / total) * 100;
-          const rep = (s.rep / total) * 100;
-          return (
-            <div
-              key={i}
-              className="relative flex h-full flex-1 flex-col justify-end gap-0.5"
-              onMouseEnter={() => setActive(i)}
-              onMouseLeave={() => setActive((a) => (a === i ? null : a))}
-            >
-              <span
-                className={cn(
-                  "rounded-t-[4px] bg-chart-customer",
-                  active !== null && active !== i && "opacity-40",
-                )}
-                style={{ height: `${customer}%` }}
-              />
-              <span
-                className={cn(
-                  "bg-chart-rep",
-                  active !== null && active !== i && "opacity-40",
-                )}
-                style={{ height: `${rep}%` }}
-              />
-              {active === i && (
-                <Tooltip className="bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2">
-                  <p className="text-label text-foreground">
-                    Part {i + 1} of {timeline.length}
-                  </p>
-                  <p className="text-muted-foreground tabular">
-                    Customer {Math.round(customer)}% · Rep {Math.round(rep)}%
-                  </p>
-                </Tooltip>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div
-        className="mt-1.5 flex justify-between text-caption text-muted-foreground"
-        aria-hidden="true"
-      >
-        <span>Start</span>
-        <span>End</span>
-      </div>
-      <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-        <LegendItem className="bg-chart-customer" label="Customer" />
-        <LegendItem className="bg-chart-rep" label="Rep" />
-      </figcaption>
-      <SrTable
-        caption="Share of words by side across the conversation"
-        head={["Part", "Customer words", "Rep words"]}
-        rows={timeline.map((s, i) => [i + 1, s.customer, s.rep])}
-      />
+      <ul className="space-y-3">
+        {topics.map((t) => (
+          <li key={t.label} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.75rem] items-center gap-3">
+            <span className="truncate text-body text-foreground" title={t.label}>
+              {t.label}
+            </span>
+            <span className="h-2 rounded-full bg-muted" aria-hidden="true">
+              <span className="block h-full rounded-full bg-chart-score" style={{ width: `${(t.share / max) * 100}%` }} />
+            </span>
+            <span className="text-right text-label text-foreground tabular">{Math.round(t.share)}%</span>
+          </li>
+        ))}
+      </ul>
+      <SrTable caption="Share of the conversation by topic" head={["Topic", "Share"]} rows={topics.map((t) => [t.label, `${t.share}%`])} />
     </figure>
   );
 }
+
+// ---------------------------------------------------------------------------
 
 /** Thin 0–100 bar for stat tiles. */
-export function ScoreBar({
-  value,
-  className,
-  label,
-}: {
-  value: number;
-  className?: string;
-  label: string;
-}) {
+export function ScoreBar({ value, className, label }: { value: number; className?: string; label: string }) {
   return (
-    <div
-      className="h-1 overflow-hidden rounded-xs bg-muted"
-      role="meter"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={value}
-    >
-      <div
-        className={cn("h-full rounded-xs", className ?? "bg-brand")}
-        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
-      />
+    <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+      <div className={cn("h-full rounded-full", className ?? "bg-chart-score")} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
+  );
+}
+
+/** Score ring for a headline number (deal health). */
+export function ScoreRing({ value, size = 64, className }: { value: number; size?: number; className?: string }) {
+  const r = (size - 8) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={cn("-rotate-90", className)} aria-hidden="true">
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="6" className="stroke-muted" />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        strokeWidth="6"
+        strokeLinecap="round"
+        className="stroke-chart-score"
+        strokeDasharray={`${(Math.max(0, Math.min(100, value)) / 100) * c} ${c}`}
+      />
+    </svg>
   );
 }

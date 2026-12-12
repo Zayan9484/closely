@@ -10,12 +10,14 @@ import {
   OverviewPanel,
   QualificationPanel,
   TranscriptPanel,
+  type ReportData,
 } from "@/components/report/report-panels";
 import { ReportNavContext } from "@/components/report/report-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AnalysisResult } from "@/lib/ai/schema";
 import type { Turn } from "@/lib/ai/preprocess";
+import { conversationStats, dealHealth, speakerTimeline, topicShares } from "@/lib/insights";
 
 type Props = {
   result: AnalysisResult;
@@ -91,11 +93,27 @@ export function ReportView({ result, turns }: Props) {
   }, []);
 
   const nav = useMemo(() => ({ showTurn, openTab }), [showTurn, openTab]);
+  const data: ReportData = useMemo(
+    () => ({
+      result,
+      turns,
+      timeline: speakerTimeline(turns, result.speakers),
+      stats: conversationStats(turns, result.speakers),
+      health: dealHealth(result),
+      topics: result.sentiment ? topicShares(result.sentiment.segments, turns) : [],
+    }),
+    [result, turns]
+  );
   const quality = result.data_quality;
   const { meta } = result;
   const agents = meta.agents;
   const insightsCount =
-    result.buying_signals.length + result.objections.length + result.customer_needs.length + result.pain_points.length + result.competitor_mentions.length;
+    result.buying_signals.length +
+    result.objections.length +
+    result.customer_needs.length +
+    result.pain_points.length +
+    result.competitor_mentions.length +
+    (result.customer_questions?.length ?? 0);
   const riskCount = result.risks?.length;
 
   const tabList: { id: TabId; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
@@ -143,16 +161,16 @@ export function ReportView({ result, turns }: Props) {
           </div>
 
           <TabsContent value="overview">
-            <OverviewPanel result={result} />
+            <OverviewPanel data={data} />
           </TabsContent>
           <TabsContent value="insights">
             <InsightsPanel result={result} />
           </TabsContent>
           <TabsContent value="qualification">
-            <QualificationPanel result={result} failed={agents?.dynamics === "failed"} />
+            <QualificationPanel data={data} failed={agents?.dynamics === "failed"} />
           </TabsContent>
           <TabsContent value="coaching">
-            <CoachingPanel result={result} failed={agents?.coach === "failed"} />
+            <CoachingPanel data={data} failed={agents?.coach === "failed"} />
           </TabsContent>
           <TabsContent value="follow-up">
             <FollowUpPanel result={result} />

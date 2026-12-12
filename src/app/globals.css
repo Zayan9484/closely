@@ -47,11 +47,18 @@
   --color-brand: var(--brand);
   --color-brand-text: var(--brand-text);
   --color-brand-subtle: var(--brand-subtle);
-  /* Charts: validated with the dataviz palette checker (CVD + contrast), light and dark. */
+  /*
+   * Charts. Hues from the dataviz reference palette, each pair validated for
+   * color-vision deficiency and contrast in light and dark mode:
+   * customer (aqua) vs rep (violet); sentiment positive (blue) vs negative
+   * (red); single-measure bars use the score hue (blue). Blue and violet are
+   * never shown in the same chart.
+   */
   --color-chart-customer: var(--chart-customer);
   --color-chart-rep: var(--chart-rep);
   --color-chart-positive: var(--chart-positive);
   --color-chart-negative: var(--chart-negative);
+  --color-chart-score: var(--chart-score);
   --color-success: var(--success);
   --color-success-subtle: var(--success-subtle);
   --color-warning: var(--warning);
@@ -98,10 +105,11 @@
   --brand: oklch(0.6 0.104 184.7); /* #0D9488 — non-text accent */
   --brand-text: oklch(0.511 0.086 186.4); /* #0F766E — accent as text/links */
   --brand-subtle: oklch(0.975 0.01 189.1); /* #F0F9F8 */
-  --chart-customer: #0d9488;
-  --chart-rep: #6366f1;
-  --chart-positive: #0d9488;
-  --chart-negative: #dc2626;
+  --chart-customer: #00b894;
+  --chart-rep: #6a4ce2;
+  --chart-positive: #257de0;
+  --chart-negative: #ec4647;
+  --chart-score: #257de0;
 
   --success: oklch(0.527 0.137 150.1); /* #15803D */
   --success-subtle: oklch(0.976 0.014 155.6); /* #F0FAF3 */
@@ -139,10 +147,11 @@
   --brand: oklch(0.704 0.123 182.5); /* #14B8A6 */
   --brand-text: oklch(0.785 0.133 181.9); /* #2DD4BF */
   --brand-subtle: oklch(0.224 0.022 185.7); /* #0F1F1D */
-  --chart-customer: #0fa596;
-  --chart-rep: #818cf8;
-  --chart-positive: #0fa596;
-  --chart-negative: #ef4444;
+  --chart-customer: #00a888;
+  --chart-rep: #9887ef;
+  --chart-positive: #338ced;
+  --chart-negative: #eb6263;
+  --chart-score: #338ced;
 
   --success: oklch(0.8 0.182 151.7); /* #4ADE80 */
   --success-subtle: oklch(0.266 0.063 152.9); /* #052E16 */
