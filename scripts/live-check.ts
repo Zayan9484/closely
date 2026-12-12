@@ -1,4 +1,4 @@
-// Live end-to-end checks against a running CallProof server (real mode).
+// Live end-to-end checks against a running Closely server (real mode).
 //
 //   npm run live-check -- <check> [--url http://localhost:3000]
 //

@@ -1,8 +1,8 @@
-# CallProof
+# Closely
 
-**Turn Every Conversation Into a Business Opportunity.**
+**Turn Every Conversation Into an Opportunity.**
 
-CallProof is a SaaS platform for sales conversation intelligence. It analyzes sales call transcripts and surfaces buying signals, pain points, objections, missed revenue, competitor mentions and next steps, each backed by evidence quoted from the transcript.
+Closely is a SaaS platform for sales conversation intelligence. It analyzes sales call transcripts and surfaces buying signals, pain points, objections, missed revenue, competitor mentions and next steps, each backed by evidence quoted from the transcript.
 
 ## Status
 
@@ -70,7 +70,7 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
    - Or with the Supabase CLI, if this folder is linked to your project: `supabase db push`.
 4. **Auth → Sign In / Providers → Email:** keep *Confirm email* on.
 5. **Auth → URL Configuration:**
-   - *Site URL*: `http://localhost:3000` for a development project; your production domain (e.g. `https://callproof.vercel.app`) for production.
+   - *Site URL*: `http://localhost:3000` for a development project; your production domain (e.g. `https://closely.vercel.app`) for production.
    - *Redirect URLs*: add `http://localhost:3000/**`, `https://<your-production-domain>/**`, and for Vercel preview deployments `https://*-<your-vercel-team>.vercel.app/**`. These must cover `/auth/confirm`, or Supabase falls back to the Site URL and the email link won't sign the user in.
 6. **Auth → Email Templates: no changes needed.** The default templates (which use `{{ .ConfirmationURL }}`) work as-is. The app asks Supabase to send users back to `/auth/confirm?next=/dashboard` after sign-up and `/auth/confirm?next=/reset-password` after a reset request; Supabase adds a `?code=…` that `/auth/confirm` exchanges for a session (PKCE). Open the email link in the same browser you used to sign up or request the reset. Recovery sessions always land on `/reset-password`.
    

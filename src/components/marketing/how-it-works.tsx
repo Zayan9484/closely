@@ -11,7 +11,7 @@ const steps = [
   {
     icon: FileSearch,
     title: "Get an evidence-backed report",
-    body: "CallProof identifies signals, objections, competitors and missed revenue, each tied to the turns that support it.",
+    body: "Closely identifies signals, objections, competitors and missed revenue, each tied to the turns that support it.",
   },
   {
     icon: Send,

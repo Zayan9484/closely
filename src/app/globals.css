@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * CallProof design tokens
+ * Closely design tokens
  * ------------------------------------------------------------------
  * Cool, untinted neutrals + one accent (teal). Teal is reserved for primary
  * buttons, links, the active nav item, focus rings, the logo mark and the

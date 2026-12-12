@@ -117,7 +117,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
             icon={FileText}
             className="border-t py-14"
             title="Analyze your first sales conversation"
-            description="Paste a call transcript and CallProof surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
+            description="Paste a call transcript and Closely surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
           >
             <Button asChild>
               <Link href="/analyses/new">

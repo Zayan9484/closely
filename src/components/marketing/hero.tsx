@@ -17,10 +17,10 @@ export function Hero() {
     <section className="mx-auto max-w-[1200px] px-4 pt-16 pb-20 sm:pt-24 lg:px-8">
       <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
         <h1 className="max-w-[22ch] text-display-sm text-foreground md:text-display">
-          Turn every conversation into a business opportunity.
+          Turn every conversation into an opportunity.
         </h1>
         <p className="mt-6 max-w-[60ch] text-body-lg text-pretty text-muted-foreground">
-          CallProof reads your sales call transcripts and pinpoints buying signals, objections and missed revenue,
+          Closely reads your sales call transcripts and pinpoints buying signals, objections and missed revenue,
           with the exact quote behind every finding.
         </p>
         <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 /**
- * The analysis dimensions CallProof reports on. `tone` maps to a Badge
+ * The analysis dimensions Closely reports on. `tone` maps to a Badge
  * variant: semantic colour is used only where it carries meaning.
  */
 export type FindingCategoryId =

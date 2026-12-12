@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function LoginPage() {
   return (
     <AuthCard
-      title="Sign in to CallProof"
+      title="Sign in to Closely"
       description="Review your conversations and evidence-backed reports."
       footer={
         <>

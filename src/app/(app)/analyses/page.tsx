@@ -48,7 +48,7 @@ async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analys
           icon={FileText}
           className="py-16"
           title="Analyze your first sales conversation"
-          description="Paste a call transcript and CallProof surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
+          description="Paste a call transcript and Closely surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
         >
           <Button asChild>
             <Link href="/analyses/new">

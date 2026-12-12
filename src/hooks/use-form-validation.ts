@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from "react";
 type Validators<K extends string> = Record<K, (value: string, values: Record<K, string>) => string | undefined>;
 
 /**
- * Validation timing used by every CallProof form:
+ * Validation timing used by every Closely form:
  * - nothing is shown on first render or while the user types for the first time;
  * - everything is validated on submit;
  * - after a failed submit, each field re-validates on change so errors clear as it's fixed;

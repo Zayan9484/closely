@@ -1,5 +1,5 @@
 /**
- * Customer interest is scored 0–100 everywhere in CallProof.
+ * Customer interest is scored 0–100 everywhere in Closely.
  * The bands are shared by the UI and (Milestone 2) the analysis pipeline,
  * which derives `level` from `score` in code rather than trusting the model.
  */

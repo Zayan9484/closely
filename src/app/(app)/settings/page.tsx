@@ -40,7 +40,7 @@ export default function SettingsPage() {
             <ProfileCard />
           </Suspense>
         </SettingsSection>
-        <SettingsSection title="Appearance" description="Choose how CallProof looks on this device.">
+        <SettingsSection title="Appearance" description="Choose how Closely looks on this device.">
           <ThemeSelector />
         </SettingsSection>
       </div>

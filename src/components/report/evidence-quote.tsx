@@ -16,7 +16,7 @@ type EvidenceQuoteProps = {
 };
 
 /**
- * CallProof's signature element: a verbatim transcript excerpt with a brand
+ * Closely's signature element: a verbatim transcript excerpt with a brand
  * rule on the left. Used wherever a finding cites the conversation.
  */
 export function EvidenceQuote({

@@ -32,7 +32,7 @@ export function Evidence() {
             align="left"
             eyebrow="Proof, not guesswork"
             title="Insights you can defend in a pipeline review"
-            description="Call summaries tell you what happened. CallProof tells you where the revenue is, and shows its working."
+            description="Call summaries tell you what happened. Closely tells you where the revenue is, and shows its working."
           />
           <ul className="mt-10 space-y-6">
             {principles.map((p) => (

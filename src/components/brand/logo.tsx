@@ -34,12 +34,12 @@ export function Logo({
         "inline-flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className
       )}
-      aria-label="CallProof home"
+      aria-label="Closely home"
     >
       <LogoMark />
       {showWordmark && (
         <span className="text-[1.0625rem] leading-none font-bold tracking-[-0.02em] text-foreground">
-          CallProof
+          Closely
         </span>
       )}
     </Link>

@@ -4,12 +4,12 @@ import { SectionHeading } from "@/components/marketing/section-heading";
 
 const faqs = [
   {
-    q: "How is CallProof different from a call summary tool?",
-    a: "Summaries describe what happened. CallProof focuses on what it means commercially (buying signals, objections, competitor mentions and revenue you might have missed) and backs each finding with the transcript turns it came from.",
+    q: "How is Closely different from a call summary tool?",
+    a: "Summaries describe what happened. Closely focuses on what it means commercially (buying signals, objections, competitor mentions and revenue you might have missed) and backs each finding with the transcript turns it came from.",
   },
   {
     q: "Does the AI ever make things up?",
-    a: "CallProof is designed to report only what the transcript supports. Direct statements are marked Stated and quoted; anything the AI infers is marked Inferred so you can judge it for yourself.",
+    a: "Closely is designed to report only what the transcript supports. Direct statements are marked Stated and quoted; anything the AI infers is marked Inferred so you can judge it for yourself.",
   },
   {
     q: "What can I analyze?",
@@ -37,7 +37,7 @@ export function Faq() {
           align="left"
           eyebrow="FAQ"
           title="Questions, answered"
-          description="How CallProof works, what it analyzes and how your data is handled."
+          description="How Closely works, what it analyzes and how your data is handled."
         />
         <div className="divide-y rounded-xl border bg-card">
           {faqs.map((item) => (
