@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileSearch, Plus } from "lucide-react";
+import { Suspense } from "react";
+import { FileText, Plus } from "lucide-react";
 
+import { AnalysesTable, AnalysesTableSkeleton } from "@/components/app/analyses-table";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
+import { listAnalyses } from "@/lib/data";
+import { isPreviewMode } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "Analyses" };
 
-export default function AnalysesPage() {
+export default function AnalysesPage({ searchParams }: PageProps<"/analyses">) {
   return (
     <div className="space-y-8">
       <PageHeader
         title="Analyses"
-        description="Every conversation you've analysed, newest first."
+        description="Every conversation you've analyzed, newest first."
         actions={
-          <Button asChild size="lg">
+          <Button asChild>
             <Link href="/analyses/new">
               <Plus data-icon="inline-start" />
               New analysis
@@ -23,26 +27,35 @@ export default function AnalysesPage() {
           </Button>
         }
       />
-
-      <div className="overflow-hidden rounded-xl border bg-card shadow-soft">
-        <div className="hidden grid-cols-[1fr_9rem_8rem_7rem] gap-4 border-b bg-surface/60 px-5 py-2.5 md:grid">
-          {["Conversation", "Interest", "Signals", "Date"].map((h) => (
-            <span key={h} className="eyebrow">
-              {h}
-            </span>
-          ))}
-        </div>
-        <EmptyState
-          icon={FileSearch}
-          title="Your analysis history is empty"
-          description="Reports you create will be listed here, so you can come back to the evidence, next steps and follow-up email at any time."
-          className="py-20"
-        >
-          <Button asChild size="lg">
-            <Link href="/analyses/new">Analyse your first conversation</Link>
-          </Button>
-        </EmptyState>
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <Suspense fallback={<AnalysesTableSkeleton rows={6} />}>
+          <AnalysesList searchParams={searchParams} />
+        </Suspense>
       </div>
     </div>
   );
+}
+
+async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analyses">["searchParams"] }) {
+  const params = await searchParams;
+  const analyses = await listAnalyses({ empty: isPreviewMode() && params.empty === "1" });
+
+  if (analyses.length === 0) {
+    return (
+      <EmptyState
+        icon={FileText}
+        className="py-16"
+        title="Analyze your first sales conversation"
+        description="Paste a call transcript and CallProof surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
+      >
+        <Button asChild>
+          <Link href="/analyses/new">
+            <Plus data-icon="inline-start" />
+            New analysis
+          </Link>
+        </Button>
+      </EmptyState>
+    );
+  }
+  return <AnalysesTable analyses={analyses} caption="All analyses" />;
 }

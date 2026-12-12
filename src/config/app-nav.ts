@@ -3,6 +3,7 @@ import {
   FileText,
   LayoutDashboard,
   Settings,
+  SquarePen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,6 +17,7 @@ export type AppNavItem = {
 
 export const primaryNav: AppNavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "New analysis", href: "/analyses/new", icon: SquarePen },
   { label: "Analyses", href: "/analyses", icon: FileText, matchNested: true },
 ];
 
@@ -27,7 +29,7 @@ export const secondaryNav: AppNavItem[] = [
 export function isNavItemActive(item: AppNavItem, pathname: string): boolean {
   if (pathname === item.href) return true;
   if (!item.matchNested) return false;
-  // "/analyses/new" has its own primary button, so don't light up "Analyses" for it.
+  // "/analyses/new" is its own nav item.
   if (pathname === "/analyses/new") return false;
   return pathname.startsWith(`${item.href}/`);
 }

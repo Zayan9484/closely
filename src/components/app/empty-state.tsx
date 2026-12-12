@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Reusable empty state: neutral icon, title, description, optional action. */
 export function EmptyState({
   icon: Icon,
   title,
@@ -15,16 +16,13 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center px-6 py-14 text-center", className)}>
-      <div className="relative isolate">
-        <div className="absolute inset-0 -z-10 scale-[2.2] rounded-full bg-[radial-gradient(circle,var(--color-brand-subtle),transparent_70%)]" />
-        <span className="flex size-12 items-center justify-center rounded-xl border bg-card shadow-soft">
-          <Icon className="size-5 text-foreground/70" aria-hidden="true" />
-        </span>
-      </div>
-      <h3 className="mt-5 text-base font-semibold">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">{description}</p>
-      {children && <div className="mt-6 flex flex-wrap items-center justify-center gap-2">{children}</div>}
+    <div className={cn("flex flex-col items-center px-6 py-12 text-center", className)}>
+      <span className="flex size-10 items-center justify-center rounded-lg border bg-card">
+        <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
+      </span>
+      <h3 className="mt-4 text-card-title text-foreground">{title}</h3>
+      <p className="mt-1.5 max-w-md text-body text-pretty text-muted-foreground">{description}</p>
+      {children && <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{children}</div>}
     </div>
   );
 }
