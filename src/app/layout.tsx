@@ -44,8 +44,8 @@ export const metadata: Metadata = {
 // Browser UI colour must be a literal; these mirror --background in globals.css.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAFAFA" },
-    { media: "(prefers-color-scheme: dark)", color: "#0A0A0B" },
+    { media: "(prefers-color-scheme: light)", color: "#FAFAF9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B0B" },
   ],
 };
 

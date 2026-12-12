@@ -32,7 +32,7 @@ async function ResetPasswordContent() {
         </FormAlert>
         <Link
           href="/forgot-password"
-          className="text-center text-label text-primary underline-offset-4 hover:underline"
+          className="text-center text-label text-brand-text underline-offset-4 hover:underline"
         >
           Send a new reset link
         </Link>

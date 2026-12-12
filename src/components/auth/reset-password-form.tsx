@@ -22,7 +22,7 @@ export function ResetPasswordForm() {
   });
 
   return (
-    <form noValidate onSubmit={form.onSubmit} className="grid gap-5">
+    <form noValidate onSubmit={form.onSubmit} className="grid gap-4">
       {form.formError && <FormAlert variant="destructive" title={form.formError} />}
       <PasswordField
         label="New password"

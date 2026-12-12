@@ -41,13 +41,13 @@ export function FormField({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn(endAdornment && "pr-10", className)}
+          className={cn("h-10", endAdornment && "pr-10", className)}
           {...props}
         />
         {endAdornment && <div className="absolute inset-y-0 right-1 flex items-center">{endAdornment}</div>}
       </div>
       {error && (
-        <p id={errorId} className="text-meta text-destructive">
+        <p id={errorId} className="text-meta text-destructive-text">
           {error}
         </p>
       )}
@@ -70,7 +70,7 @@ export function PasswordField(props: Omit<FormFieldProps, "type" | "endAdornment
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="flex size-8 items-center justify-center rounded-badge text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+          className="flex size-8 items-center justify-center rounded-badge text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
         >

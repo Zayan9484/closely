@@ -10,8 +10,8 @@ import { SyntheticBadge } from "@/components/shared/synthetic-badge";
  */
 export function ProductPreview() {
   return (
-    <div className="overflow-hidden rounded-card border bg-background text-left">
-      <div className="flex flex-col gap-4 border-b bg-card p-5 sm:flex-row sm:items-start sm:justify-between">
+    <div className="overflow-hidden rounded-card border bg-card text-left">
+      <div className="flex flex-col gap-4 border-b p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-subheading text-foreground">Cloud migration discovery call</p>
@@ -22,8 +22,9 @@ export function ProductPreview() {
         <InterestScore score={78} className="sm:w-48" />
       </div>
 
-      <div className="grid gap-3 p-3 sm:p-4 md:grid-cols-2">
+      <div className="grid divide-y md:grid-cols-2 md:divide-x md:divide-y-0">
         <FindingCard
+            className="p-5"
           tag={<FindingChip category="buying-signal" />}
           basis="stated"
           title="Hard deadline: hardware support ends in September"
@@ -36,6 +37,7 @@ export function ProductPreview() {
           ]}
         />
         <FindingCard
+            className="p-5"
           tag={<FindingChip category="missed-opportunity" />}
           basis="inferred"
           title="Offsite backup wasn't proposed before the November insurance renewal"

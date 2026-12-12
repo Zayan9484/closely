@@ -16,37 +16,37 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-/** 56px top bar for viewports below 1024px, where the sidebar is hidden. */
+/** 52px top bar below 1024px: logo, preview marker, menu. */
 export function AppTopbar({
   isPreview,
   accountSlot,
 }: {
   isPreview: boolean;
-  /** Usage meter + user menu, rendered at the bottom of the sheet. */
+  /** Usage line + account row, rendered at the bottom of the sheet. */
   accountSlot: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-background px-4 lg:hidden">
-      <Logo href="/dashboard" />
-      <div className="flex items-center gap-1.5">
+    <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-3 border-b bg-background px-5 lg:hidden">
+      <Logo href="/dashboard" size="sm" />
+      <div className="flex items-center gap-2">
         {isPreview && <PreviewBadge />}
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Open navigation" className="-mr-2">
+            <Button variant="ghost" size="icon-sm" aria-label="Open navigation" className="-mr-1.5">
               <Menu />
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 bg-background p-0">
-            <SheetHeader className="h-14 justify-center border-b px-5">
+            <SheetHeader className="h-13 justify-center border-b px-5">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <SheetDescription className="sr-only">App navigation and account</SheetDescription>
-              <Logo href="/dashboard" />
+              <Logo href="/dashboard" size="sm" />
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto p-3 pt-4">
+            <div className="flex-1 overflow-y-auto px-2.5 pt-3">
               <AppNav onNavigate={() => setOpen(false)} />
             </div>
-            <div className="space-y-4 border-t p-3 pt-4">{accountSlot}</div>
+            <div className="space-y-4 px-2.5 pt-4 pb-3">{accountSlot}</div>
           </SheetContent>
         </Sheet>
       </div>

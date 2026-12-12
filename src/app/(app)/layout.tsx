@@ -9,11 +9,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/** App shell: 232px sidebar ≥1024px; page padding 40px desktop / 20px mobile; content max 1120px. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-1 bg-background">
       <AppSidebar />
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-58">
         <AppTopbar
           isPreview={isPreviewMode()}
           accountSlot={
@@ -22,7 +23,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </Suspense>
           }
         />
-        <main id="main" className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:py-8 lg:px-8">
+        <main id="main" className="mx-auto w-full max-w-[1200px] flex-1 px-5 py-8 lg:px-10 lg:py-10">
           {children}
         </main>
       </div>

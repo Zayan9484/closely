@@ -17,7 +17,7 @@ import { marketingNav } from "@/config/site";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-4 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-5 lg:px-10">
         <Logo size="lg" />
 
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -25,7 +25,7 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-badge px-3 py-1.5 text-body font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
+              className="rounded-badge px-3 py-1.5 text-button text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {item.label}
             </Link>
@@ -58,7 +58,7 @@ export function SiteHeader() {
                 <SheetClose asChild key={item.href}>
                   <Link
                     href={item.href}
-                    className="rounded-control px-3 py-2.5 text-body font-medium text-foreground transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+                    className="rounded-control px-3 py-2.5 text-subheading text-foreground transition-colors duration-150 outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {item.label}
                   </Link>

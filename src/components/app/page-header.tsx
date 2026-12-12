@@ -3,8 +3,9 @@ import { isPreviewMode } from "@/lib/preview";
 import { cn } from "@/lib/utils";
 
 /**
- * Page title row: title + one muted line on the left; preview badge (desktop)
- * and actions on the right. Actions go full-width under the title on mobile.
+ * Page header: one text-title, an optional one-line meta description, and
+ * right-aligned actions (at most one primary + one secondary). The page
+ * puts 32px below it.
  */
 export function PageHeader({
   title,
@@ -19,10 +20,10 @@ export function PageHeader({
 }) {
   const preview = isPreviewMode();
   return (
-    <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", className)}>
+    <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
         <h1 className="text-title text-foreground">{title}</h1>
-        {description && <p className="mt-1 text-body text-pretty text-muted-foreground">{description}</p>}
+        {description && <p className="mt-1 text-meta text-muted-foreground">{description}</p>}
       </div>
       {(actions || preview) && (
         <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">

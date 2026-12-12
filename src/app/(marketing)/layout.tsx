@@ -6,7 +6,7 @@ export default function MarketingLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-full flex-1 flex-col bg-background">
       <a
         href="#main"
-        className="sr-only z-50 rounded-badge bg-primary px-3 py-2 text-button text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-control bg-primary px-3 py-2 text-button text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>

@@ -25,14 +25,14 @@ export function SignupForm({ preview }: { preview: boolean }) {
   if (form.state.status === "check-email") {
     return (
       <FormAlert variant="success" title="Check your email to confirm your account">
-        We sent a confirmation link to <span className="font-medium text-foreground">{form.state.email}</span>. Open
+        We sent a confirmation link to <span className="text-foreground">{form.state.email}</span>. Open
         it to finish creating your account. It can take a minute to arrive; check your spam folder too.
       </FormAlert>
     );
   }
 
   return (
-    <form noValidate onSubmit={form.onSubmit} className="grid gap-5">
+    <form noValidate onSubmit={form.onSubmit} className="grid gap-4">
       {form.notConnected && <AuthNotConnected action="Account creation" />}
       {form.formError && <FormAlert variant="destructive" title={form.formError} />}
       <FormField
@@ -69,7 +69,7 @@ export function SignupForm({ preview }: { preview: boolean }) {
         hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
         disabled={form.pending}
       />
-      <Button type="submit" size="lg" className="mt-1 w-full" loading={form.pending}>
+      <Button type="submit" size="lg" className="mt-2 w-full" loading={form.pending}>
         {form.pending ? "Creating account…" : "Create account"}
       </Button>
     </form>

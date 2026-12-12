@@ -10,7 +10,8 @@ Closely is a SaaS platform for sales conversation intelligence. It analyzes sale
 | --- | --- | --- |
 | 1 — Foundation | Next.js app, design system, landing page, auth screens, app shell & dashboard | ✅ Done |
 | 1.5 — Design refinement | Geist + neutral palette with teal accent, component pass, dashboard hierarchy, validation timing | ✅ Done |
-| 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | Built — Phase C live checks pending (see below) |
+| 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | ✅ Done |
+| Rebrand | CallProof → Closely, new logo and icons, design system v2 | On `design/closely-v2` |
 | 3 — Monetization | Plans, credit tracking, upgrade flows, Stripe test mode | Not started |
 | 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
 
@@ -126,11 +127,11 @@ src/
   components/
     ui/                   shadcn/ui primitives, restyled to the design tokens
     report/               Evidence-backed finding components
-    brand/                Logo
+    brand/                Logo (LogoMark + wordmark lockup)
     marketing/            Landing page sections
     auth/                 Auth forms and fields
     app/                  App shell, dashboard widgets, transcript form
-    shared/               Used across marketing and app (plan cards, finding chips, synthetic badge)
+    shared/               Used across marketing and app (plan cards, finding labels, synthetic badge)
   config/                 Site config, plans, finding categories, app nav
   hooks/                  Form validation timing hook
   lib/                    Data seam (lib/data), auth, Supabase clients, preview switch, samples, validation
@@ -140,15 +141,56 @@ fixtures/transcripts/     Fictional test transcripts for `npm run fixtures`
 scripts/                  node:test unit tests, fixtures runner, RLS check
 ```
 
-## Design system
+## Brand
 
-All colours, type sizes, radii and shadows live in `src/app/globals.css`. Components use tokens only: no hex values or Tailwind palette classes (`bg-white`, `text-gray-500`, …).
+- **Name:** Closely. **Tagline:** "Turn Every Conversation Into an Opportunity." Both live in `src/config/site.ts`.
+- **Mark:** three shapes in a 24×30 viewBox. The geometry is final; don't redraw or round it. `src/components/brand/logo.tsx` inlines it with `fill="currentColor"`, so it follows the foreground colour (it's never teal).
+- **Lockup:** `<Logo size="sm|md|lg" />` (text 16/18/19px, mark 18/21/22px, gap 8/9/10px; mark ≈ 1.15× the text, gap ≈ 0.5×). The wordmark is Geist 600 at −0.025em. `markOnly` renders the mark alone. Use `lg` in the landing header, `md` on auth and 404, and `sm` in the sidebar, mobile bar and footer.
+- **Source files:** `brand-assets/` (SVG with metadata stripped; PNG/ICO re-saved as pixels only). Served copies: `src/app/icon.svg` (switches colour with `prefers-color-scheme`), `src/app/favicon.ico`, `src/app/apple-icon.png`, `public/icon-512.png`. The manifest is `src/app/manifest.ts` (theme `#FAFAF9`).
 
-- **Font:** Geist (`next/font/google`). Geist Mono only for transcript turn IDs, timestamps and keyboard hints. Weights 400/500/600 everywhere; only the wordmark is bold.
-- **Colour:** cool, untinted neutrals (zinc-like greys on `#FAFAFA`; `#0A0A0B` in dark) with one teal accent (`primary`, `#0F766E`; `#3FA7AE` with dark text in dark mode). Teal is reserved for primary buttons, links, the active nav item, focus rings, the logo mark and the evidence-quote rule. Semantic tokens (`success`, `warning`, `destructive` + `-subtle`) appear only as small badges, icons and thin indicators. `destructive-text` (`#B91C1C`) is used for small text on `destructive-subtle`, where `#DC2626` falls below AA.
-- **Contrast:** body and secondary text meet WCAG AA in both themes. `subtle-foreground` passes on `background` and `card` only; on `muted`/`accent` surfaces use `muted-foreground`.
-- **Type scale:** `text-display` (56/60, 600, −0.035em, landing hero), `text-landing-h2`, `text-page-title` (24/32), `text-section-title` (16/24), `text-card-title` (14/20), `text-body` (14/22), `text-prose` (15/24, report prose, with `.prose-measure` = 68ch), `text-body-lg` (landing copy), `text-label` (13/20, 500), `text-meta` (13/20), `text-caption` (12/16, 500), `text-metric` (28/32, tabular), `text-button` (14/20, 500). Each sets size, line height, tracking and weight.
-- **Surfaces:** cards are border-only (`rounded-xl border bg-card`), no shadows. Only popovers and dialogs have elevation (`shadow-popover`, `shadow-dialog`).
-- **`cn()`:** always import from `@/lib/utils`. It's configured to know the custom type scale; the bare `cn` package would drop `text-caption` when merged with a colour class. shadcn's CLI writes `import { cn } from "cn"` into new components, so change that import after `shadcn add`.
-- **Report components** (`src/components/report/`): `EvidenceQuote`, `FindingBasis` (Stated vs Inferred), `InterestScore`/`InterestBadge` (0–100; Low 0–39, Medium 40–69, High 70–100, bands in `src/lib/interest.ts`), `FindingCard`.
+## Design system (v2)
+
+All colours, type sizes, radii and shadows live in `src/app/globals.css`. Components use tokens only: no hex values, Tailwind palette classes, default text sizes or direct font weights.
+
+- **Font:** Geist via `next/font/google`, weights 400/500/600 only. Geist Mono (`text-mono-meta`, 12px) is used only for transcript turn IDs.
+- **Type scale:** each class sets size, line height, weight and tracking.
+
+  | Class | Size | Weight | Notes |
+  | --- | --- | --- | --- |
+  | `text-display` | 52/56 (36/40 mobile) | 600 | −0.04em, landing hero |
+  | `text-headline` | 32/38 (26/32 mobile) | 600 | −0.03em, landing sections, 404 |
+  | `text-title` | 22/28 | 600 | Page titles |
+  | `text-title-sm` | 20/28 | 600 | Auth card titles |
+  | `text-heading` | 15/22 | 500 | Section titles |
+  | `text-subheading` | 14/20 | 500 | Card and finding titles |
+  | `text-body` | 14/22 | 400 | |
+  | `text-prose` | 15/26 | 400 | Report prose, with `.prose-measure` (66ch) |
+  | `text-label` | 13/18 | 500 | |
+  | `text-meta` | 13/18 | 400 | |
+  | `text-caption` | 12/16 | 500 | +0.01em, never uppercase |
+  | `text-metric` | 28/32 | 500 | −0.03em, tabular |
+  | `text-button` / `text-button-lg` | 13/20 / 14/20 | 500 | |
+- **Colour (light / dark):**
+  - Neutrals: background `#FAFAF9` / `#0B0B0B`; card `#FFFFFF` / `#111111`; foreground `#191919` / `#EDEDED`; border `#EAEAEA` / `#222222`.
+  - Primary buttons are foreground-coloured (`#191919` with white text; `#EDEDED` with `#111111` text in dark mode).
+  - Teal `brand` (`#0D9488` / `#14B8A6`) is for non-text marks only: focus ring, active-nav bar, evidence rule, score and usage bars. Text links use `brand-text` (`#0F766E` / `#2DD4BF`). Aim for at most about three teal elements per screen.
+  - `success`, `warning` and `destructive` (each with `-subtle`) appear only on small badges, 6px dots (`<Dot />`, `<DotLabel />`) and thin bars. There are no coloured card backgrounds and no gradients or glows.
+- **Contrast (AA), deliberate deviations from the spec values:**
+  - `muted-foreground` is `#707070`, not `#737373`, so it passes on `muted` surfaces.
+  - `tertiary-foreground` (`#A3A3A3` / `#6B6B6B`) is for disabled text only. Placeholders use `muted-foreground`.
+  - Small destructive text on `destructive-subtle` uses `destructive-text` (`#B91C1C`).
+- **Shape and depth:** radii are badges 4px, buttons/inputs 6px, cards 8px, dialogs 10px (`rounded-badge`, `rounded-control`, `rounded-card`, `rounded-dialog`). Cards have no shadow; popovers use `shadow-popover` and dialogs `shadow-dialog`. Avoid box-in-box: inside a card, separate content with spacing and dividers.
+- **Spacing and sizing:**
+  - Page padding is 40px desktop / 20px mobile, with content max 1120px.
+  - Spacing is 40px between sections, 16px between related blocks and between form fields; card padding is 20px.
+  - Buttons are 30/34/40px tall and inputs 36px (40px on auth screens).
+  - The sidebar is 232px with 32px rows; the mobile top bar is 52px.
+- **Motion:** 120–150ms, colour and opacity only. `prefers-reduced-motion` is respected.
+- **Validation timing:** no errors before the first submit. After a failed submit, fields re-validate on change and on blur (`src/hooks/use-form-validation.ts`).
+- **`cn()`:** always import from `@/lib/utils`. It's configured to know the custom type scale, radii and shadows; the bare `cn` package would drop `text-caption` when merged with a colour class. shadcn's CLI writes `import { cn } from "cn"` into new components, so change that import after `shadcn add`.
+- **Report components** (`src/components/report/`):
+  - `EvidenceQuote`: muted block with a 2px brand rule, speaker and mono turn ID.
+  - `FindingBasis`: Stated (solid dot) vs Inferred (hollow dot, muted).
+  - `InterestScore` / `InterestMetric` / `InterestBar`: 0–100. Levels are Low 0–39, Medium 40–69 and High 70–100, with bands in `src/lib/interest.ts`.
+  - `FindingCard`: a finding laid out as text, not a card. Sections are listed in `report/sections.ts`.
 - **Preview mode:** one switch, `isPreviewMode()` in `src/lib/preview.ts`. Pages read data through `src/lib/data/` and don't know which mode is active. Add `?empty=1` to `/dashboard` or `/analyses` to see the zero-data state.

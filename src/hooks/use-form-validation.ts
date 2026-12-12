@@ -6,10 +6,10 @@ type Validators<K extends string> = Record<K, (value: string, values: Record<K, 
 
 /**
  * Validation timing used by every Closely form:
- * - nothing is shown on first render or while the user types for the first time;
+ * - nothing is shown before the first submit (not on render, typing or blur);
  * - everything is validated on submit;
  * - after a failed submit, each field re-validates on change so errors clear as it's fixed;
- * - a field the user has edited and left (blur) may show its error.
+ * - after a failed submit, leaving an edited field (blur) re-validates it too.
  */
 export function useFormValidation<K extends string>(validators: Validators<K>) {
   const [errors, setErrors] = useState<Partial<Record<K, string>>>({});
@@ -34,10 +34,10 @@ export function useFormValidation<K extends string>(validators: Validators<K>) {
     [validateField]
   );
 
-  /** Call from onBlur. Only shows an error for fields the user actually edited. */
+  /** Call from onBlur. Validates only after a failed submit, and only fields the user edited. */
   const onFieldBlur = useCallback(
     (name: K, value: string, values: Record<K, string>) => {
-      if (edited.current.has(name)) validateField(name, value, values);
+      if (attempted.current && edited.current.has(name)) validateField(name, value, values);
     },
     [validateField]
   );

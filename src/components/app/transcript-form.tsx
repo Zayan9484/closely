@@ -1,14 +1,13 @@
 "use client";
 
 import { useActionState, useId, useState, useTransition } from "react";
-import { Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { createAnalysis, type CreateAnalysisState } from "@/app/actions/analyses";
 import { FormAlert } from "@/components/auth/form-alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, OptionalHint } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormValidation } from "@/hooks/use-form-validation";
 import { sampleConversations, type SampleConversation } from "@/lib/samples";
@@ -101,9 +100,46 @@ export function TranscriptForm({
   const formError = state.status === "error" && !pending ? state : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <form noValidate onSubmit={onSubmit} className="min-w-0 rounded-card border bg-card" aria-busy={pending}>
-        <fieldset disabled={pending} className="space-y-5 p-5">
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,720px)_15rem] xl:justify-between xl:gap-12">
+      <aside className="xl:order-2" aria-labelledby="samples-side">
+        <h2 id="samples-side" className="text-label text-foreground">
+          Try a sample transcript
+        </h2>
+        <p className="mt-0.5 text-meta text-muted-foreground">Fictional conversations, written for demonstration.</p>
+        <ul className="mt-3 flex flex-wrap gap-2 xl:grid">
+          {sampleConversations.map((s) => {
+            const active = sample?.id === s.id;
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => loadSample(s)}
+                  aria-pressed={active}
+                  className={cn(
+                    "w-full rounded-control border px-3 py-2 text-left transition-colors duration-150 ease-out outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
+                    active && "bg-accent"
+                  )}
+                >
+                  <span className="block text-label text-foreground">{s.title}</span>
+                  <span className="block text-meta text-muted-foreground">
+                    {s.industry} · {s.durationMinutes} min
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <h2 className="mt-8 hidden text-label text-foreground xl:block">For the best results</h2>
+        <ul className="mt-2 hidden list-disc space-y-1.5 pl-4 text-meta text-muted-foreground xl:block">
+          <li>Label speakers so findings are attributed correctly.</li>
+          <li>Include the whole conversation; signals often appear at the end.</li>
+          <li>Remove passwords, card numbers or other secrets first.</li>
+        </ul>
+      </aside>
+
+      <form noValidate onSubmit={onSubmit} className="min-w-0 xl:order-1" aria-busy={pending}>
+        <fieldset disabled={pending} className="space-y-4">
           <legend className="sr-only">Conversation details</legend>
 
           {formError && (
@@ -114,24 +150,18 @@ export function TranscriptForm({
           )}
 
           {sample && (
-            <div className="flex items-start justify-between gap-3 rounded-control border border-dashed px-4 py-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-label text-foreground">Sample transcript loaded</p>
-                  <Badge variant="outline">Fictional</Badge>
-                </div>
-                <p className="mt-0.5 text-meta text-pretty text-muted-foreground">
-                  {sample.seller.company} × {sample.prospect.company} was written for demonstration. It isn&apos;t real
-                  customer data. Analyzing it uses one of your analyses.
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-3 rounded-control bg-muted px-3.5 py-2.5">
+              <p className="min-w-0 text-meta text-muted-foreground">
+                <span className="text-label text-foreground">Sample loaded.</span> {sample.seller.company} ×{" "}
+                {sample.prospect.company} is fictional. Analyzing it uses one of your analyses.
+              </p>
               <Button type="button" variant="ghost" size="icon-sm" onClick={clearSample} aria-label="Clear sample">
                 <X />
               </Button>
             </div>
           )}
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               id={ids.title}
               name="title"
@@ -160,7 +190,7 @@ export function TranscriptForm({
 
           <div className="grid gap-1.5">
             <Label htmlFor={ids.dealContext}>
-              Deal context <span className="font-normal text-muted-foreground">(optional)</span>
+              Deal context <OptionalHint />
             </Label>
             <Textarea
               id={ids.dealContext}
@@ -174,12 +204,12 @@ export function TranscriptForm({
               className="min-h-20 resize-y"
             />
             {errorFor("dealContext") ? (
-              <p id={`${ids.dealContext}-error`} className="text-meta text-destructive">
+              <p id={`${ids.dealContext}-error`} className="text-meta text-destructive-text">
                 {errorFor("dealContext")}
               </p>
             ) : (
               <p id={`${ids.dealContext}-hint`} className="text-meta text-muted-foreground">
-                Improves accuracy. It&apos;s used as background only, never as something the customer said. Up to{" "}
+                Used as background only, never as something the customer said. Up to{" "}
                 {DEAL_CONTEXT_MAX_CHARS.toLocaleString("en-US")} characters.
               </p>
             )}
@@ -188,7 +218,7 @@ export function TranscriptForm({
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor={ids.transcript}>Transcript</Label>
-              <span className={cn("text-meta text-muted-foreground tabular", overLimit && "text-destructive")}>
+              <span className={cn("text-meta text-muted-foreground tabular", overLimit && "text-destructive-text")}>
                 {chars.toLocaleString("en-US")} / {TRANSCRIPT_MAX_CHARS.toLocaleString("en-US")}
               </span>
             </div>
@@ -204,74 +234,28 @@ export function TranscriptForm({
               className="min-h-80 resize-y [field-sizing:fixed]"
             />
             {errorFor("transcript") ? (
-              <p id={`${ids.transcript}-error`} className="text-meta text-destructive">
+              <p id={`${ids.transcript}-error`} className="text-meta text-destructive-text">
                 {errorFor("transcript")}
               </p>
             ) : (
               <p id={`${ids.transcript}-hint`} className="text-meta text-muted-foreground">
-                Include speaker labels like <span className="font-medium text-foreground">Customer:</span> and{" "}
-                <span className="font-medium text-foreground">Rep:</span> for best results.
+                Include speaker labels like &ldquo;Customer:&rdquo; and &ldquo;Rep:&rdquo; for best results.
               </p>
             )}
           </div>
         </fieldset>
 
-        <div className="flex flex-col gap-3 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-meta text-muted-foreground tabular" aria-live="polite">
             {pending
               ? "This usually takes 15–40 seconds."
               : `${remaining} ${remaining === 1 ? "analysis" : "analyses"} left this month · uses 1`}
           </p>
-          <Button type="submit" loading={pending}>
-            <Sparkles data-icon="inline-start" />
-            {pending ? "Analyzing…" : "Analyze conversation"}
+          <Button type="submit" size="lg" loading={pending}>
+            {pending ? "Analyzing…" : "Analyze"}
           </Button>
         </div>
       </form>
-
-      <aside className="grid content-start gap-4">
-        <section className="rounded-card border bg-card p-5" aria-labelledby="samples-side">
-          <h2 id="samples-side" className="text-subheading text-foreground">
-            Use a sample transcript
-          </h2>
-          <p className="mt-1 text-meta text-muted-foreground">Fictional conversations for trying the product.</p>
-          <ul className="mt-4 grid gap-2">
-            {sampleConversations.map((s) => {
-              const active = sample?.id === s.id;
-              return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => loadSample(s)}
-                    aria-pressed={active}
-                    className={cn(
-                      "w-full rounded-control border px-3 py-2.5 text-left transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50",
-                      active && "border-primary/40 bg-brand-subtle hover:bg-brand-subtle"
-                    )}
-                  >
-                    <span className="block text-label text-foreground">{s.title}</span>
-                    <span className="block text-caption font-normal text-muted-foreground">
-                      {s.industry} · {s.durationMinutes} min
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section className="rounded-card border bg-card p-5" aria-labelledby="tips-heading">
-          <h2 id="tips-heading" className="text-subheading text-foreground">
-            For the best results
-          </h2>
-          <ul className="mt-3 list-disc space-y-2 pl-4 text-meta text-pretty text-muted-foreground marker:text-muted-foreground">
-            <li>Label speakers so findings can be attributed correctly.</li>
-            <li>Include the whole conversation. Signals often appear in the last few minutes.</li>
-            <li>Remove passwords, card numbers or other secrets before pasting.</li>
-          </ul>
-        </section>
-      </aside>
     </div>
   );
 }
@@ -302,7 +286,7 @@ function TextField({
   return (
     <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>
-        {label} {optional && <span className="font-normal text-muted-foreground">(optional)</span>}
+        {label} {optional && <OptionalHint />}
       </Label>
       <Input
         id={id}
@@ -316,7 +300,7 @@ function TextField({
         aria-describedby={error ? `${id}-error` : undefined}
       />
       {error && (
-        <p id={`${id}-error`} className="text-meta text-destructive">
+        <p id={`${id}-error`} className="text-meta text-destructive-text">
           {error}
         </p>
       )}

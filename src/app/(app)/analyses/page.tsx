@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft, ChevronRight, FileText, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { AnalysesTable, AnalysesTableSkeleton } from "@/components/app/analyses-table";
 import { AnalysisRowMenu } from "@/components/app/analysis-row-menu";
@@ -45,16 +45,12 @@ async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analys
     return (
       <div className="rounded-card border bg-card">
         <EmptyState
-          icon={FileText}
-          className="py-16"
+          className="py-14"
           title="Analyze your first sales conversation"
           description="Paste a call transcript and Closely surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
         >
           <Button asChild>
-            <Link href="/analyses/new">
-              <Plus data-icon="inline-start" />
-              New analysis
-            </Link>
+            <Link href="/analyses/new">New analysis</Link>
           </Button>
         </EmptyState>
       </div>

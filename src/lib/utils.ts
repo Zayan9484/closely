@@ -15,6 +15,7 @@ export const cn = createCn({
             "display",
             "headline",
             "title",
+            "title-sm",
             "heading",
             "subheading",
             "body",

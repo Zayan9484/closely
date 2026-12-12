@@ -3,8 +3,8 @@ import { PlanCards } from "@/components/shared/plan-cards";
 
 export function Pricing() {
   return (
-    <section id="pricing" className="scroll-mt-20 border-t py-20 sm:py-24">
-      <div className="mx-auto max-w-[1200px] px-4 lg:px-8">
+    <section id="pricing" className="scroll-mt-20 border-t py-16 md:py-24">
+      <div className="mx-auto max-w-[1200px] px-5 lg:px-10">
         <SectionHeading
           eyebrow="Pricing"
           title="Simple plans that scale with your pipeline"

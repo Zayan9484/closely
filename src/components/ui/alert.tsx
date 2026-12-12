@@ -37,7 +37,7 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
     <div
       data-slot="alert-description"
       className={cn(
-        "text-body text-muted-foreground [&_a]:font-medium [&_a]:text-brand-text [&_a]:underline-offset-4 [&_a]:hover:underline [&_p:not(:last-child)]:mb-2",
+        "text-body text-muted-foreground [&_a]:text-label [&_a]:text-brand-text [&_a]:underline-offset-4 [&_a]:hover:underline [&_p:not(:last-child)]:mb-2",
         className
       )}
       {...props}
