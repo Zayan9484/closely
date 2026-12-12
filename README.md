@@ -10,7 +10,7 @@ Closely is a SaaS platform for sales conversation intelligence. It analyzes sale
 | --- | --- | --- |
 | 1 — Foundation | Next.js app, design system, landing page, auth screens, app shell & dashboard | ✅ Done |
 | 1.5 — Design refinement | Geist + neutral palette with teal accent, component pass, dashboard hierarchy, validation timing | ✅ Done |
-| 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | ✅ Done |
+| 2 — Core | Supabase auth & data, transcript submission, AI analysis, reports | ✅ Done |
 | Rebrand | CallProof → Closely, new logo and icons, design system v2 | On `design/closely-v2` |
 | 3 — Monetization | Plans, credit tracking, upgrade flows, Stripe test mode | Not started |
 | 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
@@ -23,6 +23,7 @@ The app runs in **preview mode** with fictional sample data, marked by a small "
 - React 19, TypeScript
 - Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Geist
 - next-themes (light / dark / system)
+- Claude via the official Anthropic SDK (`@anthropic-ai/sdk`), default model Claude Sonnet 5.5
 
 ## Getting started
 
@@ -37,9 +38,8 @@ Without any environment variables the app runs in **preview mode** with sample d
 
 ```bash
 npm test           # unit tests (node:test, no extra framework)
-npm run fixtures   # run the AI pipeline on fixtures/transcripts (needs GEMINI_* in .env.local)
+npm run fixtures   # run the AI pipeline on fixtures/transcripts (needs ANTHROPIC_API_KEY in .env.local)
 npm run check:rls  # verify Row Level Security with two test accounts (see scripts/check-rls.ts)
-npm run diagnose:gemini  # check the Gemini key/model: minimal calls, models list (never prints the key)
 ```
 
 ## Preview vs real mode
@@ -54,11 +54,14 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase Dashboard → Project Settings → API | Public |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Same page: publishable key (`sb_publishable_…`) or the legacy `anon` key | Public (RLS protects data) |
 | `SUPABASE_SECRET_KEY` | Same page: secret key (`sb_secret_…`) or the legacy `service_role` key | **Server only.** Used only to write analyses |
-| `GEMINI_API_KEY` | Google AI Studio → API keys | **Server only** |
-| `GEMINI_MODEL` | A current Gemini model ID you choose (e.g. a Flash model), value only: `GEMINI_MODEL=gemini-3.5-flash`. No hard-coded default | Server only |
-| `GEMINI_THINKING_LEVEL` | Optional: `minimal`, `low`, `medium`, `high` or `xhigh`. Lower is faster; analyses must finish in about 55s. Unset uses the model's default | Server only |
+| `ANTHROPIC_API_KEY` | Anthropic Console (platform.claude.com) → API keys | **Server only** |
+| `CLAUDE_MODEL` | Optional. Model for all three agents; default `claude-sonnet-5-5` | Server only |
+| `CLAUDE_MODEL_DEAL` / `_COACH` / `_DYNAMICS` | Optional per-agent model overrides (e.g. a faster model for the coach) | Server only |
+| `CLAUDE_EFFORT` (+ `_DEAL` / `_COACH` / `_DYNAMICS`) | Optional: `low`, `medium`, `high`, `xhigh`, `max`; default `medium`. Higher is deeper but slower | Server only |
+| `CLAUDE_MAX_RETRIES` | Optional. SDK retries for 429, 5xx, timeouts and dropped connections; default 2 | Server only |
+| `CLAUDE_REFUSAL_FALLBACK` | Optional: `default` (on, for models that support it) or `off` | Server only |
 
-Without `GEMINI_API_KEY`, `GEMINI_MODEL` or `SUPABASE_SECRET_KEY`, real mode still works for sign-in and history, and "Analyze" returns "Analysis isn't configured on this server yet. No credit was used."
+Without `ANTHROPIC_API_KEY` or `SUPABASE_SECRET_KEY`, real mode still works for sign-in and history, and "Analyze" returns "Analysis isn't configured on this server yet. No credit was used."
 
 Put them in `.env.local` (never committed) and in Vercel → Project → Settings → Environment Variables.
 
@@ -93,43 +96,62 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 
 ## Analysis pipeline
 
-`src/lib/ai/` (all server-side; the modules that touch the Gemini key start with `import "server-only"`):
+`src/lib/ai/` (all server-side; the modules that touch the API key start with `import "server-only"`):
 
 1. **Preprocess** (`preprocess.ts`): normalize the text, split it into turns, detect `Speaker:` labels, assign stable IDs `T1…Tn`. The model sees `[T12] Customer: …`. The same function runs when a report is displayed, so turn IDs always match.
-2. **Schema** (`schema.ts`): zod schemas are the source of truth: one per agent, plus the stored result. They're converted to JSON Schema (unsupported keywords stripped) for Gemini structured output. `PROMPT_VERSION` (currently `2026-12-v2`) is stored with every analysis. v2 fields are optional in the stored schema, so v1 reports still render (their new sections say "not available").
+2. **Schema** (`schema.ts`): zod schemas are the source of truth: one per agent, plus the stored result. The SDK's `betaZodOutputFormat` turns each into a strict JSON Schema for Claude's structured outputs and validates the reply against it. `PROMPT_VERSION` (currently `2026-12-v3`) is stored with every analysis. Newer fields are optional in the stored schema, so older reports still render (their new sections say "not available").
 3. **Agents** (`prompt.ts`, `analyze.ts`): three agents read the same numbered transcript **in parallel**, each with a focused prompt and schema:
-   - **Deal analyst** (required): summary, needs, pain points, buying signals, objections, competitors, interest score (0–100, with anchored bands), next steps, follow-up email, data quality, and each speaker's side (rep / customer / other).
+   - **Deal analyst** (required): summary, needs, pain points, buying signals, objections, competitors, interest score (0–100, with anchored bands), next steps, follow-up email, data quality, each speaker's side (rep / customer / other), and the **customer's questions** (answered, partly answered or unanswered).
    - **Coach** (optional): five skills scored 0–10 against a rubric (discovery, active listening, value communication, objection handling, next steps), a coaching summary, strengths, improvements, missed opportunities, and questions for the next call. The **call score** (0–100) is the mean of the five, computed in code.
-   - **Deal dynamics** (optional): sentiment overall and **call outcome** (positive / neutral / negative), sentiment per phase (-100 to 100), key moments, **BANT qualification** (confirmed / partial / unknown, with the next question to ask) and **deal risks** with severity and mitigation.
+   - **Deal dynamics** (optional): sentiment overall and **call outcome** (positive / neutral / negative), sentiment per phase (-100 to 100), key moments, **BANT qualification** (confirmed / partial / unknown, with the next question to ask), **deal risks** with severity and mitigation, and a **stakeholder map** (buying role and stance for each person mentioned).
 
    If an optional agent fails, its report sections show "couldn't be generated" and the rest of the report is still delivered (`result.meta.agents`). Every prompt marks the transcript and deal context as untrusted data, allows empty sections, and forbids inventing anything.
-4. **Metrics** (`metrics.ts`, deterministic, unit-tested): talk share by side, talk balance over ten slices of the call, questions asked, longest turn and estimated duration, computed from the turns. Only each speaker's side comes from the model.
-5. **Gemini** (`gemini.ts`): `@google/genai` Interactions API with `response_format` (JSON Schema), `store: false`, optional `thinking_level` from `GEMINI_THINKING_LEVEL`, and a 55-second budget per analysis; each agent may retry once on a schema failure if at least 20 seconds remain. The deadline is enforced in our code, because the SDK doesn't reliably cancel in-flight requests. Array length limits are applied in code, not in the schema: Gemini rejects schemas with `maxItems` on nested arrays ("too many states for serving"). `GEMINI_MODEL` comes from env.
+4. **Metrics and insights** (`metrics.ts`, `src/lib/insights.ts`; deterministic, unit-tested), computed from the turns:
+   - Talk share by side, questions asked, longest turn and estimated duration.
+   - **Interactivity** (speaker switches per minute), longest rep monologue and longest customer story.
+   - Time by topic, from the sentiment phases.
+   - **Deal health** (0–100): a transparent blend of interest 35%, BANT 25%, call outcome 20% and risks 20%. 70+ is healthy, 45–69 needs attention, below 45 is at risk.
+   - The recommended rep talk range is 35–45%, after the Avoma and Gong benchmarks.
+
+   Only each speaker's side comes from the model. The insights are computed when a report is shown, so older reports get the current formulas.
+5. **Claude** (`claude.ts`): `client.beta.messages.parse` with adaptive thinking, `output_config.effort` and the agent's zod schema. Each agent's model and effort come from env (default Claude Sonnet 5.5 at `medium`). The SDK retries 429s, 5xx errors, timeouts and dropped connections with backoff that honors `retry-after` (`CLAUDE_MAX_RETRIES`). On supported models the server-side refusal fallback (`fallbacks: "default"`) re-runs a declined request on another model. A 110-second deadline bounds the whole analysis through an AbortSignal, and each agent retries once on a malformed output if at least 40 seconds remain. Array length limits are applied in code.
    
-   On failure the server logs one sanitized line, e.g. `[analysis <id>] failed code=provider http=404 provider_code=NotFoundError reason="…" model=…`, never including the transcript, model output or API key.
-6. **Evidence verification** (`verify.ts`, deterministic, unit-tested): every quote from every agent must be a normalized substring of the turn it cites; otherwise the transcript is searched and the turn ID corrected; otherwise the quote is dropped. "Stated" findings left without a verified quote become "Inferred" with low confidence; competitor mentions and key moments without one are dropped; a "confirmed" BANT item without one becomes "partial"; sentiment phases must cite real turns, in order. Interest level is derived from the score in code. Counts are stored in `result.meta`.
+   On failure the server logs one sanitized line, e.g. `[analysis <id>] failed code=rate_limited agent=deal http=429 type=rate_limit_error request_id=req_… reason="…" model=…`, never including the transcript, model output or API key.
+6. **Evidence verification** (`verify.ts`, deterministic, unit-tested): every quote from every agent must be a normalized substring of the turn it cites; otherwise the transcript is searched and the turn ID corrected; otherwise the quote is dropped. "Stated" findings left without a verified quote become "Inferred" with low confidence; competitor mentions, key moments, customer questions and stakeholders without one are dropped; a "confirmed" BANT item without one becomes "partial"; sentiment phases must cite real turns, in order. Interest level is derived from the score in code. Counts are stored in `result.meta`.
 
 **Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → pipeline → update row (`completed` or `failed` with a sanitized message). Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.
 
 **Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 3 minutes is treated as failed (`src/lib/usage.ts`).
 
-**Function duration:** `/analyses/new` exports `maxDuration = 60`. Check that your hosting plan allows 60-second functions.
+**Function duration:** `/analyses/new` exports `maxDuration = 120`. Check that your hosting plan allows 120-second functions.
 
-**Gemini quota:** each analysis makes **3 requests** (one per agent). Gemini's free tier allows only a few requests per minute and about 20 per day for this model, which is roughly 6 analyses a day. Above that, the deal analyst gets a 429 and the analysis fails cleanly ("The AI provider is busy", no credit used). Enable billing on the Gemini API key (Tier 1 or higher) before real users arrive.
+**API usage:** each analysis makes **3 Claude requests** (one per agent), in parallel. If the deal analyst is still rate limited after the SDK's retries, the analysis fails cleanly ("The AI service is busy right now", no credit used). Check your organization's rate limits in the Anthropic Console before real users arrive.
 
 **Report** (`src/components/report/`): six tabs, with the active tab in the URL hash:
-- **Overview:** score tiles, summary, sentiment chart, key moments and next steps.
-- **Deal insights:** sub-tabs for buying signals, objections, needs & pains and competitors.
-- **Qualification & risks**.
-- **Coaching:** skill bars, talk ratio and talk timeline, strengths and improvements, missed opportunities, questions for the next call.
+- **Overview:**
+  - Tiles for deal health, interest, call score and outcome.
+  - Summary and an "at a glance" list.
+  - Sentiment through the call: phase blocks sized by duration, with key-moment pins.
+  - Time by topic, the talk ratio against the recommended range, and next steps.
+- **Deal insights:** sub-tabs for buying signals, objections, needs & pains, competitors and customer questions.
+- **Qualification & risks:** deal health breakdown, BANT, stakeholders and risks.
+- **Coaching:**
+  - Skill bars and talk dynamics: talk ratio, a "who spoke when" lane chart, interactivity, monologue and story length.
+  - Strengths and improvements, missed opportunities, and questions for the next call.
 - **Follow-up:** next steps and the email.
 - **Transcript:** searchable, with speaker sides.
 
-Any quote opens the transcript at its turn. The charts are dependency-free and use the `--chart-*` tokens, which were checked for color-vision deficiency and contrast in both themes. Each chart has a legend or labels, hover details and a screen-reader table.
+Any quote opens the transcript at its turn. The charts are dependency-free. Their colors are the `--chart-*` tokens, taken from the dataviz reference palette and validated for color-vision deficiency and contrast in both themes:
+- Customer: aqua.
+- Rep: violet.
+- Sentiment: blue for positive, red for negative.
+- Single measures: blue.
+
+Blue and violet never share a chart. Each chart has a legend or labels, hover details and a screen-reader table.
 
 **Scripts:**
 - `npm run fixtures [-- 01]`: runs the fixture transcripts through the real pipeline and prints verification, agent, score, sentiment and metric stats (no transcript text or model output).
-- `npm run preview-agents -- <sample-id>`: regenerates a preview sample's v2 sections into `src/lib/data/preview-agents.json`. Each run makes 3 Gemini calls.
+- `npm run preview-agents -- <sample-id>`: regenerates a preview sample's v2 sections into `src/lib/data/preview-agents.json`. Each run makes 3 Claude calls.
 
 ## Project structure
 
