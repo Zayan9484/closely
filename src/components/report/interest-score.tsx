@@ -2,11 +2,20 @@ import { InterestBadge } from "@/components/report/interest-badge";
 import { clampScore } from "@/lib/interest";
 import { cn } from "@/lib/utils";
 
-/** "78 /100 · ● High" on one baseline. */
-export function InterestMetric({ score, className }: { score: number; className?: string }) {
+/** "Customer interest  78/100  ● High" on one baseline. Pass `label={null}` to hide the label. */
+export function InterestMetric({
+  score,
+  label = "Customer interest",
+  className,
+}: {
+  score: number;
+  label?: string | null;
+  className?: string;
+}) {
   const s = clampScore(score);
   return (
     <div className={cn("flex items-baseline gap-2", className)}>
+      {label && <span className="text-meta text-muted-foreground">{label}</span>}
       <span className="text-metric text-foreground">
         {s}
         <span className="text-meta text-muted-foreground">/100</span>
@@ -46,7 +55,7 @@ export function InterestScore({
   return (
     <div className={cn("min-w-40", className)}>
       <p className="text-meta text-muted-foreground">{label}</p>
-      <InterestMetric score={score} className="mt-1" />
+      <InterestMetric score={score} label={null} className="mt-1" />
       <InterestBar score={score} label={label} className="mt-2" />
     </div>
   );
