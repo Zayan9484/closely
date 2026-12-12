@@ -1,0 +1,18 @@
+Hannah (Meridian Advisory): Thanks everyone for joining. Paul, you set this up, so maybe you can tell us what you'd like to get out of today?
+Paul (Castell Foods, COO): Sure. Our order-to-cash cycle is a mess. We take forty-one days on average to get paid, and the board wants that under thirty by the end of the fiscal year.
+Hannah (Meridian Advisory): That's a clear target. Where do you think the days go?
+Grace (Castell Foods, Finance Director): Mostly disputes. About fifteen percent of invoices get disputed because the delivery data doesn't match the order. Each dispute adds roughly three weeks.
+Hannah (Meridian Advisory): And who resolves those disputes today?
+Grace (Castell Foods, Finance Director): My team, manually, by emailing the depots. We have four people doing almost nothing else.
+Omar (Castell Foods, IT Manager): Part of the problem is that the depot system and the ERP don't talk. We looked at an integration last year but it stalled when our ERP partner quoted six months.
+Hannah (Meridian Advisory): What stalled it, the cost or the timeline?
+Omar (Castell Foods, IT Manager): Both, and nobody owned it. That's partly why Paul wanted an outside view.
+Paul (Castell Foods, COO): Right. I'm the sponsor this time. I want a diagnostic first, then a roadmap. I don't want a two-year transformation program.
+Hannah (Meridian Advisory): That fits how we usually work. A six-week diagnostic, then a prioritised roadmap with quick wins. Have you budgeted for this?
+Paul (Castell Foods, COO): We've set aside around sixty thousand for external help this quarter. Grace would need to sign off anything above that.
+Grace (Castell Foods, Finance Director): And I'd want to see how you measure the improvement. We've paid consultants for slide decks before.
+Hannah (Meridian Advisory): Fair. We'd baseline days sales outstanding and dispute rate in week one and report against them weekly.
+Omar (Castell Foods, IT Manager): Will you need access to our systems? Our security team will ask.
+Hannah (Meridian Advisory): Read-only exports are usually enough for the diagnostic. I can send our data handling note.
+Paul (Castell Foods, COO): Good. Can you send a proposal by next Wednesday? We'd like to start before the quarter closes.
+Hannah (Meridian Advisory): Yes, by Wednesday, with the measurement plan Grace asked for and the data note for Omar.

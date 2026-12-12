@@ -1,10 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { runAnalysis } from "@/lib/ai/analyze";
-import { AnalysisError, geminiConfigProblem, getGeminiConfig, scrubForLog } from "@/lib/ai/gemini";
+import { AnalysisError, claudeConfigProblem, scrubForLog } from "@/lib/ai/claude";
 import { PROMPT_VERSION } from "@/lib/ai/schema";
 import { getAuthUser } from "@/lib/auth";
 import { formatDate, formatShortDate } from "@/lib/dates";
@@ -19,7 +20,7 @@ import {
   TRANSCRIPT_MAX_CHARS,
   TRANSCRIPT_MIN_CHARS,
 } from "@/lib/transcript";
-import { countUsage, monthWindow } from "@/lib/usage";
+import { countUsageWithLedger, isMissingTableError, monthWindow, type UsageEvent } from "@/lib/usage";
 
 export type CreateAnalysisState =
   | { status: "idle" }
@@ -58,6 +59,8 @@ function failureMessage(err: unknown): string {
         return "The AI service is busy right now. Try again in a minute.";
       case "invalid_output":
         return "The AI returned a response we couldn't use.";
+      case "refused":
+        return "The AI declined to analyze this conversation.";
       case "not_configured":
         return "Analysis isn't configured on this server yet.";
       default:
@@ -69,8 +72,8 @@ function failureMessage(err: unknown): string {
 
 /**
  * Lifecycle: verify user → validate input → check quota → insert row
- * (processing) → preprocess + Gemini + verify evidence → update row
- * (completed | failed) → redirect to the report.
+ * (processing) → redirect to the report; after the response, the Claude
+ * agents run (after()) and the row is updated to completed or failed.
  *
  * Writes use the secret key, always scoped to the verified user's id.
  * Known limitation: two submits in the same instant can both pass the quota
@@ -97,9 +100,9 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
   }
   const input = parsed.data;
 
-  if (!getGeminiConfig() || !process.env.SUPABASE_SECRET_KEY) {
+  if (claudeConfigProblem() || !process.env.SUPABASE_SECRET_KEY) {
     console.error(
-      `[analysis] not configured: ${geminiConfigProblem() ?? (process.env.SUPABASE_SECRET_KEY ? "unknown" : "SUPABASE_SECRET_KEY is not set")}`
+      `[analysis] not configured: ${claudeConfigProblem() ?? (process.env.SUPABASE_SECRET_KEY ? "unknown" : "SUPABASE_SECRET_KEY is not set")}`
     );
     return {
       status: "error",
@@ -111,22 +114,29 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
   const admin = createAdminClient();
   const at = new Date();
 
-  // Quota: counted server-side from the user's own rows this month.
+  // Quota: counted server-side from the usage ledger (deleted analyses still
+  // count) plus this month's rows that have no ledger entry yet.
   const { start, end } = monthWindow(at);
-  const [{ data: profile }, { data: monthRows, error: usageError }] = await Promise.all([
+  const [{ data: profile }, { data: monthRows, error: usageError }, ledger] = await Promise.all([
     admin.from("profiles").select("plan").eq("id", user.id).maybeSingle(),
     admin
       .from("analyses")
-      .select("status, created_at")
+      .select("id, status, created_at")
+      .eq("user_id", user.id)
+      .gte("created_at", start.toISOString())
+      .lt("created_at", end.toISOString()),
+    admin
+      .from("usage_events")
+      .select("analysis_id, created_at")
       .eq("user_id", user.id)
       .gte("created_at", start.toISOString())
       .lt("created_at", end.toISOString()),
   ]);
-  if (usageError) {
+  if (usageError || (ledger.error && !isMissingTableError(ledger.error))) {
     return { status: "error", code: "failed", message: "We couldn't check your usage. Try again. No credit was used." };
   }
   const plan = getPlan(((profile?.plan as PlanId | undefined) ?? "free") as PlanId);
-  const used = countUsage(monthRows ?? [], at);
+  const used = countUsageWithLedger(monthRows ?? [], ledger.error ? null : ((ledger.data ?? []) as UsageEvent[]), at);
   if (used >= plan.analysesPerMonth) {
     return {
       status: "error",
@@ -147,51 +157,64 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
       status: "processing",
       prompt_version: PROMPT_VERSION,
     })
-    .select("id")
+    .select("id, created_at")
     .single();
   if (insertError || !row) {
     return { status: "error", code: "failed", message: "We couldn't start the analysis. Try again. No credit was used." };
   }
   const id = row.id as string;
+  const createdAt = row.created_at as string;
+  const userId = user.id;
 
-  try {
-    const outcome = await runAnalysis({
-      title,
-      prospectCompany: input.prospectCompany,
-      dealContext: input.dealContext,
-      transcript: input.transcript,
-    });
-    const { error: updateError } = await admin
-      .from("analyses")
-      .update({
-        status: "completed",
-        result: outcome.result,
-        interest_score: outcome.interestScore,
-        buying_signal_count: outcome.buyingSignalCount,
-        model: outcome.model,
-        prompt_version: PROMPT_VERSION,
-        completed_at: new Date().toISOString(),
-        error_message: null,
-      })
-      .eq("id", id)
-      .eq("user_id", user.id);
-    if (updateError) throw new Error("update failed");
-  } catch (err) {
-    const message = failureMessage(err);
-    // Sanitized: error category + provider status/code + scrubbed reason.
-    // Never transcript text, model output or the API key.
-    console.error(
-      err instanceof AnalysisError
-        ? `[analysis ${id}] failed code=${err.code} ${err.diagnostic}`
-        : `[analysis ${id}] failed code=internal error=${(err as Error)?.name ?? "unknown"} reason="${scrubForLog((err as Error)?.message ?? "")}"`
-    );
-    await admin
-      .from("analyses")
-      .update({ status: "failed", error_message: `${message} No credit was used.`, completed_at: new Date().toISOString() })
-      .eq("id", id)
-      .eq("user_id", user.id);
-    return { status: "error", code: "failed", message: `${message} Your transcript is still here. No credit was used.` };
-  }
+  // The agents run after the response is sent: the user lands on the report,
+  // which shows progress and refreshes until the row is completed or failed.
+  after(async () => {
+    try {
+      const outcome = await runAnalysis({
+        title,
+        prospectCompany: input.prospectCompany,
+        dealContext: input.dealContext,
+        transcript: input.transcript,
+      });
+      const { error: updateError } = await admin
+        .from("analyses")
+        .update({
+          status: "completed",
+          result: outcome.result,
+          interest_score: outcome.interestScore,
+          buying_signal_count: outcome.buyingSignalCount,
+          model: outcome.model,
+          prompt_version: PROMPT_VERSION,
+          completed_at: new Date().toISOString(),
+          error_message: null,
+        })
+        .eq("id", id)
+        .eq("user_id", userId);
+      if (updateError) throw new Error("update failed");
+      // The credit is consumed now. The ledger entry outlives the analysis, so
+      // deleting it later doesn't hand the credit back.
+      const { error: ledgerError } = await admin
+        .from("usage_events")
+        .insert({ user_id: userId, analysis_id: id, created_at: createdAt });
+      if (ledgerError && !isMissingTableError(ledgerError)) {
+        console.error(`[analysis ${id}] usage event not recorded code=${ledgerError.code ?? "n/a"}`);
+      }
+    } catch (err) {
+      const message = failureMessage(err);
+      // Sanitized: error category + provider status/code + scrubbed reason.
+      // Never transcript text, model output or the API key.
+      console.error(
+        err instanceof AnalysisError
+          ? `[analysis ${id}] failed code=${err.code} ${err.diagnostic}`
+          : `[analysis ${id}] failed code=internal error=${(err as Error)?.name ?? "unknown"} reason="${scrubForLog((err as Error)?.message ?? "")}"`
+      );
+      await admin
+        .from("analyses")
+        .update({ status: "failed", error_message: `${message} No credit was used.`, completed_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("user_id", userId);
+    }
+  });
 
   redirect(`/analyses/${id}`);
 }

@@ -1,30 +1,29 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils"
 import { Loader2 } from "lucide-react"
 import { Slot } from "radix-ui"
 
+import { cn } from "@/lib/utils"
+
 const buttonVariants = cva(
-  "group/button relative inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-button whitespace-nowrap transition-colors duration-150 ease-out outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control border border-transparent whitespace-nowrap transition-colors duration-150 ease-out outline-hidden select-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-brand-hover",
-        outline:
-          "border-input bg-card text-foreground hover:bg-accent aria-expanded:bg-accent",
-        secondary:
-          "border-input bg-card text-foreground hover:bg-accent aria-expanded:bg-accent",
+        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
+        secondary: "border-input bg-card text-foreground hover:bg-accent aria-expanded:bg-accent",
         ghost: "text-foreground hover:bg-accent aria-expanded:bg-accent",
-        destructive:
-          "bg-destructive text-primary-foreground hover:bg-destructive/90 focus-visible:ring-destructive/30 dark:text-background",
-        link: "h-auto! px-0! text-primary underline-offset-4 hover:underline",
+        /** Red text; filled only in a confirm dialog (destructiveSolid). */
+        destructive: "text-destructive-text hover:bg-destructive-subtle",
+        destructiveSolid: "bg-destructive text-primary-foreground hover:bg-destructive/90 dark:text-background",
+        link: "h-auto! border-0 px-0! text-brand-text underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-8 gap-1.5 px-3 [&_svg:not([class*='size-'])]:size-3.5",
-        default: "h-9 gap-2 px-3.5",
-        lg: "h-10 gap-2 px-4",
-        icon: "size-9",
-        "icon-sm": "size-8",
+        sm: "h-7.5 px-2.5 text-button",
+        default: "h-8.5 px-3 text-button",
+        lg: "h-10 px-4 text-button-lg",
+        icon: "size-8.5",
+        "icon-sm": "size-7.5",
         "icon-lg": "size-10",
       },
     },
@@ -40,7 +39,7 @@ type ButtonProps = React.ComponentProps<"button"> &
     asChild?: boolean
     /**
      * Shows a spinner in place of the leading icon and disables the button.
-     * Children stay rendered, so the button keeps its width.
+     * Children stay rendered, so the width doesn't change.
      */
     loading?: boolean
   }
@@ -67,7 +66,6 @@ function Button({
       disabled={asChild ? undefined : disabled || loading}
       className={cn(
         buttonVariants({ variant, size, className }),
-        // While loading, hide the caller's leading icon; the spinner takes its place.
         loading && "[&>svg[data-icon=inline-start]]:hidden"
       )}
       {...props}

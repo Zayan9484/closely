@@ -21,14 +21,14 @@ export function ForgotPasswordForm({ preview }: { preview: boolean }) {
   if (form.state.status === "link-sent") {
     return (
       <FormAlert variant="success" title="Check your email">
-        If an account exists for <span className="font-medium text-foreground">{form.values.email}</span>, we&apos;ve
+        If an account exists for <span className="text-foreground">{form.values.email}</span>, we&apos;ve
         sent a link to reset your password. The link expires after a short time.
       </FormAlert>
     );
   }
 
   return (
-    <form noValidate onSubmit={form.onSubmit} className="grid gap-5">
+    <form noValidate onSubmit={form.onSubmit} className="grid gap-4">
       {form.notConnected && <AuthNotConnected action="Password reset" />}
       {form.formError && <FormAlert variant="destructive" title={form.formError} />}
       <FormField

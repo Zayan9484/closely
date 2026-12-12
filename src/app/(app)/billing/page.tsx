@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { UsageBar } from "@/components/app/usage-meter";
 import { PlanCards } from "@/components/shared/plan-cards";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getPlan } from "@/lib/plans";
 import { getUsage } from "@/lib/data";
 import { formatShortDate } from "@/lib/dates";
@@ -23,16 +24,16 @@ export default function BillingPage() {
         <AlertDescription>Payments aren&apos;t set up yet, so upgrades are turned off. Nothing here will charge you.</AlertDescription>
       </Alert>
 
-      <Suspense fallback={<div className="h-32 animate-pulse rounded-xl border bg-card" aria-hidden="true" />}>
+      <Suspense fallback={<Skeleton className="h-32 rounded-card" />}>
         <CurrentPlan />
       </Suspense>
 
       <section aria-labelledby="plans-heading" className="space-y-4">
         <div>
-          <h2 id="plans-heading" className="text-section-title text-foreground">
+          <h2 id="plans-heading" className="text-heading text-foreground">
             All plans
           </h2>
-          <p className="mt-1 text-body text-muted-foreground">Prices in USD, billed monthly.</p>
+          <p className="mt-1 text-meta text-muted-foreground">Prices in USD, billed monthly.</p>
         </div>
         <Suspense fallback={<PlanCards />}>
           <PlanCardsForUser />
@@ -46,11 +47,11 @@ async function CurrentPlan() {
   const usage = await getUsage();
   const plan = getPlan(usage.planId);
   return (
-    <section className="grid gap-5 rounded-xl border bg-card p-5 sm:grid-cols-[1fr_16rem] sm:items-center">
+    <section className="grid gap-5 rounded-card border bg-card p-5 sm:grid-cols-[1fr_16rem] sm:items-center">
       <div>
-        <p className="text-label text-muted-foreground">Current plan</p>
-        <p className="mt-1 text-section-title text-foreground">
-          {plan.name} <span className="text-body font-normal text-muted-foreground">· ${plan.priceMonthly}/month</span>
+        <p className="text-meta text-muted-foreground">Current plan</p>
+        <p className="mt-1 text-heading text-foreground">
+          {plan.name} <span className="text-body text-muted-foreground">· ${plan.priceMonthly}/month</span>
         </p>
         <p className="mt-1 text-body text-muted-foreground">
           {plan.analysesPerMonth} analyses per month. Unused analyses don&apos;t roll over.

@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Reusable empty state: neutral icon, title, description, optional action. */
+/** Centred empty state: at most one 20px muted icon, a title, a short description and one action. */
 export function EmptyState({
   icon: Icon,
   title,
@@ -9,7 +9,7 @@ export function EmptyState({
   children,
   className,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   description: React.ReactNode;
   children?: React.ReactNode;
@@ -17,11 +17,9 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center px-6 py-12 text-center", className)}>
-      <span className="flex size-10 items-center justify-center rounded-lg border bg-card">
-        <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
-      </span>
-      <h3 className="mt-4 text-card-title text-foreground">{title}</h3>
-      <p className="mt-1.5 max-w-md text-body text-pretty text-muted-foreground">{description}</p>
+      {Icon && <Icon className="size-5 text-muted-foreground" aria-hidden="true" />}
+      <h3 className={cn("text-subheading text-foreground", Icon && "mt-3")}>{title}</h3>
+      <p className="mt-1 max-w-sm text-meta text-muted-foreground">{description}</p>
       {children && <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{children}</div>}
     </div>
   );

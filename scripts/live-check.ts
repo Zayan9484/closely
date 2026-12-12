@@ -1,4 +1,4 @@
-// Live end-to-end checks against a running CallProof server (real mode).
+// Live end-to-end checks against a running Closely server (real mode).
 //
 //   npm run live-check -- <check> [--url http://localhost:3000]
 //
@@ -8,7 +8,9 @@
 //   quota         user B: the 4th analysis in a month is blocked server-side
 //                 (page and direct Server Action call); test rows are deleted after
 //   invalid-key   user B: run against a server started with an invalid
-//                 GEMINI_API_KEY; the analysis must fail cleanly without using credit
+//                 ANTHROPIC_API_KEY; the analysis must fail cleanly without using credit
+//   analyze       user B: one real analysis end to end (Claude agents, report,
+//                 dashboard, history); the test row is deleted after
 //
 // Credentials come from .env.local (RLS_TEST_A_EMAIL / _PASSWORD,
 // RLS_TEST_B_EMAIL / _PASSWORD). Sessions are created in memory and only
@@ -120,6 +122,12 @@ async function deleteRows(ids: string[]) {
   if (error) throw new Error("Couldn't delete test rows.");
 }
 
+/** Test user B's usage ledger is reset too, so checks can run repeatedly (ignored before migration 0003). */
+async function resetUsage(userId: string) {
+  const { error } = await admin().from("usage_events").delete().eq("user_id", userId);
+  if (error && error.code !== "PGRST205" && error.code !== "42P01") throw new Error("Couldn't reset the test user's usage.");
+}
+
 const transcript = readFileSync(join(process.cwd(), "fixtures", "transcripts", "01-cloud-migration-strong-intent.txt"), "utf8");
 
 async function checkSmoke() {
@@ -172,7 +180,7 @@ async function checkUserA() {
   const report = await page(`/analyses/${latest.id}`, cookie);
   result("report page loads", report.status === 200, `status ${report.status}`);
   result("report shows the title", report.html.includes(escapeHtml(latest.title)));
-  result("report shows verified quotes", report.html.includes("Verified in transcript"));
+  result("report shows quote verification", /\d+<!-- --> of <!-- -->\d+<!-- --> quotes verified|\d+ of \d+ quotes verified/.test(report.html));
   result(
     "report shows the stored interest score",
     visibleText(report.html).includes(`Customer interest${latest.interest_score}/100`),
@@ -209,7 +217,7 @@ async function checkQuota() {
 
     const form = await page("/analyses/new", cookie);
     result("New analysis page shows the limit message", form.html.includes("of 3 free analyses this month"));
-    result("New analysis page hides the form", !form.html.includes("Analyze conversation"));
+    result("New analysis page hides the form", !form.html.includes('name="transcript"'));
 
     const direct = await callCreateAnalysis(cookie, { title: "C6 4th analysis", prospectCompany: "", dealContext: "", transcript });
     result("direct Server Action call is refused with the quota error", /"code":"quota"/.test(direct.text) && !direct.redirect, `http ${direct.status}`);
@@ -220,6 +228,7 @@ async function checkQuota() {
   } finally {
     const all = (await rowsFor(userId)).map((r) => r.id);
     await deleteRows(all);
+    await resetUsage(userId);
     const left = await rowsFor(userId);
     result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
   }
@@ -237,18 +246,74 @@ async function checkInvalidKey() {
     result("action returns an error, not a redirect", !res.redirect && /"status":"error"/.test(res.text), `http ${res.status}`);
     result("error is the clean provider message", /"code":"failed"/.test(res.text) && /The AI service returned an error\./.test(res.text));
     result("error says no credit was used", /No credit was used/.test(res.text));
-    result("error leaks no provider detail", !/API key|http=|provider_code|AIza|AQ\./.test(res.text));
+    result("error leaks no provider detail", !/API key|http=|request_id|sk-ant-/.test(res.text));
 
     const rows = await rowsFor(userId);
     const row = rows[0];
     result("one row recorded", rows.length === 1, `${rows.length} rows`);
     result("row is marked failed", row?.status === "failed", row?.status ?? "none");
-    result("stored error message is sanitized", Boolean(row?.error_message) && !/API key|http=|AIza|AQ\./.test(row?.error_message ?? ""));
+    result("stored error message is sanitized", Boolean(row?.error_message) && !/API key|http=|request_id|sk-ant-/.test(row?.error_message ?? ""));
 
     const usage = await page("/dashboard", cookie);
     result("dashboard shows 0 of 3 used (no credit consumed)", /0<!-- -->\s*<span[^>]*>\s*\/\s*<!-- -->3|0\s*\/\s*3/.test(usage.html) || usage.html.includes("3 remaining"));
   } finally {
     await deleteRows((await rowsFor(userId)).map((r) => r.id));
+    await resetUsage(userId);
+    const left = await rowsFor(userId);
+    result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
+  }
+}
+
+async function checkAnalyze() {
+  const { cookie, userId } = await sessionCookie("B");
+  const before = await rowsFor(userId);
+  if (before.length) {
+    result("user B starts with no analyses", false, `${before.length} existing rows; not touching them`);
+    return;
+  }
+  try {
+    const started = Date.now();
+    const res = await callCreateAnalysis(cookie, {
+      title: "Live check: real analysis",
+      prospectCompany: "Kestrel Freight",
+      dealContext: "",
+      transcript,
+    });
+    const redirectSeconds = Math.round((Date.now() - started) / 1000);
+    let rows = await rowsFor(userId);
+    result("action redirects to the new report right away", Boolean(res.redirect?.includes(`/analyses/${rows[0]?.id}`)), `http ${res.status}, ${redirectSeconds}s`);
+    const processing = await page(`/analyses/${rows[0]?.id}`, cookie);
+    result("report shows progress while processing", rows[0]?.status !== "processing" || visibleText(processing.html).includes("specialist agents"));
+    // The agents run in the background: wait for the row to finish (up to 5 minutes).
+    while (rows[0]?.status === "processing" && Date.now() - started < 300_000) {
+      await new Promise((r) => setTimeout(r, 3000));
+      rows = await rowsFor(userId);
+    }
+    const row = rows[0];
+    const seconds = Math.round((Date.now() - started) / 1000);
+    result("one row recorded and completed", rows.length === 1 && row?.status === "completed", `${row?.status ?? "none"} after ${seconds}s`);
+    result("row has an interest score", typeof row?.interest_score === "number", String(row?.interest_score));
+    if (!row || row.status !== "completed") return;
+
+    const report = await page(`/analyses/${row.id}`, cookie);
+    const text = visibleText(report.html);
+    result("report page loads", report.status === 200, `status ${report.status}`);
+    result("report shows the stored interest score", text.includes(`Customer interest${row.interest_score}/100`));
+    const tabs = ["Overview", "Deal insights", "Qualification & risks", "Discovery", "Coaching", "Follow-up", "Ask", "Transcript"];
+    const missingTabs = tabs.filter((t) => !text.replace(/&amp;/g, "&").includes(t));
+    result("report has all eight tabs", missingTabs.length === 0, missingTabs.length ? `missing: ${missingTabs.join(", ")}` : "");
+    result("report overview shows the brief and scores", ["Deal brief", "Deal health", "Call score", "Call outcome", "At a glance"].every((t) => text.includes(t)));
+    result("report shows quote verification", /\d+ of \d+ quotes verified/.test(text));
+
+    const dash = await page("/dashboard", cookie);
+    const dashText = visibleText(dash.html);
+    result("dashboard counts the analysis", dashText.includes("Analyses this month1 / 3"));
+    result("dashboard lists and links the report", dash.html.includes(`/analyses/${row.id}`));
+    const history = await page("/analyses", cookie);
+    result("history lists the analysis", history.html.includes(`/analyses/${row.id}`));
+  } finally {
+    await deleteRows((await rowsFor(userId)).map((r) => r.id));
+    await resetUsage(userId);
     const left = await rowsFor(userId);
     result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
   }
@@ -275,7 +340,8 @@ async function main() {
   else if (check === "user-a") await checkUserA();
   else if (check === "quota") await checkQuota();
   else if (check === "invalid-key") await checkInvalidKey();
-  else throw new Error("Usage: npm run live-check -- <smoke|user-a|quota|invalid-key> [--url http://localhost:3000]");
+  else if (check === "analyze") await checkAnalyze();
+  else throw new Error("Usage: npm run live-check -- <smoke|user-a|quota|invalid-key|analyze> [--url http://localhost:3000]");
   console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
   process.exit(failures ? 1 : 0);
 }

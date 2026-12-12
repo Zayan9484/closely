@@ -1,29 +1,37 @@
 import type { LucideIcon } from "lucide-react";
+
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** KPI card: label (+16px muted icon) → metric value → context line. Border-only. */
+/** KPI tile: icon + label → metric value → one context line. */
 export function KpiCard({
-  label,
   icon: Icon,
+  iconClassName,
+  label,
   value,
   context,
   children,
   className,
 }: {
-  label: string;
   icon?: LucideIcon;
+  iconClassName?: string;
+  label: string;
   value: React.ReactNode;
   context?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-xl border bg-card p-5", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-label text-muted-foreground">{label}</p>
-        {Icon && <Icon className="size-4 text-muted-foreground" aria-hidden="true" />}
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-metric text-foreground tabular">{value}</div>
+    <div className={cn("rounded-card border bg-card p-5", className)}>
+      <p className="flex items-center gap-2 text-meta text-muted-foreground">
+        {Icon && (
+          <span className={cn("flex size-7 items-center justify-center rounded-control bg-muted text-foreground", iconClassName)} aria-hidden="true">
+            <Icon className="size-4" />
+          </span>
+        )}
+        {label}
+      </p>
+      <div className="mt-3 flex items-baseline gap-2 text-metric text-foreground">{value}</div>
       {children}
       {context && <p className="mt-2 text-meta text-muted-foreground">{context}</p>}
     </div>
@@ -32,10 +40,10 @@ export function KpiCard({
 
 export function KpiCardSkeleton() {
   return (
-    <div className="rounded-xl border bg-card p-5" aria-hidden="true">
-      <div className="h-4 w-32 animate-pulse rounded bg-muted" />
-      <div className="mt-3 h-7 w-20 animate-pulse rounded bg-muted" />
-      <div className="mt-3 h-4 w-40 animate-pulse rounded bg-muted" />
+    <div className="rounded-card border bg-card p-5" aria-hidden="true">
+      <Skeleton className="h-7 w-36" />
+      <Skeleton className="mt-3 h-7 w-16" />
+      <Skeleton className="mt-3 h-4.5 w-40" />
     </div>
   );
 }

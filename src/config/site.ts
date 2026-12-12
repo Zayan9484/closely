@@ -1,8 +1,8 @@
 export const siteConfig = {
-  name: "CallProof",
-  tagline: "Turn Every Conversation Into a Business Opportunity.",
+  name: "Closely",
+  tagline: "Turn Every Conversation Into an Opportunity.",
   description:
-    "CallProof analyzes your sales conversations and surfaces buying signals, objections and missed revenue — every finding backed by evidence from the transcript.",
+    "Turn every conversation into an opportunity. Closely analyzes your sales calls and surfaces buying signals, objections and missed revenue, each backed by quotes from the transcript.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
 } as const;
 

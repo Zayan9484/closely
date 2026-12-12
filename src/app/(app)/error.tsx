@@ -17,16 +17,14 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
       : undefined;
 
   return (
-    <div className="flex flex-col items-center rounded-xl border bg-card px-6 py-16 text-center">
-      <span className="flex size-10 items-center justify-center rounded-lg bg-destructive-subtle">
-        <TriangleAlert className="size-5 text-destructive" aria-hidden="true" />
-      </span>
-      <h2 className="mt-4 text-card-title text-foreground">Something went wrong</h2>
-      <p className="mt-1.5 max-w-sm text-body text-muted-foreground">
+    <div className="flex flex-col items-center rounded-card border bg-card px-6 py-14 text-center">
+      <TriangleAlert className="size-5 text-muted-foreground" aria-hidden="true" />
+      <h2 className="mt-3 text-subheading text-foreground">Something went wrong</h2>
+      <p className="mt-1 max-w-sm text-meta text-muted-foreground">
         This page couldn&apos;t be loaded. Try again, and if the problem continues, come back in a few minutes.
       </p>
-      {digest && <p className="mt-3 font-mono text-caption text-subtle-foreground">Reference: {digest}</p>}
-      <Button className="mt-6" onClick={() => retry()}>
+      {digest && <p className="mt-3 text-mono-meta text-muted-foreground">Reference: {digest}</p>}
+      <Button className="mt-5" onClick={() => retry()}>
         <RotateCcw data-icon="inline-start" />
         Try again
       </Button>

@@ -11,7 +11,7 @@ const steps = [
   {
     icon: FileSearch,
     title: "Get an evidence-backed report",
-    body: "CallProof identifies signals, objections, competitors and missed revenue, each tied to the turns that support it.",
+    body: "Three AI analysts read the call in parallel: deal insights, a coaching scorecard, and sentiment, qualification and risks. Every finding is tied to the turns that support it.",
   },
   {
     icon: Send,
@@ -22,22 +22,24 @@ const steps = [
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-20 border-t py-20 sm:py-24">
-      <div className="mx-auto max-w-[1200px] px-4 lg:px-8">
+    <section id="how-it-works" className="scroll-mt-20 border-t py-16 md:py-24">
+      <div className="mx-auto max-w-[1200px] px-5 lg:px-10">
         <SectionHeading
           eyebrow="How it works"
           title="From transcript to next step"
           description="No integrations to configure. Start with the conversations you already have."
         />
-        <ol className="mt-12 grid gap-4 md:grid-cols-3">
+        <ol className="mt-12 grid gap-8 md:grid-cols-3 md:gap-10">
           {steps.map((step, i) => (
-            <li key={step.title} className="rounded-xl border bg-card p-6">
+            <li key={step.title} className="border-t pt-5">
               <div className="flex items-center justify-between">
-                <step.icon className="size-5 text-muted-foreground" aria-hidden="true" />
-                <span className="text-meta text-muted-foreground tabular">Step {i + 1}</span>
+                <span className="flex size-9 items-center justify-center rounded-control border bg-card" aria-hidden="true">
+                  <step.icon className="size-4.5 text-foreground" />
+                </span>
+                <span className="text-mono-meta text-muted-foreground">0{i + 1}</span>
               </div>
-              <h3 className="mt-4 text-card-title text-foreground">{step.title}</h3>
-              <p className="mt-1 text-body text-pretty text-muted-foreground">{step.body}</p>
+              <h3 className="mt-4 text-subheading text-foreground">{step.title}</h3>
+              <p className="mt-1 text-body text-muted-foreground">{step.body}</p>
             </li>
           ))}
         </ol>

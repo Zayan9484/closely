@@ -1,7 +1,14 @@
-import { Badge } from "@/components/ui/badge";
+import { DotLabel, type DotTone } from "@/components/ui/dot";
 import { getFindingCategory, type FindingCategoryId } from "@/config/findings";
 
-/** Small category badge (icon + label). Colour only where the category carries meaning. */
+const toneMap: Record<"neutral" | "success" | "warning" | "danger", DotTone> = {
+  neutral: "neutral",
+  success: "success",
+  warning: "warning",
+  danger: "danger",
+};
+
+/** Finding category as text with a coloured dot (no filled pill, no icon). */
 export function FindingChip({
   category,
   className,
@@ -12,11 +19,9 @@ export function FindingChip({
   label?: string;
 }) {
   const c = getFindingCategory(category);
-  const Icon = c.icon;
   return (
-    <Badge variant={c.tone} className={className}>
-      <Icon aria-hidden="true" />
+    <DotLabel tone={toneMap[c.tone]} className={className ?? "text-muted-foreground"}>
       {label ?? c.label}
-    </Badge>
+    </DotLabel>
   );
 }

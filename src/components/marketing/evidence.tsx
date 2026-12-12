@@ -25,22 +25,24 @@ const principles = [
 
 export function Evidence() {
   return (
-    <section className="border-t py-20 sm:py-24">
-      <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-4 lg:grid-cols-2 lg:gap-16 lg:px-8">
+    <section className="border-t py-16 md:py-24">
+      <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-5 lg:grid-cols-2 lg:gap-16 lg:px-10">
         <div>
           <SectionHeading
             align="left"
             eyebrow="Proof, not guesswork"
             title="Insights you can defend in a pipeline review"
-            description="Call summaries tell you what happened. CallProof tells you where the revenue is, and shows its working."
+            description="Call summaries tell you what happened. Closely tells you where the revenue is, and shows its working."
           />
-          <ul className="mt-10 space-y-6">
+          <ul className="mt-8 space-y-5">
             {principles.map((p) => (
-              <li key={p.title} className="flex gap-3">
-                <p.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <li key={p.title} className="flex gap-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-control border bg-card" aria-hidden="true">
+                  <p.icon className="size-4.5 text-foreground" />
+                </span>
                 <div>
-                  <h3 className="text-card-title text-foreground">{p.title}</h3>
-                  <p className="mt-1 text-body text-pretty text-muted-foreground">{p.body}</p>
+                  <h3 className="text-subheading text-foreground">{p.title}</h3>
+                  <p className="mt-1 text-body text-muted-foreground">{p.body}</p>
                 </div>
               </li>
             ))}
@@ -52,7 +54,8 @@ export function Evidence() {
             <SyntheticBadge />
           </div>
           <FindingCard
-            badges={<FindingChip category="objection" />}
+            className="rounded-card border bg-card p-5"
+            tag={<FindingChip category="objection" />}
             basis="stated"
             meta="High confidence"
             title="Pen-test pricing felt high"
@@ -62,12 +65,11 @@ export function Evidence() {
                 speaker: "Customer",
                 turnId: "T12",
                 quote: "Last time we got a quote for a pen test it was forty thousand dollars, which felt high for a startup.",
-                verified: true,
               },
             ]}
           >
             <p className="mt-3 text-body text-pretty text-foreground">
-              <span className="font-semibold">Suggested response: </span>
+              <span className="text-label">Suggested response: </span>
               Share a scoped estimate for the web app and API only, before the competing demo on Thursday.
             </p>
           </FindingCard>

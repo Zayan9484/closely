@@ -1,6 +1,8 @@
+import { computeMetrics } from "@/lib/ai/metrics";
 import { preprocessTranscript } from "@/lib/ai/preprocess";
-import type { AnalysisResult, ModelOutput } from "@/lib/ai/schema";
+import type { AnalysisResult, CoachAgentOutput, DealAgentOutput, DomainAgentOutput, DynamicsAgentOutput, LeadAgentOutput, ModelOutput } from "@/lib/ai/schema";
 import { verifyAnalysis } from "@/lib/ai/verify";
+import previewAgents from "@/lib/data/preview-agents.json" with { type: "json" };
 import { getSampleConversation } from "@/lib/samples";
 
 /**
@@ -8,7 +10,23 @@ import { getSampleConversation } from "@/lib/samples";
  * in samples.ts. They pass through the same evidence verification as real
  * model output, so a quote that isn't verbatim would be dropped (and the
  * unit tests fail).
+ *
+ * The v2 sections (speaker roles, call score, sentiment, qualification,
+ * risks) live in preview-agents.json: generated from the same fictional
+ * transcripts by `npm run preview-agents` (or written by hand), and verified
+ * here the same way.
+ * Hand-written findings above take precedence over the generated ones.
  */
+
+type PreviewAgents = {
+  speakers: DealAgentOutput["speakers"];
+  customer_questions: DealAgentOutput["customer_questions"];
+  coach: Pick<CoachAgentOutput, "dimensions" | "coaching_summary" | "questions_to_ask">;
+  dynamics: DynamicsAgentOutput;
+  domain?: DomainAgentOutput | null;
+  brief?: LeadAgentOutput | null;
+};
+const agents = previewAgents as unknown as Record<string, PreviewAgents | undefined>;
 
 const C = "Customer";
 const R = "Rep";
@@ -366,11 +384,28 @@ export function getPreviewReport(sampleId: string): PreviewReport | null {
   const sample = getSampleConversation(sampleId);
   if (!output || !sample) return null;
   const pre = preprocessTranscript(sample.transcript);
-  const result = verifyAnalysis(output, pre.turns, {
-    model: "sample (hand-written)",
-    speakerLabelsDetected: pre.speakerLabelsDetected,
-  });
-  return { sampleId, result, transcript: sample.transcript };
+  const extra = agents[sampleId];
+  const result = verifyAnalysis(
+    output,
+    pre.turns,
+    { model: "sample (fictional)", speakerLabelsDetected: pre.speakerLabelsDetected },
+    extra
+      ? {
+          speakers: extra.speakers,
+          customer_questions: extra.customer_questions,
+          // Strengths, improvements and missed opportunities stay hand-written.
+          coach: { ...extra.coach, rep_performance: output.rep_performance, missed_opportunities: output.missed_opportunities },
+          dynamics: extra.dynamics,
+          domain: extra.domain ?? null,
+          metrics: computeMetrics(pre.turns, extra.speakers, pre.speakerLabelsDetected),
+        }
+      : {}
+  );
+  // The brief is a synthesis without quotes; it is attached after verification.
+  const withBrief: AnalysisResult = extra?.brief
+    ? { ...result, brief: extra.brief, meta: { ...result.meta, agents: result.meta.agents && { ...result.meta.agents, lead: "ok" } } }
+    : result;
+  return { sampleId, result: withBrief, transcript: sample.transcript };
 }
 
 export const PREVIEW_REPORT_SAMPLE_IDS = Object.keys(outputs);

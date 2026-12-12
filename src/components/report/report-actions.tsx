@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /** Copies the follow-up email to the clipboard. */
 export function CopyEmailButton({ subject, body }: { subject: string; body: string }) {
@@ -27,9 +28,9 @@ export function CopyEmailButton({ subject, body }: { subject: string; body: stri
     }
   }
   return (
-    <Button variant="outline" onClick={copy}>
+    <Button variant="secondary" onClick={copy}>
       <Copy data-icon="inline-start" />
-      Copy follow-up email
+      Copy email
     </Button>
   );
 }
@@ -77,11 +78,11 @@ export function DeleteAnalysisDialog({
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline" disabled={pending}>
+            <Button variant="secondary" disabled={pending}>
               Cancel
             </Button>
           </DialogClose>
-          <Button variant="destructive" onClick={confirm} loading={pending}>
+          <Button variant="destructiveSolid" onClick={confirm} loading={pending}>
             {pending ? "Deleting…" : "Delete analysis"}
           </Button>
         </DialogFooter>
@@ -94,10 +95,14 @@ export function DeleteAnalysisButton({ id, title }: { id: string; title: string 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" onClick={() => setOpen(true)}>
-        <Trash2 data-icon="inline-start" />
-        Delete
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Delete analysis" onClick={() => setOpen(true)}>
+            <Trash2 />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Delete analysis</TooltipContent>
+      </Tooltip>
       <DeleteAnalysisDialog id={id} title={title} open={open} onOpenChange={setOpen} redirectTo="/analyses" />
     </>
   );

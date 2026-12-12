@@ -15,10 +15,10 @@ export function SectionHeading({
 }) {
   return (
     <div className={cn("max-w-2xl", align === "center" && "mx-auto text-center", className)}>
-      <p className="text-label text-muted-foreground">{eyebrow}</p>
-      <h2 className="mt-2 text-landing-h2-sm text-foreground md:text-landing-h2">{title}</h2>
+      <p className="text-caption text-muted-foreground">{eyebrow}</p>
+      <h2 className="mt-2 text-headline text-foreground md:text-headline">{title}</h2>
       {description && (
-        <p className={cn("mt-3 text-body-lg text-pretty text-muted-foreground", align === "center" && "mx-auto")}>
+        <p className={cn("mt-3 max-w-[56ch] text-prose text-muted-foreground", align === "center" && "mx-auto")}>
           {description}
         </p>
       )}

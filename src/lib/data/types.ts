@@ -11,6 +11,8 @@ export type AnalysisSummary = {
   createdAt: string; // ISO
   status: AnalysisStatus;
   interestScore: number | null;
+  /** 0–100 call score (v2 analyses only); null for older or incomplete analyses. */
+  callScore: number | null;
   buyingSignalCount: number;
 };
 
@@ -50,6 +52,8 @@ export type DashboardStats = {
   buyingSignals: number | null;
   /** Average interest (0–100) of completed analyses this month; null when none. */
   avgInterest: number | null;
+  /** Average call score of completed v2 analyses this month; null when none. */
+  avgCallScore: number | null;
   recent: AnalysisSummary[];
 };
 

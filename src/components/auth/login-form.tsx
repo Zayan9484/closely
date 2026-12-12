@@ -26,7 +26,7 @@ export function LoginForm({ preview }: { preview: boolean }) {
   });
 
   return (
-    <form noValidate onSubmit={form.onSubmit} className="grid gap-5">
+    <form noValidate onSubmit={form.onSubmit} className="grid gap-4">
       {form.notConnected && <AuthNotConnected action="Sign-in" />}
       {form.formError && <FormAlert variant="destructive" title={form.formError} />}
       <input type="hidden" name="next" value={next} />
@@ -54,13 +54,13 @@ export function LoginForm({ preview }: { preview: boolean }) {
         labelAction={
           <Link
             href="/forgot-password"
-            className="rounded-sm text-meta text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/30"
+            className="rounded-badge text-meta text-brand-text underline-offset-4 outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Forgot password?
           </Link>
         }
       />
-      <Button type="submit" size="lg" className="mt-1 w-full" loading={form.pending}>
+      <Button type="submit" size="lg" className="mt-2 w-full" loading={form.pending}>
         {form.pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>

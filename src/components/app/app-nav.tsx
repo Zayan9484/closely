@@ -24,11 +24,13 @@ function NavLink({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-body font-medium transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
-        active ? "bg-brand-subtle text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+        "relative flex h-8 items-center gap-2.5 rounded-control px-2.5 text-button transition-colors duration-150 ease-out outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        active
+          ? "bg-brand-subtle text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand"
+          : "text-muted-foreground hover:bg-accent hover:text-foreground"
       )}
     >
-      <Icon className={cn("size-4 shrink-0", active && "text-primary")} aria-hidden="true" />
+      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       {item.label}
     </Link>
   );
@@ -36,14 +38,13 @@ function NavLink({
 
 function NavLists({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <nav aria-label="Workspace" className="grid gap-0.5">
         {primaryNav.map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
         ))}
       </nav>
       <nav aria-label="Account" className="grid gap-0.5">
-        <p className="mb-1 px-2.5 text-caption text-subtle-foreground">Account</p>
         {secondaryNav.map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
         ))}

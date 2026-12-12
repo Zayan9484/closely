@@ -11,12 +11,12 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function LoginPage() {
   return (
     <AuthCard
-      title="Sign in to CallProof"
-      description="Review your conversations and evidence-backed reports."
+      title="Sign in to Closely"
+      description="Pick up where you left off."
       footer={
         <>
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link href="/signup" className="rounded-badge text-label text-brand-text underline-offset-4 outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring">
             Create one
           </Link>
         </>

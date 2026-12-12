@@ -6,12 +6,17 @@
  * - A row stuck in `processing` longer than PROCESSING_STALE_MS is treated as
  *   failed: the request that created it was cut off before it could record
  *   the failure, so it must not hold a credit forever.
+ * - Deleting an analysis doesn't give the credit back: a completed analysis
+ *   writes a usage event (table `usage_events`, migration 0003) that stays
+ *   after the analysis is deleted.
  */
 
-/** Longer than the 60s action limit, with headroom. */
-export const PROCESSING_STALE_MS = 3 * 60 * 1000;
+/** Longer than the 240s analysis budget, with headroom. */
+export const PROCESSING_STALE_MS = 6 * 60 * 1000;
 
-export type UsageRow = { status: string; created_at: string };
+export type UsageRow = { id?: string; status: string; created_at: string };
+/** A credit consumed (usage_events row). analysis_id is null once the analysis was deleted. */
+export type UsageEvent = { analysis_id: string | null; created_at: string };
 
 export function monthWindow(at: Date): { start: Date; end: Date } {
   return {
@@ -37,4 +42,30 @@ export function countUsage(rows: UsageRow[], now: Date): number {
     const t = new Date(r.created_at).getTime();
     return t >= start.getTime() && t < end.getTime() && effectiveStatus(r, now) !== "failed";
   }).length;
+}
+
+/**
+ * Credits used this month, from the ledger: every usage event this month
+ * (including deleted analyses), plus analyses that count but have no event
+ * yet (still processing, or completed before the ledger existed). Without
+ * the ledger (`events` is null: migration 0003 not applied yet), falls back
+ * to counting existing rows.
+ */
+export function countUsageWithLedger(rows: UsageRow[], events: UsageEvent[] | null, now: Date): number {
+  if (!events) return countUsage(rows, now);
+  const { start, end } = monthWindow(now);
+  const inMonth = (iso: string) => {
+    const t = new Date(iso).getTime();
+    return t >= start.getTime() && t < end.getTime();
+  };
+  const monthEvents = events.filter((e) => inMonth(e.created_at));
+  const charged = new Set(monthEvents.map((e) => e.analysis_id).filter((id): id is string => Boolean(id)));
+  const uncharged = rows.filter((r) => inMonth(r.created_at) && effectiveStatus(r, now) !== "failed" && !(r.id && charged.has(r.id)));
+  return monthEvents.length + uncharged.length;
+}
+
+/** True when a Supabase error means the usage_events table doesn't exist yet. */
+export function isMissingTableError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === "42P01" || error.code === "PGRST205" || /usage_events/.test(error.message ?? "") && /does not exist|schema cache/.test(error.message ?? "");
 }
