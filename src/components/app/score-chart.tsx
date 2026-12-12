@@ -35,7 +35,7 @@ export function RecentScoresChart({ analyses }: { analyses: AnalysisSummary[] })
               <Link
                 key={a.id}
                 href={`/analyses/${a.id}`}
-                className="group relative flex h-full flex-1 items-end justify-center gap-0.5 rounded-badge outline-none focus-visible:outline-2 focus-visible:outline-ring"
+                className="group relative flex h-full flex-1 items-end justify-center gap-0.5 rounded-badge outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
                 onMouseEnter={() => setActive(a.id)}
                 onMouseLeave={() => setActive((x) => (x === a.id ? null : x))}
                 onFocus={() => setActive(a.id)}
@@ -57,7 +57,7 @@ export function RecentScoresChart({ analyses }: { analyses: AnalysisSummary[] })
                     role="tooltip"
                     className="pointer-events-none absolute bottom-[calc(100%+0.5rem)] left-1/2 z-20 w-max max-w-56 -translate-x-1/2 rounded-control border bg-popover px-2.5 py-1.5 text-left text-meta text-popover-foreground shadow-popover"
                   >
-                    <span className="block truncate text-label text-foreground">{a.title}</span>
+                    <span className="block text-label text-foreground">{a.title}</span>
                     <span className="block text-muted-foreground tabular">
                       Interest {a.interestScore}
                       {a.callScore !== null && ` · Call score ${a.callScore}`}
