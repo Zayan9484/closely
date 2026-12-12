@@ -360,7 +360,7 @@ export function AskPanel({ analysisId, result, isSample }: { analysisId: string;
                   {c.followUps && c.followUps.length > 0 && i === chat.length - 1 && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {c.followUps.map((f) => (
-                        <Button key={f} variant="ghost" size="sm" onClick={() => ask(f)} disabled={pending} className="h-auto min-h-7.5 border py-1.5 whitespace-normal text-left">
+                        <Button key={f} variant="secondary" size="sm" onClick={() => ask(f)} disabled={pending} className="h-auto min-h-7.5 py-1.5 whitespace-normal text-left">
                           {f}
                         </Button>
                       ))}

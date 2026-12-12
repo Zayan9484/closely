@@ -744,6 +744,9 @@ export function CoachingPanel({ data, failed }: { data: ReportData; failed: bool
         </Unavailable>
       )}
 
+      {!m?.talk_share && (
+        <EmptyNote>Talk dynamics need speaker labels such as &ldquo;Customer:&rdquo; and &ldquo;Rep:&rdquo;. Add them to the transcript to see talk ratio, who spoke when and interactivity.</EmptyNote>
+      )}
       {m?.talk_share && (
         <ReportCard title="Talk dynamics" icon={MessagesSquare} description="Computed from the transcript, not by the AI. Times are estimated at 150 words per minute.">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">

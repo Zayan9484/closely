@@ -69,7 +69,7 @@ SECTIONS
 - customer_questions: questions the customer asked, in the order asked (up to 8; skip pleasantries and "can you hear me?"). Quote the question verbatim from the customer's turn as evidence. status: "answered" if the seller gave a real answer in the call, "partially_answered" if the answer was vague or deferred, "unanswered" if it was not addressed. answer_summary says how it was answered, or what the seller still owes.
 - next_steps: concrete actions agreed or clearly needed. owner is who must act. timing only if a timeframe was actually discussed.
 - follow_up_email: a concise recap email from the seller to the customer. Reference only what was discussed; no invented commitments, prices, dates or attachments. Answer or acknowledge any open customer questions. Plain text with short paragraphs.
-- data_quality: transcript_quality "good", "partial" (incomplete, one-sided, missing context) or "poor" (garbled, not a sales conversation, too short). Explain problems in notes; empty notes if none.`;
+- data_quality: transcript_quality "good", "partial" (incomplete, one-sided, missing context) or "poor" (garbled, not a sales conversation, too short). notes are read by the seller: one or two plain sentences about the conversation itself (for example "The recording starts mid-call" or "This is a support call, not a sales conversation"). Don't mention speaker labels or who said what (the app reports missing labels separately), field names, roles or how you processed the input. If missing or identical speaker labels are the only issue, leave notes empty. Empty notes if there are no problems.`;
 
 /** Agent 2 (optional): how well the seller ran the conversation. */
 export const COACH_PROMPT = `${ROLE_CONTEXT}

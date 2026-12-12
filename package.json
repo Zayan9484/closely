@@ -11,6 +11,7 @@
     "fixtures": "node --env-file-if-exists=.env.local --import ./scripts/node-hooks.mjs scripts/run-fixtures.ts",
     "check:rls": "node --env-file-if-exists=.env.local scripts/check-rls.ts",
     "preview-agents": "node --env-file-if-exists=.env.local --import ./scripts/node-hooks.mjs scripts/generate-preview-agents.ts",
+    "e2e-session": "node --env-file-if-exists=.env.local scripts/e2e-session.ts",
     "live-check": "node --env-file-if-exists=.env.local scripts/live-check.ts"
   },
   "dependencies": {

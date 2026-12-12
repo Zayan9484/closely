@@ -183,7 +183,8 @@ export function ReportView({ analysisId, isSample, result, turns }: Props) {
           <TabsContent value="follow-up">
             <FollowUpPanel data={data} />
           </TabsContent>
-          <TabsContent value="ask">
+          {/* Kept mounted so the chat survives switching tabs. */}
+          <TabsContent value="ask" forceMount className="data-[state=inactive]:hidden">
             <AskPanel analysisId={analysisId} result={result} isSample={isSample} />
           </TabsContent>
           <TabsContent value="transcript" forceMount className="data-[state=inactive]:hidden">
