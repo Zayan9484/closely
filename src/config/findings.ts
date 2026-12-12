@@ -1,5 +1,8 @@
 import {
+  AlertTriangle,
+  Activity,
   CircleDollarSign,
+  ClipboardCheck,
   Flame,
   Gauge,
   ListChecks,
@@ -22,6 +25,9 @@ export type FindingCategoryId =
   | "missed-opportunity"
   | "competitor"
   | "intent"
+  | "sentiment"
+  | "qualification"
+  | "risks"
   | "performance"
   | "next-steps"
   | "follow-up";
@@ -73,14 +79,35 @@ export const findingCategories: FindingCategory[] = [
   {
     id: "intent",
     label: "Intent & interest",
-    description: "An overall read on interest level, with the statements that support it.",
+    description: "A 0–100 read on how interested the customer is, with the statements behind it.",
     icon: Gauge,
     tone: "neutral",
   },
   {
+    id: "sentiment",
+    label: "Sentiment & outcome",
+    description: "How the customer's mood moved through the call, and whether it moved the deal forward.",
+    icon: Activity,
+    tone: "neutral",
+  },
+  {
+    id: "qualification",
+    label: "BANT qualification",
+    description: "Budget, authority, need and timeline: what's confirmed, and what to ask next.",
+    icon: ClipboardCheck,
+    tone: "neutral",
+  },
+  {
+    id: "risks",
+    label: "Deal risks",
+    description: "What could stall or stop the deal, ranked by severity, with how to reduce each risk.",
+    icon: AlertTriangle,
+    tone: "warning",
+  },
+  {
     id: "performance",
-    label: "Seller performance",
-    description: "Discovery depth, listening and question quality, scored against the transcript.",
+    label: "Call score & coaching",
+    description: "Five skills scored 0–10, talk-time balance, and the questions to ask next time.",
     icon: UserRoundCheck,
     tone: "neutral",
   },

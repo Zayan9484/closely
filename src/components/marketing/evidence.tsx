@@ -1,3 +1,5 @@
+import { BadgeCheck, Ban, ScanSearch } from "lucide-react";
+
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { FindingCard } from "@/components/report/finding-card";
 import { FindingChip } from "@/components/shared/finding-chip";
@@ -5,14 +7,17 @@ import { SyntheticBadge } from "@/components/shared/synthetic-badge";
 
 const principles = [
   {
+    icon: ScanSearch,
     title: "Every finding cites the transcript",
     body: "Each insight points to the exact turns it came from, so you can check it in seconds instead of taking it on faith.",
   },
   {
+    icon: BadgeCheck,
     title: "Facts and interpretations are kept apart",
     body: "What the customer said is marked Stated. What the AI concludes from it is marked Inferred. You always know which is which.",
   },
   {
+    icon: Ban,
     title: "Nothing is invented",
     body: "If it wasn't said in the conversation, it isn't in the report. No made-up quotes, budgets or opportunities.",
   },
@@ -31,9 +36,14 @@ export function Evidence() {
           />
           <ul className="mt-8 space-y-5">
             {principles.map((p) => (
-              <li key={p.title}>
-                <h3 className="text-subheading text-foreground">{p.title}</h3>
-                <p className="mt-1 text-body text-muted-foreground">{p.body}</p>
+              <li key={p.title} className="flex gap-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-control border bg-card" aria-hidden="true">
+                  <p.icon className="size-4.5 text-foreground" />
+                </span>
+                <div>
+                  <h3 className="text-subheading text-foreground">{p.title}</h3>
+                  <p className="mt-1 text-body text-muted-foreground">{p.body}</p>
+                </div>
               </li>
             ))}
           </ul>

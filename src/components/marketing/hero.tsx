@@ -20,8 +20,8 @@ export function Hero() {
           Turn every conversation into an opportunity.
         </h1>
         <p className="mt-5 max-w-[56ch] text-prose text-muted-foreground">
-          Closely reads your sales call transcripts and pinpoints buying signals, objections and missed revenue,
-          with the exact quote behind every finding.
+          Closely reads your sales call transcripts, scores the call, tracks the customer&apos;s sentiment and pinpoints
+          buying signals, objections and deal risks, with the exact quote behind every finding.
         </p>
         <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
           <Button asChild size="lg">
