@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DEFAULT_AFTER_LOGIN, safeRedirectPath } from "../../src/lib/safe-redirect.ts";
+import { DEFAULT_AFTER_LOGIN, safeRedirectPath } from "@/lib/safe-redirect";
 
 const ORIGIN = "https://app.callproof.test";
 

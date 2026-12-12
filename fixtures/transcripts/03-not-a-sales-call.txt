@@ -1,0 +1,7 @@
+Team standup notes, Tuesday
+
+Priya: Finished the login page tests, starting on the export bug today.
+Leo: Still blocked on the staging database, waiting for credentials.
+Ana: Out Thursday afternoon for a dentist appointment.
+Priya: Reminder that the retro moved to Friday at 3.
+Leo: Can someone review my pull request for the date picker?

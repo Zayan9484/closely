@@ -1,0 +1,21 @@
+Rep: Hi Sofia, thanks for making time. Last week you mentioned the data center lease. Where does that stand?
+Customer: The lease on our colocation space ends on March 31st and we've already told the landlord we won't renew. So whatever happens, we're out of that building by the end of March.
+Rep: That's a firm date. What's running there today?
+Customer: About forty servers. Our booking platform, the payments reconciliation jobs, a reporting warehouse and a lot of old stuff nobody wants to touch.
+Rep: How have things been running?
+Customer: Not great. We had a storage failure in October that took the booking platform down for most of a Saturday. That's our busiest day. My CEO asked me twice that week why we're still running our own hardware.
+Rep: Who else is involved in choosing a partner?
+Customer: Me, our CTO Daniel Price, and finance. Daniel wants a plan in front of the board at the February meeting.
+Rep: Understood. Have you looked at other providers?
+Customer: We had a proposal from Cirrusline. Their migration plan was solid, but their managed service fee was about thirty percent above what we budgeted, and they want us on their own monitoring tools.
+Rep: Is the monitoring a deal breaker?
+Customer: Pretty much. We just standardized on our current monitoring last year. I'm not redoing that.
+Rep: We can work with your existing tooling. On budget, what range were you planning for?
+Customer: Finance approved up to twenty-two thousand a month for the managed service, plus a one-off migration budget. Honestly, your list pricing looked higher than Cirrusline's when I checked the website, which worried me.
+Rep: The list price assumes on-demand capacity. With a one-year reserved commitment it usually comes down significantly. I'd want to size it properly first.
+Customer: Okay. If you can get under twenty-two a month with reserved capacity, that changes things.
+Rep: What would success look like by April?
+Customer: Everything out of the colo, the booking platform with a proper failover, and nobody on my team getting paged on a Saturday.
+Rep: Makes sense. Next step would be a two-day assessment of the forty servers. Could we start next week?
+Customer: Yes. I'll get you read-only access to our inventory tool tomorrow, and I'd like the proposal before Daniel's board prep on the 20th.
+Rep: I'll have it to you by the 17th.

@@ -1,0 +1,17 @@
+Rep: Thanks for joining, Mark. I know you've got a busy week. I wanted to walk you through our security assessment offering.
+Customer: Sure. I'll be honest, I took the meeting because our board asked me to look at it. It's not urgent for us right now.
+Rep: Understood. Our assessment covers your external attack surface, a phishing simulation and a review of your cloud configuration. It takes about three weeks.
+Customer: Okay.
+Rep: We've done this for a lot of companies your size. Typically we find a handful of high-severity issues.
+Customer: We had an audit two years ago. It was fine. Mostly paperwork.
+Rep: Things change quickly in two years. Have you had any incidents since then?
+Customer: One of our sales guys clicked a fake invoice email in the spring. IT caught it, but it was a pain. We had to reset a lot of passwords and our email was blocked by a couple of customers for a day.
+Rep: That's exactly what the phishing simulation helps with.
+Customer: Right. We also moved our file shares to the cloud last year and I'm not sure anyone checked the sharing settings. The person who set it up has left.
+Rep: The cloud configuration review would cover that. The assessment is fifteen thousand.
+Customer: That's more than I expected. I'd have to take that to the board and they meet quarterly. Next one is in April.
+Rep: We could split the payment across two quarters if that helps.
+Customer: Maybe. Send me something and I'll look at it.
+Rep: Will do. Anything else you'd want to see in the proposal?
+Customer: Not really. Keep it short. I'll probably compare it with whatever our insurance broker recommends, they mentioned they have partners too.
+Rep: Sounds good. I'll send it over this week.

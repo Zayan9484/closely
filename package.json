@@ -7,9 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test \"scripts/tests/*.test.ts\""
+    "test": "node --import ./scripts/node-hooks.mjs --test \"scripts/tests/*.test.ts\"",
+    "fixtures": "node --env-file-if-exists=.env.local --import ./scripts/node-hooks.mjs scripts/run-fixtures.ts",
+    "check:rls": "node --env-file-if-exists=.env.local scripts/check-rls.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
