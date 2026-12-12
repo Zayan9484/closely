@@ -1,0 +1,13 @@
+Sam (Sentinel MSSP): Hi Priya, thanks for the quarterly review. Overall the managed detection service has been stable. Any concerns before we go through the numbers?
+Priya (Halden Logistics): Two things. First, we had that phishing incident in October. Why didn't the alert reach us until the next morning?
+Sam (Sentinel MSSP): The alert fired at 11pm and our analyst triaged it, but the escalation contact on file was out of date.
+Priya (Halden Logistics): That's our fault then, partly. But shouldn't you have called someone else?
+Sam (Sentinel MSSP): We'll update the escalation list today.
+Priya (Halden Logistics): Second thing. Our auditors are asking whether we do regular penetration tests. Do you offer that, and how is it priced?
+Sam (Sentinel MSSP): We do. We also have a security awareness training add-on that would help with phishing.
+Priya (Halden Logistics): Okay, but how is the pen testing priced? And can it be done before our audit in February?
+Sam (Sentinel MSSP): I'll check with the team on dates.
+Priya (Halden Logistics): Also, our contract renews in January. Our CFO wants to know if we can get a better rate if we add services.
+Sam (Sentinel MSSP): Bundles usually come with a discount. Let me put together options.
+Priya (Halden Logistics): Please include the pen test, the training and the renewal in one proposal. I need it before our budget meeting on the fifteenth.
+Sam (Sentinel MSSP): Will do.

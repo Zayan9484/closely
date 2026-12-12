@@ -1,0 +1,14 @@
+Daniel (Northwind Apps): Hi Rachel, thanks for making time. Last we spoke you were comparing three vendors for the field service app. Where did you land?
+Rachel (Brightway Utilities): Honestly, I'll be straight with you. We're leaning towards Corvid Labs. Their bid came in at about half of yours.
+Daniel (Northwind Apps): Okay. Half is a big gap. Did they scope the offline sync and the SAP integration?
+Rachel (Brightway Utilities): They said they could do offline in phase two. SAP they want to handle through CSV exports for now.
+Daniel (Northwind Apps): CSV exports for work orders? Your technicians would be re-keying data every evening.
+Rachel (Brightway Utilities): I know. Our operations lead raised the same point. But procurement only sees the number, and our budget for this year is fixed at ninety thousand.
+Daniel (Northwind Apps): Our estimate was one hundred eighty. Is there any flexibility if we phase it?
+Rachel (Brightway Utilities): Maybe, but the steering committee meets on Friday and they want a recommendation. I don't think I can change their minds this week.
+Daniel (Northwind Apps): Would it help if I sent a phased plan that fits ninety thousand for phase one?
+Rachel (Brightway Utilities): You can send it, but I'd be surprised. Corvid also has a reference at another utility, which the committee liked.
+Daniel (Northwind Apps): We've built for two energy companies. I didn't send those references, that's on me.
+Rachel (Brightway Utilities): That would have helped a month ago. Look, send what you have by Thursday and I'll put it in the pack. No promises.
+Daniel (Northwind Apps): Understood. I'll send a ninety thousand phase one and both references by Thursday morning.
+Rachel (Brightway Utilities): Fine. Thanks, Daniel.
