@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
@@ -16,26 +13,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { marketingNav } from "@/config/site";
-import { cn } from "@/lib/utils";
 
 export function SiteHeader() {
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-40 w-full border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300",
-        scrolled && "border-border/80 bg-background/80 backdrop-blur-lg backdrop-saturate-150"
-      )}
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5 sm:px-6">
+    <header className="sticky top-0 z-40 w-full border-b bg-background">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-4 lg:px-8">
         <Logo />
 
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -43,7 +25,7 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              className="rounded-md px-3 py-1.5 text-body font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
             >
               {item.label}
             </Link>
@@ -51,32 +33,32 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button asChild variant="ghost" size="lg">
-            <Link href="/login">Log in</Link>
+          <Button asChild variant="ghost">
+            <Link href="/login">Sign in</Link>
           </Button>
-          <Button asChild size="lg" className="px-3.5">
+          <Button asChild>
             <Link href="/signup">Start free</Link>
           </Button>
         </div>
 
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+            <Button variant="ghost" size="icon" className="-mr-2 md:hidden" aria-label="Open menu">
               <Menu />
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-full max-w-xs">
-            <SheetHeader className="border-b">
+          <SheetContent side="right" className="w-full max-w-xs gap-0 bg-background p-0">
+            <SheetHeader className="h-16 justify-center border-b px-5">
               <SheetTitle className="sr-only">Menu</SheetTitle>
               <SheetDescription className="sr-only">Site navigation</SheetDescription>
               <Logo />
             </SheetHeader>
-            <nav aria-label="Mobile" className="flex flex-col px-2">
+            <nav aria-label="Mobile" className="flex flex-col p-3">
               {marketingNav.map((item) => (
                 <SheetClose asChild key={item.href}>
                   <Link
                     href={item.href}
-                    className="rounded-md px-3 py-2.5 text-[0.9375rem] font-medium text-foreground/80 hover:bg-muted hover:text-foreground"
+                    className="rounded-lg px-3 py-2.5 text-body font-medium text-foreground transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
                   >
                     {item.label}
                   </Link>
@@ -85,7 +67,7 @@ export function SiteHeader() {
             </nav>
             <div className="mt-auto grid gap-2 border-t p-4">
               <Button asChild variant="outline" size="lg">
-                <Link href="/login">Log in</Link>
+                <Link href="/login">Sign in</Link>
               </Button>
               <Button asChild size="lg">
                 <Link href="/signup">Start free</Link>

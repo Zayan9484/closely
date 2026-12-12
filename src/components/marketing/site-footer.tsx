@@ -16,7 +16,7 @@ const columns = [
   {
     title: "Account",
     links: [
-      { label: "Log in", href: "/login" },
+      { label: "Sign in", href: "/login" },
       { label: "Create account", href: "/signup" },
       { label: "Reset password", href: "/forgot-password" },
     ],
@@ -25,23 +25,23 @@ const columns = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr]">
+    <footer className="border-t">
+      <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-12 md:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
         <div className="max-w-xs">
           <Logo />
-          <p className="mt-4 text-sm text-pretty text-muted-foreground">
-            {siteConfig.tagline} Evidence-backed sales intelligence for teams that sell expertise.
+          <p className="mt-4 text-body text-pretty text-muted-foreground">
+            Evidence-backed sales intelligence for teams that sell expertise.
           </p>
         </div>
         {columns.map((col) => (
           <div key={col.title}>
-            <h3 className="eyebrow">{col.title}</h3>
-            <ul className="mt-4 space-y-2.5">
+            <h3 className="text-label text-foreground">{col.title}</h3>
+            <ul className="mt-3 space-y-2">
               {col.links.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-foreground/75 transition-colors hover:text-foreground"
+                    className="rounded-sm text-body text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
                   >
                     {link.label}
                   </Link>
@@ -52,9 +52,9 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {siteConfig.name}. All rights reserved.</p>
-          <p>Example conversations on this site are synthetic and do not depict real customers.</p>
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-1 px-4 py-5 text-meta text-muted-foreground sm:flex-row sm:justify-between lg:px-8">
+          <p>© {siteConfig.name}</p>
+          <p>Example conversations on this site are fictional.</p>
         </div>
       </div>
     </footer>

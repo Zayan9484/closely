@@ -14,19 +14,11 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "max-w-2xl",
-        align === "center" && "mx-auto text-center",
-        className
-      )}
-    >
-      <p className="eyebrow text-brand">{eyebrow}</p>
-      <h2 className="mt-3 text-3xl leading-tight font-semibold tracking-[-0.025em] sm:text-4xl">
-        {title}
-      </h2>
+    <div className={cn("max-w-2xl", align === "center" && "mx-auto text-center", className)}>
+      <p className="text-label text-muted-foreground">{eyebrow}</p>
+      <h2 className="mt-2 text-landing-h2-sm text-foreground md:text-landing-h2">{title}</h2>
       {description && (
-        <p className="mt-4 text-base text-pretty text-muted-foreground sm:text-[1.0625rem]">
+        <p className={cn("mt-3 text-body-lg text-pretty text-muted-foreground", align === "center" && "mx-auto")}>
           {description}
         </p>
       )}

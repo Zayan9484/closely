@@ -11,7 +11,7 @@ const steps = [
   {
     icon: FileSearch,
     title: "Get an evidence-backed report",
-    body: "CallProof identifies signals, objections, competitors and missed revenue, each tied to the lines that support it.",
+    body: "CallProof identifies signals, objections, competitors and missed revenue, each tied to the turns that support it.",
   },
   {
     icon: Send,
@@ -22,27 +22,22 @@ const steps = [
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-20 border-t py-24 sm:py-28">
-      <div className="mx-auto max-w-6xl px-5 sm:px-6">
+    <section id="how-it-works" className="scroll-mt-20 border-t py-20 sm:py-24">
+      <div className="mx-auto max-w-[1200px] px-4 lg:px-8">
         <SectionHeading
           eyebrow="How it works"
           title="From transcript to next step"
           description="No integrations to configure. Start with the conversations you already have."
         />
-
-        <ol className="relative mt-14 grid gap-4 md:grid-cols-3">
+        <ol className="mt-12 grid gap-4 md:grid-cols-3">
           {steps.map((step, i) => (
-            <li key={step.title} className="relative rounded-2xl border bg-card p-6 shadow-soft sm:p-7">
+            <li key={step.title} className="rounded-xl border bg-card p-6">
               <div className="flex items-center justify-between">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                  <step.icon className="size-[1.125rem]" aria-hidden="true" />
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
+                <step.icon className="size-5 text-muted-foreground" aria-hidden="true" />
+                <span className="text-meta text-muted-foreground tabular">Step {i + 1}</span>
               </div>
-              <h3 className="mt-6 text-base font-semibold">{step.title}</h3>
-              <p className="mt-2 text-sm text-pretty text-muted-foreground">{step.body}</p>
+              <h3 className="mt-4 text-card-title text-foreground">{step.title}</h3>
+              <p className="mt-1 text-body text-pretty text-muted-foreground">{step.body}</p>
             </li>
           ))}
         </ol>
