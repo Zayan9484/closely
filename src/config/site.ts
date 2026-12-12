@@ -2,9 +2,8 @@ export const siteConfig = {
   name: "CallProof",
   tagline: "Turn Every Conversation Into a Business Opportunity.",
   description:
-    "CallProof analyses your sales conversations and surfaces buying signals, objections and missed revenue — every finding backed by evidence from the transcript.",
-  url: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-  supportEmail: "support@callproof.app",
+    "CallProof analyzes your sales conversations and surfaces buying signals, objections and missed revenue — every finding backed by evidence from the transcript.",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
 } as const;
 
 export const marketingNav = [

@@ -1,65 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
+import { signIn } from "@/app/actions/auth";
 import { AuthNotConnected } from "@/components/auth/auth-not-connected";
+import { FormAlert } from "@/components/auth/form-alert";
 import { FormField, PasswordField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
-import { useFormValidation } from "@/hooks/use-form-validation";
+import { useAuthForm } from "@/hooks/use-auth-form";
 import { validateEmail, validatePassword } from "@/lib/validation";
 
-type Field = "email" | "password";
 const validators = {
   email: (v: string) => validateEmail(v),
   password: (v: string) => validatePassword(v),
 };
 
-export function LoginForm() {
-  const [values, setValues] = useState<Record<Field, string>>({ email: "", password: "" });
-  const [notConnected, setNotConnected] = useState(false);
-  const { errors, onFieldChange, onFieldBlur, validateAll } = useFormValidation<Field>(validators);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  function change(name: Field, value: string) {
-    const next = { ...values, [name]: value };
-    setValues(next);
-    onFieldChange(name, value, next);
-  }
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const invalid = validateAll(values);
-    if (invalid) {
-      formRef.current?.querySelector<HTMLInputElement>(`[name="${invalid}"]`)?.focus();
-      setNotConnected(false);
-      return;
-    }
-    setNotConnected(true);
-  }
+export function LoginForm({ preview }: { preview: boolean }) {
+  const next = useSearchParams().get("next") ?? "";
+  const form = useAuthForm({
+    action: signIn,
+    validators,
+    initialValues: { email: "", password: "" },
+    preview,
+  });
 
   return (
-    <form ref={formRef} noValidate onSubmit={onSubmit} className="grid gap-5">
-      {notConnected && <AuthNotConnected action="Sign-in" />}
+    <form noValidate onSubmit={form.onSubmit} className="grid gap-5">
+      {form.notConnected && <AuthNotConnected action="Sign-in" />}
+      {form.formError && <FormAlert variant="destructive" title={form.formError} />}
+      <input type="hidden" name="next" value={next} />
       <FormField
         label="Email"
         name="email"
         type="email"
         autoComplete="email"
         placeholder="you@company.com"
-        value={values.email}
-        onChange={(e) => change("email", e.target.value)}
-        onBlur={(e) => onFieldBlur("email", e.target.value, values)}
-        error={errors.email}
+        value={form.values.email}
+        onChange={(e) => form.change("email", e.target.value)}
+        onBlur={() => form.blur("email")}
+        error={form.errorFor("email")}
+        disabled={form.pending}
       />
       <PasswordField
         label="Password"
         name="password"
         autoComplete="current-password"
-        value={values.password}
-        onChange={(e) => change("password", e.target.value)}
-        onBlur={(e) => onFieldBlur("password", e.target.value, values)}
-        error={errors.password}
+        value={form.values.password}
+        onChange={(e) => form.change("password", e.target.value)}
+        onBlur={() => form.blur("password")}
+        error={form.errorFor("password")}
+        disabled={form.pending}
         labelAction={
           <Link
             href="/forgot-password"
@@ -69,8 +60,8 @@ export function LoginForm() {
           </Link>
         }
       />
-      <Button type="submit" size="lg" className="mt-1 w-full">
-        Sign in
+      <Button type="submit" size="lg" className="mt-1 w-full" loading={form.pending}>
+        {form.pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>
   );

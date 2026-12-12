@@ -26,7 +26,7 @@ const validators = {
   transcript: (v: string) => validateTranscript(v),
 };
 
-export function TranscriptForm({ remaining }: { remaining: number }) {
+export function TranscriptForm({ remaining, preview }: { remaining: number; preview: boolean }) {
   const params = useSearchParams();
   const initialSample = getSampleConversation(params.get("sample") ?? "");
 
@@ -80,7 +80,10 @@ export function TranscriptForm({ remaining }: { remaining: number }) {
       <form noValidate onSubmit={onSubmit} className="min-w-0 rounded-xl border bg-card">
         <div className="space-y-5 p-5">
           {notConnected && (
-            <FormAlert variant="warning" title="Analysis isn't available in preview">
+            <FormAlert
+              variant="warning"
+              title={preview ? "Analysis isn't available in preview" : "Analysis isn't connected yet"}
+            >
               Your transcript passed validation, but the AI analysis engine isn&apos;t connected yet. Nothing was
               sent or stored, and no analyses were used.
             </FormAlert>

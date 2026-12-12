@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { AuthCard } from "@/components/auth/auth-card";
 import { LoginForm } from "@/components/auth/login-form";
+import { isPreviewMode } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -20,7 +22,10 @@ export default function LoginPage() {
         </>
       }
     >
-      <LoginForm />
+      {/* LoginForm reads ?next= from the URL, which is request-time data. */}
+      <Suspense fallback={<div className="h-64" aria-hidden="true" />}>
+        <LoginForm preview={isPreviewMode()} />
+      </Suspense>
     </AuthCard>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { AuthCard } from "@/components/auth/auth-card";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
+import { isPreviewMode } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "Reset your password" };
 
@@ -20,7 +21,7 @@ export default function ForgotPasswordPage() {
         </>
       }
     >
-      <ForgotPasswordForm />
+      <ForgotPasswordForm preview={isPreviewMode()} />
     </AuthCard>
   );
 }

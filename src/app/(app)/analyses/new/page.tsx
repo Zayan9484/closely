@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { TranscriptForm } from "@/components/app/transcript-form";
 import { UpgradePrompt } from "@/components/app/upgrade-prompt";
 import { getUsage } from "@/lib/data";
+import { isPreviewMode } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "New analysis" };
 
@@ -41,5 +42,5 @@ async function NewAnalysisContent() {
   const remaining = Math.max(usage.limit - usage.used, 0);
   if (remaining === 0) return <UpgradePrompt usage={usage} />;
   // TranscriptForm reads ?sample= from the URL; it's already inside this Suspense boundary.
-  return <TranscriptForm remaining={remaining} />;
+  return <TranscriptForm remaining={remaining} preview={isPreviewMode()} />;
 }

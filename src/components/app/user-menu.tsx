@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useTransition } from "react";
 import { useTheme } from "next-themes";
 import { ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
 
+import { signOut } from "@/app/actions/auth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -27,6 +29,7 @@ type UserMenuProps = {
 
 export function UserMenu({ viewer, isPreview }: UserMenuProps) {
   const { theme, setTheme } = useTheme();
+  const [signingOut, startSignOut] = useTransition();
 
   return (
     <DropdownMenu>
@@ -67,10 +70,14 @@ export function UserMenu({ viewer, isPreview }: UserMenuProps) {
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/">
-            <LogOut /> {isPreview ? "Exit preview" : "Sign out"}
-          </Link>
+        <DropdownMenuItem
+          disabled={signingOut}
+          onSelect={(e) => {
+            e.preventDefault();
+            startSignOut(() => signOut());
+          }}
+        >
+          <LogOut /> {isPreview ? "Exit preview" : signingOut ? "Signing out…" : "Sign out"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

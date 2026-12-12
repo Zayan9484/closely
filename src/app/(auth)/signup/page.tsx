@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { AuthCard } from "@/components/auth/auth-card";
 import { SignupForm } from "@/components/auth/signup-form";
+import { isPreviewMode } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "Create your account" };
 
@@ -20,7 +21,7 @@ export default function SignupPage() {
         </>
       }
     >
-      <SignupForm />
+      <SignupForm preview={isPreviewMode()} />
     </AuthCard>
   );
 }

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { PageHeader } from "@/components/app/page-header";
 import { ThemeSelector } from "@/components/app/theme-selector";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getViewer } from "@/lib/data";
 import { isPreviewMode } from "@/lib/preview";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -30,41 +31,52 @@ function SettingsSection({
 }
 
 export default function SettingsPage() {
-  const preview = isPreviewMode();
-
   return (
     <div className="space-y-8">
       <PageHeader title="Settings" description="Your profile and preferences." />
-
       <div>
         <SettingsSection title="Profile" description="Your name and the email address you sign in with.">
-          <div className="max-w-md space-y-4 rounded-xl border bg-card p-5">
-            <div className="grid gap-1.5">
-              <Label htmlFor="settings-name">Full name</Label>
-              <Input id="settings-name" disabled placeholder={preview ? "Available after sign-in" : undefined} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="settings-email">Email</Label>
-              <Input
-                id="settings-email"
-                type="email"
-                disabled
-                placeholder={preview ? "Available after sign-in" : undefined}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <p className="text-meta text-muted-foreground">
-                {preview ? "Profile editing turns on once you're signed in." : ""}
-              </p>
-              <Button disabled>Save changes</Button>
-            </div>
-          </div>
+          <Suspense fallback={<div className="h-52 max-w-md animate-pulse rounded-xl border bg-card" />}>
+            <ProfileCard />
+          </Suspense>
         </SettingsSection>
-
         <SettingsSection title="Appearance" description="Choose how CallProof looks on this device.">
           <ThemeSelector />
         </SettingsSection>
       </div>
+    </div>
+  );
+}
+
+async function ProfileCard() {
+  const preview = isPreviewMode();
+  const viewer = preview ? null : await getViewer();
+  return (
+    <div className="max-w-md space-y-4 rounded-xl border bg-card p-5">
+      <div className="grid gap-1.5">
+        <Label htmlFor="settings-name">Full name</Label>
+        <Input
+          id="settings-name"
+          disabled
+          defaultValue={viewer?.name ?? ""}
+          placeholder={preview ? "Available after sign-in" : undefined}
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="settings-email">Email</Label>
+        <Input
+          id="settings-email"
+          type="email"
+          disabled
+          defaultValue={viewer?.email ?? ""}
+          placeholder={preview ? "Available after sign-in" : undefined}
+        />
+      </div>
+      <p className="text-meta text-muted-foreground">
+        {preview
+          ? "Profile details appear once you're signed in."
+          : "Editing your profile isn't available yet. Contact support to change your email."}
+      </p>
     </div>
   );
 }

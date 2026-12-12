@@ -1,55 +1,50 @@
 "use client";
 
-import { useRef, useState } from "react";
-
+import { signUp } from "@/app/actions/auth";
 import { AuthNotConnected } from "@/components/auth/auth-not-connected";
+import { FormAlert } from "@/components/auth/form-alert";
 import { FormField, PasswordField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
-import { useFormValidation } from "@/hooks/use-form-validation";
+import { useAuthForm } from "@/hooks/use-auth-form";
 import { PASSWORD_MIN_LENGTH, validateEmail, validateName, validatePassword } from "@/lib/validation";
 
-type Field = "name" | "email" | "password";
 const validators = {
   name: (v: string) => validateName(v),
   email: (v: string) => validateEmail(v),
   password: (v: string) => validatePassword(v, { forSignup: true }),
 };
 
-export function SignupForm() {
-  const [values, setValues] = useState<Record<Field, string>>({ name: "", email: "", password: "" });
-  const [notConnected, setNotConnected] = useState(false);
-  const { errors, onFieldChange, onFieldBlur, validateAll } = useFormValidation<Field>(validators);
-  const formRef = useRef<HTMLFormElement>(null);
+export function SignupForm({ preview }: { preview: boolean }) {
+  const form = useAuthForm({
+    action: signUp,
+    validators,
+    initialValues: { name: "", email: "", password: "" },
+    preview,
+  });
 
-  function change(name: Field, value: string) {
-    const next = { ...values, [name]: value };
-    setValues(next);
-    onFieldChange(name, value, next);
-  }
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const invalid = validateAll(values);
-    if (invalid) {
-      formRef.current?.querySelector<HTMLInputElement>(`[name="${invalid}"]`)?.focus();
-      setNotConnected(false);
-      return;
-    }
-    setNotConnected(true);
+  if (form.state.status === "check-email") {
+    return (
+      <FormAlert variant="success" title="Check your email to confirm your account">
+        We sent a confirmation link to <span className="font-medium text-foreground">{form.state.email}</span>. Open
+        it to finish creating your account. It can take a minute to arrive; check your spam folder too.
+      </FormAlert>
+    );
   }
 
   return (
-    <form ref={formRef} noValidate onSubmit={onSubmit} className="grid gap-5">
-      {notConnected && <AuthNotConnected action="Account creation" />}
+    <form noValidate onSubmit={form.onSubmit} className="grid gap-5">
+      {form.notConnected && <AuthNotConnected action="Account creation" />}
+      {form.formError && <FormAlert variant="destructive" title={form.formError} />}
       <FormField
         label="Full name"
         name="name"
         autoComplete="name"
         placeholder="Alex Morgan"
-        value={values.name}
-        onChange={(e) => change("name", e.target.value)}
-        onBlur={(e) => onFieldBlur("name", e.target.value, values)}
-        error={errors.name}
+        value={form.values.name}
+        onChange={(e) => form.change("name", e.target.value)}
+        onBlur={() => form.blur("name")}
+        error={form.errorFor("name")}
+        disabled={form.pending}
       />
       <FormField
         label="Work email"
@@ -57,23 +52,25 @@ export function SignupForm() {
         type="email"
         autoComplete="email"
         placeholder="you@company.com"
-        value={values.email}
-        onChange={(e) => change("email", e.target.value)}
-        onBlur={(e) => onFieldBlur("email", e.target.value, values)}
-        error={errors.email}
+        value={form.values.email}
+        onChange={(e) => form.change("email", e.target.value)}
+        onBlur={() => form.blur("email")}
+        error={form.errorFor("email")}
+        disabled={form.pending}
       />
       <PasswordField
         label="Password"
         name="password"
         autoComplete="new-password"
-        value={values.password}
-        onChange={(e) => change("password", e.target.value)}
-        onBlur={(e) => onFieldBlur("password", e.target.value, values)}
-        error={errors.password}
+        value={form.values.password}
+        onChange={(e) => form.change("password", e.target.value)}
+        onBlur={() => form.blur("password")}
+        error={form.errorFor("password")}
         hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
+        disabled={form.pending}
       />
-      <Button type="submit" size="lg" className="mt-1 w-full">
-        Create account
+      <Button type="submit" size="lg" className="mt-1 w-full" loading={form.pending}>
+        {form.pending ? "Creating account…" : "Create account"}
       </Button>
     </form>
   );

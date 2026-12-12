@@ -10,7 +10,7 @@ CallProof is a SaaS platform for sales conversation intelligence. It analyzes sa
 | --- | --- | --- |
 | 1 — Foundation | Next.js app, design system, landing page, auth screens, app shell & dashboard | ✅ Done |
 | 1.5 — Design refinement | Manrope + petrol-teal tokens, component pass, dashboard hierarchy, validation timing | ✅ Done |
-| 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | Not started |
+| 2 — Core | Supabase auth & data, transcript submission, Gemini analysis, reports | Phase A (auth) built — awaiting testing |
 | 3 — Monetization | Plans, credit tracking, upgrade flows, Stripe test mode | Not started |
 | 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
 
@@ -32,7 +32,57 @@ npm run build      # production build
 npm run lint
 ```
 
-Copy `.env.example` to `.env.local` when you reach Milestone 2. Milestone 1 needs no environment variables.
+Without any environment variables the app runs in **preview mode** with sample data. To turn on real sign-in, follow [Supabase setup](#supabase-setup).
+
+```bash
+npm test           # unit tests (node:test, no extra framework)
+```
+
+## Preview vs real mode
+
+One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when **both** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set. Otherwise the app falls back to preview mode (sample data, a small "Preview · sample data" badge, forms explain that nothing is connected). Restart `npm run dev`, or rebuild, after changing these values: public env vars are inlined at build time.
+
+## Environment variables
+
+| Variable | Where it comes from | Exposure |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally; your Vercel URL in production | Public |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase Dashboard → Project Settings → API | Public |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Same page: publishable key (`sb_publishable_…`) or the legacy `anon` key | Public (RLS protects data) |
+| `SUPABASE_SECRET_KEY` | Same page: secret key (`sb_secret_…`) or the legacy `service_role` key | **Server only** (Phase B) |
+| `GEMINI_API_KEY` | Google AI Studio → API keys | **Server only** (Phase B) |
+| `GEMINI_MODEL` | A current Gemini model ID you choose. No hard-coded default | Server only (Phase B) |
+
+Put them in `.env.local` (never committed) and in Vercel → Project → Settings → Environment Variables.
+
+## Supabase setup
+
+1. **Create a project** at supabase.com. Using a separate project for local development keeps test users and test emails away from production.
+2. **Environment:** copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+3. **Apply the migrations** in `supabase/migrations/`, in order:
+   - Dashboard: **SQL Editor → New query**, paste the contents of `0001_profiles.sql`, **Run**.
+   - Or with the Supabase CLI, if this folder is linked to your project: `supabase db push`.
+4. **Auth → Sign In / Providers → Email:** keep *Confirm email* on.
+5. **Auth → URL Configuration:**
+   - *Site URL*: `http://localhost:3000` for a development project; your production domain (e.g. `https://callproof.vercel.app`) for production.
+   - *Redirect URLs*: add `http://localhost:3000/**`, `https://<your-production-domain>/**`, and for Vercel preview deployments `https://*-<your-vercel-team>.vercel.app/**`.
+6. **Auth → Email Templates** (links use the SSR token-hash flow handled by `/auth/confirm`):
+   - *Confirm signup*: set the link to
+     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}`
+   - *Reset password*: set the link to
+     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next={{ .RedirectTo }}`
+   
+   For example, in the template body: `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}">Confirm your email</a>`. The app only accepts `next` values on its own origin; recovery links always land on `/reset-password`.
+7. **Restart** `npm run dev`. The preview badge disappears and the auth screens talk to Supabase.
+
+> **Email sending:** Supabase's built-in email sender is heavily rate-limited and meant for testing only. Configure custom SMTP (Auth → SMTP Settings) before launch.
+
+## Auth architecture
+
+- `src/proxy.ts` (Next.js 16's renamed middleware) refreshes the session cookie on every request and does optimistic redirects: signed-out users are sent from `/dashboard`, `/analyses/**`, `/settings` and `/billing` to `/login?next=…`; signed-in users are sent away from `/login` and `/signup`.
+- The proxy is **not** the security boundary. Every protected Server Component, Server Action and Route Handler re-verifies the user with `supabase.auth.getClaims()` (verifies the JWT signature; `getSession()` is never trusted). See `src/lib/auth.ts`.
+- Supabase clients live in `src/lib/supabase/`: `server.ts`, `client.ts`, `admin.ts` (secret key, `server-only`), `proxy.ts`.
+- `next` redirect targets go through `safeRedirectPath()` (`src/lib/safe-redirect.ts`), which only allows same-origin paths. Covered by `scripts/tests/safe-redirect.test.ts`.
 
 ## Project structure
 
@@ -40,7 +90,8 @@ Copy `.env.example` to `.env.local` when you reach Milestone 2. Milestone 1 need
 src/
   app/
     (marketing)/          Landing page (/)
-    (auth)/               /login, /signup, /forgot-password
+    (auth)/               /login, /signup, /forgot-password, /reset-password, /auth/confirm, /auth/error
+    actions/              Server Actions (auth)
     (app)/                Authenticated app shell
       dashboard/          /dashboard
       analyses/           /analyses, /analyses/new
@@ -58,7 +109,10 @@ src/
     shared/               Used across marketing and app (plan cards, finding chips, synthetic badge)
   config/                 Site config, plans, finding categories, app nav
   hooks/                  Form validation timing hook
-  lib/                    Data seam (lib/data), preview switch, interest bands, samples, validation
+  lib/                    Data seam (lib/data), auth, Supabase clients, preview switch, samples, validation
+  proxy.ts                Session refresh + optimistic route protection
+supabase/migrations/      SQL migrations (apply in order)
+scripts/tests/            node:test unit tests
 ```
 
 ## Design system
