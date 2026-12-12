@@ -4,9 +4,9 @@ import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
-/** 20px badge: subtle background, strong text, 4px radius. One per item at most. */
+/** 22px badge: subtle background, strong text, 6px radius. One per item at most. */
 const badgeVariants = cva(
-  "inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-badge border border-transparent px-1.5 text-caption whitespace-nowrap focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
+  "inline-flex h-5.5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-badge border border-transparent px-2 text-caption whitespace-nowrap focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
   {
     variants: {
       variant: {
@@ -15,7 +15,8 @@ const badgeVariants = cva(
         success: "bg-success-subtle text-success",
         warning: "bg-warning-subtle text-warning",
         danger: "bg-destructive-subtle text-destructive-text",
-        outline: "border-border text-muted-foreground",
+        outline: "border-border bg-card text-muted-foreground",
+        indigo: "bg-indigo-subtle text-indigo",
       },
     },
     defaultVariants: {
