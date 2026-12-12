@@ -23,7 +23,7 @@ The app runs in **preview mode** with fictional sample data, marked by a small "
 - React 19, TypeScript
 - Tailwind CSS v4, shadcn/ui (Radix primitives, restyled), lucide icons, Geist
 - next-themes (light / dark / system)
-- Claude via the official Anthropic SDK (`@anthropic-ai/sdk`), default model Claude Sonnet 5.5
+- Claude via the official Anthropic SDK (`@anthropic-ai/sdk`): Claude Opus 5.5 lead strategist over Claude Sonnet 5.5 sub-agents
 
 ## Getting started
 
@@ -55,9 +55,9 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Same page: publishable key (`sb_publishable_…`) or the legacy `anon` key | Public (RLS protects data) |
 | `SUPABASE_SECRET_KEY` | Same page: secret key (`sb_secret_…`) or the legacy `service_role` key | **Server only.** Used only to write analyses |
 | `ANTHROPIC_API_KEY` | Anthropic Console (platform.claude.com) → API keys | **Server only** |
-| `CLAUDE_MODEL` | Optional. Model for all three agents; default `claude-sonnet-5-5` | Server only |
-| `CLAUDE_MODEL_DEAL` / `_COACH` / `_DYNAMICS` | Optional per-agent model overrides (e.g. a faster model for the coach) | Server only |
-| `CLAUDE_EFFORT` (+ `_DEAL` / `_COACH` / `_DYNAMICS`) | Optional: `low`, `medium`, `high`, `xhigh`, `max`; default `medium`. Higher is deeper but slower | Server only |
+| `CLAUDE_LEAD_MODEL` / `CLAUDE_LEAD_EFFORT` | Optional. Lead strategist; default `claude-opus-5-5`, `medium` | Server only |
+| `CLAUDE_SUBAGENT_MODEL` / `CLAUDE_SUBAGENT_EFFORT` | Optional. Sub-agents and Ask; default `claude-sonnet-5-5`, `medium` | Server only |
+| `CLAUDE_MODEL_<AGENT>` / `CLAUDE_EFFORT_<AGENT>` | Optional per-agent overrides; AGENT is `SIGNALS`, `FOLLOWUP`, `COACH`, `DYNAMICS`, `DOMAIN`, `LEAD` or `ASK`. Effort: `low` to `max` | Server only |
 | `CLAUDE_MAX_RETRIES` | Optional. SDK retries for 429, 5xx, timeouts and dropped connections; default 2 | Server only |
 | `CLAUDE_REFUSAL_FALLBACK` | Optional: `default` (on, for models that support it) or `off` | Server only |
 
@@ -100,12 +100,22 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 
 1. **Preprocess** (`preprocess.ts`): normalize the text, split it into turns, detect `Speaker:` labels, assign stable IDs `T1…Tn`. The model sees `[T12] Customer: …`. The same function runs when a report is displayed, so turn IDs always match.
 2. **Schema** (`schema.ts`): zod schemas are the source of truth: one per agent, plus the stored result. The SDK's `betaZodOutputFormat` turns each into a strict JSON Schema for Claude's structured outputs and validates the reply against it. `PROMPT_VERSION` (currently `2026-12-v3`) is stored with every analysis. Newer fields are optional in the stored schema, so older reports still render (their new sections say "not available").
-3. **Agents** (`prompt.ts`, `analyze.ts`): three agents read the same numbered transcript **in parallel**, each with a focused prompt and schema:
-   - **Deal analyst** (required): summary, needs, pain points, buying signals, objections, competitors, interest score (0–100, with anchored bands), next steps, follow-up email, data quality, each speaker's side (rep / customer / other), and the **customer's questions** (answered, partly answered or unanswered).
-   - **Coach** (optional): five skills scored 0–10 against a rubric (discovery, active listening, value communication, objection handling, next steps), a coaching summary, strengths, improvements, missed opportunities, and questions for the next call. The **call score** (0–100) is the mean of the five, computed in code.
-   - **Deal dynamics** (optional): sentiment overall and **call outcome** (positive / neutral / negative), sentiment per phase (-100 to 100), key moments, **BANT qualification** (confirmed / partial / unknown, with the next question to ask), **deal risks** with severity and mitigation, and a **stakeholder map** (buying role and stance for each person mentioned).
+3. **Agents** (`prompt.ts`, `analyze.ts`), in two phases:
+   - **Phase 1:** five sub-agents read the same numbered transcript **in parallel** (default Claude Sonnet 5.5), each with a focused prompt and schema:
+     - **Signals** (required): needs, pain points, buying signals, objections, competitors and the interest score (0–100, with anchored bands).
+     - **Follow-up** (required): summary, each speaker's side, the **customer's questions** (answered, partly answered or unanswered), next steps, the follow-up email and data quality. Signals and follow-up were one "deal analyst" until its schema grew past the structured-output grammar limit.
+     - **Coach** (optional): five skills scored 0–10 against a rubric, a coaching summary, strengths, improvements, missed opportunities and questions for the next call. The **call score** (0–100) is the mean of the five, computed in code.
+     - **Dynamics** (optional): sentiment and **call outcome**, sentiment per phase, key moments, **BANT**, **deal risks** and a **stakeholder map**.
+     - **Domain** (optional): picks the seller's domain (IT & cloud, cybersecurity, software development, marketing agency, consulting, other B2B) and scores discovery coverage against that domain's playbook (`src/config/domains.ts`), with what to ask next and domain talking points.
+   - **Phase 2:** the **lead strategist** (default Claude Opus 5.5, medium effort) reads the transcript plus the sub-agents' verified findings and writes the **deal brief**:
+     - Outlook and the reasoning behind it.
+     - Top 3 priorities, with owner and timing.
+     - Strategy and watch-outs.
+     - CRM fields.
 
-   If an optional agent fails, its report sections show "couldn't be generated" and the rest of the report is still delivered (`result.meta.agents`). Every prompt marks the transcript and deal context as untrusted data, allows empty sections, and forbids inventing anything.
+     It's skipped for unusable transcripts and is optional: if it fails, the report ships without it.
+
+   If an optional agent fails, its sections show "couldn't be generated" (`result.meta.agents`). Every prompt marks the transcript and deal context as untrusted data, allows empty sections and forbids inventing anything. A prompt-injection line in the test set was flagged and ignored by every agent.
 4. **Metrics and insights** (`metrics.ts`, `src/lib/insights.ts`; deterministic, unit-tested), computed from the turns:
    - Talk share by side, questions asked, longest turn and estimated duration.
    - **Interactivity** (speaker switches per minute), longest rep monologue and longest customer story.
@@ -114,31 +124,40 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
    - The recommended rep talk range is 35–45%, after the Avoma and Gong benchmarks.
 
    Only each speaker's side comes from the model. The insights are computed when a report is shown, so older reports get the current formulas.
-5. **Claude** (`claude.ts`): `client.beta.messages.parse` with adaptive thinking, `output_config.effort` and the agent's zod schema. Each agent's model and effort come from env (default Claude Sonnet 5.5 at `medium`). The SDK retries 429s, 5xx errors, timeouts and dropped connections with backoff that honors `retry-after` (`CLAUDE_MAX_RETRIES`). On supported models the server-side refusal fallback (`fallbacks: "default"`) re-runs a declined request on another model. A 110-second deadline bounds the whole analysis through an AbortSignal, and each agent retries once on a malformed output if at least 40 seconds remain. Array length limits are applied in code.
+5. **Claude** (`claude.ts`): `client.beta.messages.parse` with adaptive thinking, `output_config.effort` and the agent's zod schema. Each agent's model and effort come from env (default Claude Sonnet 5.5 at `medium`). The SDK retries 429s, 5xx errors, timeouts and dropped connections with backoff that honors `retry-after` (`CLAUDE_MAX_RETRIES`). On supported models the server-side refusal fallback (`fallbacks: "default"`) re-runs a declined request on another model. Phase 1 must finish within 160 seconds and the whole analysis within 240 (AbortSignal deadlines). Each agent retries once on a malformed output if at least 40 seconds remain. Array length limits are applied in code.
    
    On failure the server logs one sanitized line, e.g. `[analysis <id>] failed code=rate_limited agent=deal http=429 type=rate_limit_error request_id=req_… reason="…" model=…`, never including the transcript, model output or API key.
 6. **Evidence verification** (`verify.ts`, deterministic, unit-tested): every quote from every agent must be a normalized substring of the turn it cites; otherwise the transcript is searched and the turn ID corrected; otherwise the quote is dropped. "Stated" findings left without a verified quote become "Inferred" with low confidence; competitor mentions, key moments, customer questions and stakeholders without one are dropped; a "confirmed" BANT item without one becomes "partial"; sentiment phases must cite real turns, in order. Interest level is derived from the score in code. Counts are stored in `result.meta`.
 
-**Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → pipeline → update row (`completed` or `failed` with a sanitized message). Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.
+**Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → redirect to the report. The pipeline runs after the response (`after()`), then updates the row to `completed` or `failed` (with a sanitized message). The report page shows progress and refreshes until then; a typical analysis takes 25–40 seconds. Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.
 
-**Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 3 minutes is treated as failed (`src/lib/usage.ts`).
+**Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 6 minutes is treated as failed (`src/lib/usage.ts`).
 
-**Function duration:** `/analyses/new` exports `maxDuration = 120`. Check that your hosting plan allows 120-second functions.
+**Function duration:** `/analyses/new` exports `maxDuration = 300` (the background run lives within it). Check that your hosting plan allows 300-second functions.
 
-**API usage:** each analysis makes **3 Claude requests** (one per agent), in parallel. If the deal analyst is still rate limited after the SDK's retries, the analysis fails cleanly ("The AI service is busy right now", no credit used). Check your organization's rate limits in the Anthropic Console before real users arrive.
+**Ask about this call** (`src/lib/ai/ask.ts`, `src/app/actions/ask.ts`): a chat on each report.
+- **Model:** Claude Sonnet 5.5.
+- **Input:** the numbered transcript plus the verified findings.
+- **Answers:** short, with citations verified against the transcript and suggested follow-ups. It declines off-topic requests.
+- **Privacy:** nothing is stored.
+- **Limit:** 20 questions per user per 10 minutes, per server instance.
 
-**Report** (`src/components/report/`): six tabs, with the active tab in the URL hash:
+**API usage:** each analysis makes **6 Claude requests**: 5 Sonnet sub-agents in parallel, then 1 Opus call. Each Ask question is 1 Sonnet request. If a required sub-agent (signals or follow-up) is still rate limited after the SDK's retries, the analysis fails cleanly ("The AI service is busy right now", no credit used). Check your organization's rate limits in the Anthropic Console before real users arrive.
+
+**Report** (`src/components/report/`): eight tabs, with the active tab in the URL hash:
 - **Overview:**
   - Tiles for deal health, interest, call score and outcome.
-  - Summary and an "at a glance" list.
+  - The **deal brief**, with an "at a glance" list.
   - Sentiment through the call: phase blocks sized by duration, with key-moment pins.
   - Time by topic, the talk ratio against the recommended range, and next steps.
 - **Deal insights:** sub-tabs for buying signals, objections, needs & pains, competitors and customer questions.
 - **Qualification & risks:** deal health breakdown, BANT, stakeholders and risks.
+- **Discovery:** the domain playbook, coverage, what to ask next and talking points.
 - **Coaching:**
   - Skill bars and talk dynamics: talk ratio, a "who spoke when" lane chart, interactivity, monologue and story length.
   - Strengths and improvements, missed opportunities, and questions for the next call.
-- **Follow-up:** next steps and the email.
+- **Follow-up:** next steps, copy-ready **CRM notes** and the email.
+- **Ask:** the chat about this call.
 - **Transcript:** searchable, with speaker sides.
 
 Any quote opens the transcript at its turn. The charts are dependency-free. Their colors are the `--chart-*` tokens, taken from the dataviz reference palette and validated for color-vision deficiency and contrast in both themes:
@@ -151,7 +170,13 @@ Blue and violet never share a chart. Each chart has a legend or labels, hover de
 
 **Scripts:**
 - `npm run fixtures [-- 01]`: runs the fixture transcripts through the real pipeline and prints verification, agent, score, sentiment and metric stats (no transcript text or model output).
-- `npm run preview-agents -- <sample-id>`: regenerates a preview sample's v2 sections into `src/lib/data/preview-agents.json`. Each run makes 3 Claude calls.
+- `npm run preview-agents -- <sample-id>`: regenerates a preview sample's agent sections (coaching, dynamics, domain, brief) into `src/lib/data/preview-agents.json`. Each run makes 6 Claude calls.
+- `npm run e2e-session -- <file>`: creates (or reuses) a passwordless E2E test user and writes a one-time sign-in URL for the app's `/auth/confirm` route. `npm run e2e-session -- --cleanup` deletes that user and its analyses.
+- **Test set** (`fixtures/transcripts/`): eight fictional conversations.
+  - A strong-intent call and a lukewarm one.
+  - A non-sales chat and a lost deal.
+  - A buying committee and a transcript without speaker labels.
+  - A prompt-injection attempt and an upsell with unanswered questions.
 
 ## Project structure
 
