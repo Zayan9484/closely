@@ -1,4 +1,4 @@
-/** Auth card: title, muted subtitle, form; an optional footer line sits below the card. */
+/** Auth form block: title, muted subtitle, form; an optional footer line sits below. */
 export function AuthCard({
   title,
   description,
@@ -12,11 +12,11 @@ export function AuthCard({
 }) {
   return (
     <>
-      <div className="rounded-card border bg-card p-6 sm:p-8">
-        <h1 className="text-title-sm text-foreground">{title}</h1>
-        {description && <p className="mt-1 text-body text-muted-foreground">{description}</p>}
-        <div className="mt-6">{children}</div>
+      <div>
+        <h1 className="text-title text-foreground">{title}</h1>
+        {description && <p className="mt-2 text-prose text-muted-foreground">{description}</p>}
       </div>
+      <div className="mt-8 rounded-card border bg-card p-6 shadow-card sm:p-7">{children}</div>
       {footer && <p className="mt-6 text-center text-body text-muted-foreground">{footer}</p>}
     </>
   );

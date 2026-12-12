@@ -1,45 +1,45 @@
-import { ClipboardPaste, FileSearch, Send } from "lucide-react";
+import { ClipboardPaste, ScanSearch, Send } from "lucide-react";
 
+import { IconTile } from "@/components/marketing/mock";
 import { SectionHeading } from "@/components/marketing/section-heading";
 
 const steps = [
   {
     icon: ClipboardPaste,
     title: "Paste a transcript",
-    body: "Drop in the text from any call recorder, meeting tool or notes. Speaker labels help, but aren't required.",
+    body: "From any call recorder, meeting tool or notes. Speaker labels help, but aren't required.",
   },
   {
-    icon: FileSearch,
-    title: "Get an evidence-backed report",
-    body: "Three AI analysts read the call in parallel: deal insights, a coaching scorecard, and sentiment, qualification and risks. Every finding is tied to the turns that support it.",
+    icon: ScanSearch,
+    title: "Specialist agents read the call",
+    body: "Five agents analyze signals, follow-up, coaching, dynamics and your domain in parallel. A lead strategist writes the brief.",
   },
   {
     icon: Send,
-    title: "Act while the deal is warm",
-    body: "Use the recommended next steps and a drafted follow-up email that references what the customer actually said.",
+    title: "Act on the report",
+    body: "Work the top three priorities and send a follow-up that references what the customer actually said.",
   },
 ];
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-20 border-t py-16 md:py-24">
-      <div className="mx-auto max-w-[1200px] px-5 lg:px-10">
+    <section id="how-it-works" className="scroll-mt-20 py-24 md:py-32">
+      <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
         <SectionHeading
           eyebrow="How it works"
-          title="From transcript to next step"
-          description="No integrations to configure. Start with the conversations you already have."
+          title="From transcript to next step in three moves"
+          description="No integrations to set up. Start with the conversations you already have."
         />
-        <ol className="mt-12 grid gap-8 md:grid-cols-3 md:gap-10">
+        <ol className="relative mt-16 grid gap-6 md:grid-cols-3">
+          <span className="absolute top-11 right-[16%] left-[16%] hidden border-t-2 border-dashed border-border-strong md:block" aria-hidden="true" />
           {steps.map((step, i) => (
-            <li key={step.title} className="border-t pt-5">
-              <div className="flex items-center justify-between">
-                <span className="flex size-9 items-center justify-center rounded-control border bg-card" aria-hidden="true">
-                  <step.icon className="size-4.5 text-foreground" />
-                </span>
-                <span className="text-mono-meta text-muted-foreground">0{i + 1}</span>
-              </div>
-              <h3 className="mt-4 text-subheading text-foreground">{step.title}</h3>
-              <p className="mt-1 text-body text-muted-foreground">{step.body}</p>
+            <li key={step.title} className="relative flex flex-col items-center rounded-card border bg-card px-6 pt-8 pb-7 text-center shadow-card">
+              <span className="absolute -top-3 rounded-full border bg-background px-2.5 py-0.5 text-mono-meta text-muted-foreground">
+                Step {i + 1}
+              </span>
+              <IconTile icon={step.icon} size="lg" className="ring-4 ring-background" />
+              <h3 className="mt-5 text-card-title text-foreground">{step.title}</h3>
+              <p className="mt-2 text-body text-muted-foreground">{step.body}</p>
             </li>
           ))}
         </ol>

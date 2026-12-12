@@ -1,5 +1,6 @@
 "use client";
 
+import { healthCopy } from "@/components/report/health-copy";
 import { useMemo, useState } from "react";
 import {
   Activity,
@@ -86,7 +87,7 @@ function useFindingProps() {
 
 /** A finding in its own card. */
 function FindingTile(props: React.ComponentProps<typeof FindingCard>) {
-  return <FindingCard {...props} className="rounded-card border bg-card p-5" />;
+  return <FindingCard {...props} className="rounded-card border bg-card shadow-card p-5" />;
 }
 
 function CountLink({ icon: Icon, label, count, detail, tab }: { icon: LucideIcon; label: string; count: number; detail?: string; tab: string }) {
@@ -113,11 +114,7 @@ const outcomeCopy = {
   negative: { label: "Negative", icon: TrendingDown, className: "bg-destructive-subtle text-destructive-text", context: "Set the deal back" },
 } as const;
 
-export const healthCopy = {
-  healthy: { label: "Healthy", className: "text-success" },
-  attention: { label: "Needs attention", className: "text-warning" },
-  at_risk: { label: "At risk", className: "text-destructive-text" },
-} as const;
+export { healthCopy };
 
 /** Everything the panels need, derived once in ReportView. */
 export type ReportData = {
@@ -149,7 +146,7 @@ export function OverviewPanel({ data }: { data: ReportData }) {
           <button
             type="button"
             onClick={() => openTab("qualification")}
-            className="flex min-w-0 items-center gap-4 rounded-card border bg-card p-5 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+            className="flex min-w-0 items-center gap-4 rounded-card border bg-card shadow-card p-5 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
           >
             <span className="relative shrink-0">
               <ScoreRing value={health.score} />
@@ -170,7 +167,7 @@ export function OverviewPanel({ data }: { data: ReportData }) {
           value={result.interest.score}
           suffix="/100"
           context={<InterestBadge score={result.interest.score} />}
-          iconClassName="text-chart-customer"
+          iconClassName="bg-brand-subtle text-brand-text"
         >
           <ScoreBar value={result.interest.score} label="Customer interest" className="bg-chart-customer" />
         </StatTile>
@@ -181,7 +178,7 @@ export function OverviewPanel({ data }: { data: ReportData }) {
             value={result.call_score.score}
             suffix="/100"
             context={callScoreLabel(result.call_score.score)}
-            iconClassName="text-chart-rep"
+            iconClassName="bg-violet-subtle text-violet"
           >
             <ScoreBar value={result.call_score.score} label="Call score" className="bg-chart-rep" />
           </StatTile>
@@ -397,7 +394,7 @@ export function InsightsPanel({ result }: { result: R }) {
               {result.customer_questions.map((q, i) => {
                 const st = questionStatus[q.status];
                 return (
-                  <article key={i} className="rounded-card border bg-card p-5">
+                  <article key={i} className="rounded-card border bg-card shadow-card p-5">
                     <header className="flex items-start justify-between gap-3">
                       <h4 className="text-subheading text-foreground">{q.question}</h4>
                       <Badge variant={st.variant}>
@@ -531,7 +528,7 @@ function Stakeholders({ people }: { people: NonNullable<R["stakeholders"]> }) {
           {[...customer, ...others].map((p, i) => {
             const initials = p.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
             return (
-              <article key={i} className="flex flex-col rounded-card border bg-card p-5">
+              <article key={i} className="flex flex-col rounded-card border bg-card shadow-card p-5">
                 <header className="flex items-start gap-3">
                   <span
                     className={cn(
@@ -628,7 +625,7 @@ export function QualificationPanel({ data, failed }: { data: ReportData; failed:
             const st = qualificationStatus[item.status];
             const Icon = qualificationCopy[k].icon;
             return (
-              <article key={k} className="flex flex-col rounded-card border bg-card p-5">
+              <article key={k} className="flex flex-col rounded-card border bg-card shadow-card p-5">
                 <header className="flex items-center justify-between gap-3">
                   <h4 className="flex items-center gap-2 text-subheading text-foreground">
                     <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -669,7 +666,7 @@ export function QualificationPanel({ data, failed }: { data: ReportData; failed:
         {risks.length ? (
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             {risks.map((r, i) => (
-              <article key={i} className="rounded-card border bg-card p-5">
+              <article key={i} className="rounded-card border bg-card shadow-card p-5">
                 <header className="flex items-start justify-between gap-3">
                   <h4 className="flex items-start gap-2 text-subheading text-foreground">
                     <AlertTriangle
