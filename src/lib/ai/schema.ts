@@ -36,20 +36,29 @@ const findingShape = {
     .enum(["stated", "inferred"])
     .describe("'stated' = the customer said it (needs ≥1 verbatim quote). 'inferred' = your interpretation."),
   confidence: z.enum(["high", "medium", "low"]),
-  evidence: z.array(EvidenceSchema).max(3),
+  evidence: z.array(EvidenceSchema),
 };
 
 export const FindingSchema = z.object(findingShape);
 
-const MAX_FINDINGS = 6;
+/**
+ * Array limits are enforced in code (capModelOutput), not in the JSON Schema:
+ * Gemini rejects schemas with maxItems on nested arrays ("too many states
+ * for serving").
+ */
+export const LIMITS = {
+  findings: 6,
+  evidencePerItem: 3,
+  repPerformance: 4,
+  nextSteps: 6,
+} as const;
 
 export const ModelOutputSchema = z.object({
   summary: text("2–3 factual sentences about what was discussed. No speculation."),
-  customer_needs: z.array(FindingSchema).max(MAX_FINDINGS),
-  pain_points: z.array(FindingSchema).max(MAX_FINDINGS),
+  customer_needs: z.array(FindingSchema),
+  pain_points: z.array(FindingSchema),
   buying_signals: z
-    .array(z.object({ ...findingShape, strength: z.enum(["strong", "moderate", "weak"]) }))
-    .max(MAX_FINDINGS),
+    .array(z.object({ ...findingShape, strength: z.enum(["strong", "moderate", "weak"]) })),
   objections: z
     .array(
       z.object({
@@ -57,29 +66,26 @@ export const ModelOutputSchema = z.object({
         status: z.enum(["resolved", "partially_resolved", "unresolved"]),
         suggested_response: text("How the rep could address it, grounded in what was said."),
       })
-    )
-    .max(MAX_FINDINGS),
+    ),
   missed_opportunities: z
-    .array(z.object({ ...findingShape, recommendation: text("A concrete action for the rep.") }))
-    .max(MAX_FINDINGS),
+    .array(z.object({ ...findingShape, recommendation: text("A concrete action for the rep.") })),
   competitor_mentions: z
     .array(
       z.object({
         competitor: text("Competitor name exactly as mentioned."),
         context: text("What was said about them, in one sentence."),
         sentiment: z.enum(["positive", "neutral", "negative"]).describe("The customer's sentiment toward them."),
-        evidence: z.array(EvidenceSchema).max(3),
+        evidence: z.array(EvidenceSchema),
       })
-    )
-    .max(MAX_FINDINGS),
+    ),
   interest: z.object({
     score: z.number().int().min(0).max(100).describe("Customer interest 0–100."),
     rationale: text("Why this score, referring to the conversation."),
-    evidence: z.array(EvidenceSchema).max(3),
+    evidence: z.array(EvidenceSchema),
   }),
   rep_performance: z.object({
-    strengths: z.array(FindingSchema).max(4),
-    improvements: z.array(FindingSchema).max(4),
+    strengths: z.array(FindingSchema),
+    improvements: z.array(FindingSchema),
   }),
   next_steps: z
     .array(
@@ -89,8 +95,7 @@ export const ModelOutputSchema = z.object({
         timing: text("Only if a timeframe was actually discussed.").optional(),
         rationale: text("Why, tied to the conversation."),
       })
-    )
-    .max(6),
+    ),
   follow_up_email: z.object({
     subject: text("Email subject line."),
     body: text("Plain-text email body. Only reference things actually discussed."),
@@ -129,6 +134,27 @@ export const AnalysisResultSchema = ModelOutputSchema.extend({
 
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 
+/** Applies LIMITS to a parsed model output (keeps the first N items of each list). */
+export function capModelOutput(o: ModelOutput): ModelOutput {
+  const ev = <T extends { evidence: Evidence[] }>(x: T): T => ({ ...x, evidence: x.evidence.slice(0, LIMITS.evidencePerItem) });
+  const list = <T extends { evidence: Evidence[] }>(xs: T[], n: number = LIMITS.findings) => xs.slice(0, n).map(ev);
+  return {
+    ...o,
+    customer_needs: list(o.customer_needs),
+    pain_points: list(o.pain_points),
+    buying_signals: list(o.buying_signals),
+    objections: list(o.objections),
+    missed_opportunities: list(o.missed_opportunities),
+    competitor_mentions: list(o.competitor_mentions),
+    interest: ev(o.interest),
+    rep_performance: {
+      strengths: list(o.rep_performance.strengths, LIMITS.repPerformance),
+      improvements: list(o.rep_performance.improvements, LIMITS.repPerformance),
+    },
+    next_steps: o.next_steps.slice(0, LIMITS.nextSteps),
+  };
+}
+
 /** Interest level is derived from the score in code, never taken from the model. */
 export function withDerivedLevel(interest: ModelOutput["interest"]): AnalysisResult["interest"] {
   return { ...interest, level: interestLevel(interest.score) };
@@ -137,7 +163,10 @@ export function withDerivedLevel(interest: ModelOutput["interest"]): AnalysisRes
 // ---------------------------------------------------------------------------
 // JSON Schema for Gemini structured output
 
-/** Keywords Gemini's structured output supports; everything else is stripped. */
+/**
+ * Keywords we send to Gemini's structured output; everything else is
+ * stripped. minItems/maxItems are deliberately excluded (see LIMITS).
+ */
 const SUPPORTED_KEYWORDS = new Set([
   "type",
   "description",
@@ -145,8 +174,6 @@ const SUPPORTED_KEYWORDS = new Set([
   "enum",
   "items",
   "prefixItems",
-  "minItems",
-  "maxItems",
   "minimum",
   "maximum",
   "anyOf",

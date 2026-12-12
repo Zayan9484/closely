@@ -38,6 +38,7 @@ Without any environment variables the app runs in **preview mode** with sample d
 npm test           # unit tests (node:test, no extra framework)
 npm run fixtures   # run the AI pipeline on fixtures/transcripts (needs GEMINI_* in .env.local)
 npm run check:rls  # verify Row Level Security with two test accounts (see scripts/check-rls.ts)
+npm run diagnose:gemini  # check the Gemini key/model: minimal calls, models list (never prints the key)
 ```
 
 ## Preview vs real mode
@@ -53,7 +54,8 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Same page: publishable key (`sb_publishable_…`) or the legacy `anon` key | Public (RLS protects data) |
 | `SUPABASE_SECRET_KEY` | Same page: secret key (`sb_secret_…`) or the legacy `service_role` key | **Server only.** Used only to write analyses |
 | `GEMINI_API_KEY` | Google AI Studio → API keys | **Server only** |
-| `GEMINI_MODEL` | A current Gemini model ID you choose (e.g. a Flash model). No hard-coded default | Server only |
+| `GEMINI_MODEL` | A current Gemini model ID you choose (e.g. a Flash model), value only: `GEMINI_MODEL=gemini-3.5-flash`. No hard-coded default | Server only |
+| `GEMINI_THINKING_LEVEL` | Optional: `minimal`, `low`, `medium`, `high` or `xhigh`. Lower is faster; analyses must finish in about 55s. Unset uses the model's default | Server only |
 
 Without `GEMINI_API_KEY`, `GEMINI_MODEL` or `SUPABASE_SECRET_KEY`, real mode still works for sign-in and history, and "Analyze" returns "Analysis isn't configured on this server yet. No credit was used."
 
@@ -95,7 +97,9 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 1. **Preprocess** (`preprocess.ts`): normalize the text, split it into turns, detect `Speaker:` labels, assign stable IDs `T1…Tn`. The model sees `[T12] Customer: …`. The same function runs when a report is displayed, so turn IDs always match.
 2. **Schema** (`schema.ts`): one zod schema is the source of truth. It's converted to JSON Schema (unsupported keywords stripped) for Gemini structured output. `PROMPT_VERSION` is stored with every analysis.
 3. **Prompt** (`prompt.ts`): the transcript and deal context are marked as untrusted data; empty sections are valid answers; nothing may be invented.
-4. **Gemini** (`gemini.ts`): `@google/genai` Interactions API with `response_format` (JSON Schema), `store: false`, and a 55-second budget shared by the call and one retry on schema failure. `GEMINI_MODEL` comes from env.
+4. **Gemini** (`gemini.ts`): `@google/genai` Interactions API with `response_format` (JSON Schema), `store: false`, optional `thinking_level` from `GEMINI_THINKING_LEVEL`, and a 55-second budget shared by the call and one retry on schema failure. The deadline is enforced in our code, because the SDK doesn't reliably cancel in-flight requests. Array length limits are applied in code, not in the schema: Gemini rejects schemas with `maxItems` on nested arrays ("too many states for serving"). `GEMINI_MODEL` comes from env.
+   
+   On failure the server logs one sanitized line, e.g. `[analysis <id>] failed code=provider http=404 provider_code=NotFoundError reason="…" model=…`, never including the transcript, model output or API key.
 5. **Evidence verification** (`verify.ts`, deterministic, unit-tested): every quote must be a normalized substring of the turn it cites; otherwise the transcript is searched and the turn ID corrected; otherwise the quote is dropped. "Stated" findings left without a verified quote become "Inferred" with low confidence; competitor mentions without one are dropped. Interest level is derived from the score in code. Counts are stored in `result.meta`.
 
 **Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → pipeline → update row (`completed` or `failed` with a sanitized message). Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.

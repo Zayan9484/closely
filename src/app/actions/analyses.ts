@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { runAnalysis } from "@/lib/ai/analyze";
-import { AnalysisError, getGeminiConfig } from "@/lib/ai/gemini";
+import { AnalysisError, geminiConfigProblem, getGeminiConfig, scrubForLog } from "@/lib/ai/gemini";
 import { PROMPT_VERSION } from "@/lib/ai/schema";
 import { getAuthUser } from "@/lib/auth";
 import { formatDate, formatShortDate } from "@/lib/dates";
@@ -98,6 +98,9 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
   const input = parsed.data;
 
   if (!getGeminiConfig() || !process.env.SUPABASE_SECRET_KEY) {
+    console.error(
+      `[analysis] not configured: ${geminiConfigProblem() ?? (process.env.SUPABASE_SECRET_KEY ? "unknown" : "SUPABASE_SECRET_KEY is not set")}`
+    );
     return {
       status: "error",
       code: "not_configured",
@@ -175,8 +178,13 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
     if (updateError) throw new Error("update failed");
   } catch (err) {
     const message = failureMessage(err);
-    // Log the category only: never transcript text or model output.
-    console.error(`[analysis ${id}] failed: ${err instanceof AnalysisError ? err.code : "internal"}`);
+    // Sanitized: error category + provider status/code + scrubbed reason.
+    // Never transcript text, model output or the API key.
+    console.error(
+      err instanceof AnalysisError
+        ? `[analysis ${id}] failed code=${err.code} ${err.diagnostic}`
+        : `[analysis ${id}] failed code=internal error=${(err as Error)?.name ?? "unknown"} reason="${scrubForLog((err as Error)?.message ?? "")}"`
+    );
     await admin
       .from("analyses")
       .update({ status: "failed", error_message: `${message} No credit was used.`, completed_at: new Date().toISOString() })

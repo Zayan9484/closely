@@ -3,21 +3,27 @@
 // the database, and no transcript text or model output is printed.
 //
 //   npm run fixtures            (reads GEMINI_API_KEY and GEMINI_MODEL from .env.local)
+//   npm run fixtures -- 01      (only fixtures whose file name contains "01")
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runAnalysis } from "@/lib/ai/analyze";
-import { getGeminiConfig } from "@/lib/ai/gemini";
+import { geminiConfigProblem } from "@/lib/ai/gemini";
 
 const dir = join(import.meta.dirname, "..", "fixtures", "transcripts");
 
 async function main() {
-  if (!getGeminiConfig()) {
-    console.error("Set GEMINI_API_KEY and GEMINI_MODEL in .env.local first.");
+  const problem = geminiConfigProblem();
+  if (problem) {
+    console.error(`Gemini isn't configured: ${problem}. Check .env.local.`);
     process.exit(1);
   }
 
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".txt")).sort()) {
+  const filter = process.argv[2];
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".txt") && (!filter || f.includes(filter)))
+    .sort();
+  for (const file of files) {
     const transcript = readFileSync(join(dir, file), "utf8");
     const started = Date.now();
     process.stdout.write(`\n${file}\n`);
@@ -55,8 +61,10 @@ async function main() {
         console.log(`  competitors named: ${result.competitor_mentions.map((c) => c.competitor).join(", ")}`);
       }
     } catch (err) {
-      const code = (err as { code?: string }).code ?? "internal";
-      console.log(`  status: failed (${code}) after ${((Date.now() - started) / 1000).toFixed(1)}s`);
+      const e = err as { code?: string; diagnostic?: string };
+      console.log(`  status: failed (${e.code ?? "internal"}) after ${((Date.now() - started) / 1000).toFixed(1)}s`);
+      if (e.diagnostic) console.log(`  detail: ${e.diagnostic}`);
+      process.exitCode = 1;
     }
   }
 }

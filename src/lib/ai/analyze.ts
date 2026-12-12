@@ -3,7 +3,7 @@ import "server-only";
 import { AnalysisError, GEMINI_TIMEOUT_MS, generateStructured } from "@/lib/ai/gemini";
 import { preprocessTranscript } from "@/lib/ai/preprocess";
 import { buildUserInput, SYSTEM_PROMPT } from "@/lib/ai/prompt";
-import { ModelOutputSchema, modelOutputJsonSchema, type AnalysisResult } from "@/lib/ai/schema";
+import { capModelOutput, ModelOutputSchema, modelOutputJsonSchema, type AnalysisResult, type ModelOutput } from "@/lib/ai/schema";
 import { countBuyingSignals, verifyAnalysis } from "@/lib/ai/verify";
 
 export type AnalysisInput = {
@@ -23,15 +23,18 @@ export type AnalysisOutcome = {
 /** Only start a second attempt if at least this much of the budget is left. */
 const MIN_RETRY_BUDGET_MS = 20_000;
 
-function parseModelJson(text: string) {
+/** Parses and validates model JSON. On failure, returns a log-safe reason (paths only, no content). */
+function parseModelJson(text: string): { ok: true; data: ModelOutput } | { ok: false; reason: string } {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return null;
+    return { ok: false, reason: "json_parse_failed" };
   }
   const parsed = ModelOutputSchema.safeParse(json);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return { ok: true, data: capModelOutput(parsed.data) };
+  const paths = [...new Set(parsed.error.issues.map((i) => i.path.join(".") || "(root)"))].slice(0, 5);
+  return { ok: false, reason: `schema_mismatch at ${paths.join(", ")}` };
 }
 
 /**
@@ -50,6 +53,7 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutcome
   });
   const schema = modelOutputJsonSchema();
 
+  const failures: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     const remaining = deadline - Date.now();
     if (attempt > 1 && remaining < MIN_RETRY_BUDGET_MS) break;
@@ -61,10 +65,13 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutcome
       signal: AbortSignal.timeout(Math.max(remaining, 1)),
     });
 
-    const output = parseModelJson(text);
-    if (!output) continue; // schema failure: retry once
+    const parsed = parseModelJson(text);
+    if (!parsed.ok) {
+      failures.push(`attempt ${attempt}: ${parsed.reason}`);
+      continue; // schema failure: retry once
+    }
 
-    const result = verifyAnalysis(output, pre.turns, { model, speakerLabelsDetected: pre.speakerLabelsDetected });
+    const result = verifyAnalysis(parsed.data, pre.turns, { model, speakerLabelsDetected: pre.speakerLabelsDetected });
     return {
       result,
       interestScore: result.interest.score,
@@ -73,5 +80,9 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutcome
     };
   }
 
-  throw new AnalysisError("invalid_output", "The model's response didn't match the expected format.");
+  throw new AnalysisError(
+    "invalid_output",
+    "The model's response didn't match the expected format.",
+    failures.join("; ") || "retry budget exhausted"
+  );
 }
