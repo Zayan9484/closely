@@ -107,8 +107,9 @@ export async function signUp(_prev: AuthActionState, formData: FormData): Promis
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.name },
-      // Becomes {{ .RedirectTo }} in the confirmation email template.
-      emailRedirectTo: `${getSiteUrl()}/dashboard`,
+      // With Supabase's default template, the email link sends the user here
+      // with ?code=… (PKCE); /auth/confirm exchanges it for a session.
+      emailRedirectTo: `${getSiteUrl()}/auth/confirm?next=/dashboard`,
     },
   });
   if (error && error.code !== "user_already_exists") {
@@ -128,7 +129,7 @@ export async function requestPasswordReset(_prev: AuthActionState, formData: For
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${getSiteUrl()}/reset-password`,
+    redirectTo: `${getSiteUrl()}/auth/confirm?next=/reset-password`,
   });
   if (error && (error.status === 429 || error.code?.startsWith("over_"))) {
     return { status: "error", message: authMessage(error) };
@@ -173,11 +174,13 @@ export async function resendLink(_prev: AuthActionState, formData: FormData): Pr
   const supabase = await createClient();
   const { error } =
     parsed.data.type === "recovery"
-      ? await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: `${getSiteUrl()}/reset-password` })
+      ? await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+          redirectTo: `${getSiteUrl()}/auth/confirm?next=/reset-password`,
+        })
       : await supabase.auth.resend({
           type: "signup",
           email: parsed.data.email,
-          options: { emailRedirectTo: `${getSiteUrl()}/dashboard` },
+          options: { emailRedirectTo: `${getSiteUrl()}/auth/confirm?next=/dashboard` },
         });
   if (error && (error.status === 429 || error.code?.startsWith("over_"))) {
     return { status: "error", message: authMessage(error) };

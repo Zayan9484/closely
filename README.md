@@ -69,14 +69,14 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 4. **Auth → Sign In / Providers → Email:** keep *Confirm email* on.
 5. **Auth → URL Configuration:**
    - *Site URL*: `http://localhost:3000` for a development project; your production domain (e.g. `https://callproof.vercel.app`) for production.
-   - *Redirect URLs*: add `http://localhost:3000/**`, `https://<your-production-domain>/**`, and for Vercel preview deployments `https://*-<your-vercel-team>.vercel.app/**`.
-6. **Auth → Email Templates** (links use the SSR token-hash flow handled by `/auth/confirm`):
-   - *Confirm signup*: set the link to
-     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}`
-   - *Reset password*: set the link to
-     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next={{ .RedirectTo }}`
+   - *Redirect URLs*: add `http://localhost:3000/**`, `https://<your-production-domain>/**`, and for Vercel preview deployments `https://*-<your-vercel-team>.vercel.app/**`. These must cover `/auth/confirm`, or Supabase falls back to the Site URL and the email link won't sign the user in.
+6. **Auth → Email Templates: no changes needed.** The default templates (which use `{{ .ConfirmationURL }}`) work as-is. The app asks Supabase to send users back to `/auth/confirm?next=/dashboard` after sign-up and `/auth/confirm?next=/reset-password` after a reset request; Supabase adds a `?code=…` that `/auth/confirm` exchanges for a session (PKCE). Open the email link in the same browser you used to sign up or request the reset. Recovery sessions always land on `/reset-password`.
    
-   For example, in the template body: `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}">Confirm your email</a>`. The app only accepts `next` values on its own origin; recovery links always land on `/reset-password`.
+   *Optional, later:* Supabase only allows editing email templates once custom SMTP is configured. If you then want links that don't depend on the browser (the token-hash flow), set:
+   - *Confirm signup*: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/dashboard`
+   - *Reset password*: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
+   
+   `/auth/confirm` handles both formats. It only accepts `next` values on the app's own origin.
 7. **Restart** `npm run dev`. The preview badge disappears and the auth screens talk to Supabase.
 
 > **Email sending:** Supabase's built-in email sender is heavily rate-limited and meant for testing only. Configure custom SMTP (Auth → SMTP Settings) before launch.
