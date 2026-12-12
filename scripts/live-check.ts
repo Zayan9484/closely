@@ -225,6 +225,22 @@ async function checkQuota() {
 
     const after = await rowsFor(userId);
     result("no 4th row was created", after.length === 3, `${after.length} rows`);
+
+    // Credits survive deletion: record the 3 as consumed, delete them, and the limit still holds.
+    const { error: ledgerError } = await admin()
+      .from("usage_events")
+      .insert(created.map((id) => ({ user_id: userId, analysis_id: id, created_at: now })));
+    result("recorded usage events for the 3 analyses", !ledgerError, ledgerError?.code ?? "");
+    await deleteRows(created);
+    result("the 3 analyses were deleted", (await rowsFor(userId)).length === 0);
+    const formAfterDelete = await page("/analyses/new", cookie);
+    result(
+      "deleting analyses doesn't restore credits (limit still shown)",
+      formAfterDelete.html.includes("of 3 free analyses this month") && !formAfterDelete.html.includes('name="transcript"')
+    );
+    const directAfterDelete = await callCreateAnalysis(cookie, { title: "C6 after delete", prospectCompany: "", dealContext: "", transcript });
+    result("direct call after deleting is still refused", /"code":"quota"/.test(directAfterDelete.text) && !directAfterDelete.redirect);
+    result("no row was created after deleting", (await rowsFor(userId)).length === 0);
   } finally {
     const all = (await rowsFor(userId)).map((r) => r.id);
     await deleteRows(all);
@@ -292,6 +308,10 @@ async function checkAnalyze() {
     const row = rows[0];
     const seconds = Math.round((Date.now() - started) / 1000);
     result("one row recorded and completed", rows.length === 1 && row?.status === "completed", `${row?.status ?? "none"} after ${seconds}s`);
+    if (row?.status === "completed") {
+      const { data: events } = await admin().from("usage_events").select("analysis_id").eq("analysis_id", row.id);
+      result("completion recorded one usage event", events?.length === 1, `${events?.length ?? 0} events`);
+    }
     result("row has an interest score", typeof row?.interest_score === "number", String(row?.interest_score));
     if (!row || row.status !== "completed") return;
 
