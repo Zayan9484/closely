@@ -269,8 +269,86 @@
             }
           ]
         }
+      ],
+      "stakeholders": [
+        {
+          "name": "Marcus",
+          "title": "IT lead at Kestrel Freight",
+          "side": "customer",
+          "buying_role": "champion",
+          "stance": "supportive",
+          "present": true,
+          "evidence": [
+            {
+              "turn_id": "T22",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "Routing and the database off that old host before September, and something I can show the insurer."
+            }
+          ]
+        },
+        {
+          "name": "Dana Ortiz",
+          "title": "CFO",
+          "side": "customer",
+          "buying_role": "decision_maker",
+          "stance": "unknown",
+          "present": false,
+          "evidence": [
+            {
+              "turn_id": "T10",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "Our CFO, Dana Ortiz, signs off on anything over twenty thousand."
+            }
+          ]
+        },
+        {
+          "name": "Leo",
+          "title": "Manages the ERP",
+          "side": "customer",
+          "buying_role": "evaluator",
+          "stance": "unknown",
+          "present": false,
+          "evidence": [
+            {
+              "turn_id": "T24",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "That's Leo on my team."
+            }
+          ]
+        },
+        {
+          "name": "Operations director",
+          "title": "Operations director",
+          "side": "customer",
+          "buying_role": "influencer",
+          "stance": "skeptical",
+          "present": false,
+          "evidence": [
+            {
+              "turn_id": "T4",
+              "speaker": "Marcus (Kestrel Freight)",
+              "quote": "My operations director still brings it up."
+            }
+          ]
+        },
+        {
+          "name": "Priya",
+          "title": "Altitude Cloud",
+          "side": "seller",
+          "buying_role": "unknown",
+          "stance": "supportive",
+          "present": true,
+          "evidence": [
+            {
+              "turn_id": "T23",
+              "speaker": "Priya (Altitude Cloud)",
+              "quote": "Next step on my side would be a technical assessment of the fourteen VMs."
+            }
+          ]
+        }
       ]
-    }
+    },
+    "customer_questions": []
   },
   "security-readiness-call": {
     "speakers": [
@@ -544,8 +622,108 @@
             }
           ]
         }
+      ],
+      "stakeholders": [
+        {
+          "name": "Aisha",
+          "title": "Ledgerline",
+          "side": "customer",
+          "buying_role": "champion",
+          "stance": "supportive",
+          "present": true,
+          "evidence": [
+            {
+              "turn_id": "T22",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "That might actually solve the problem of my engineer being stretched thin."
+            }
+          ]
+        },
+        {
+          "name": "Daniel",
+          "title": "CEO",
+          "side": "customer",
+          "buying_role": "decision_maker",
+          "stance": "supportive",
+          "present": false,
+          "evidence": [
+            {
+              "turn_id": "T20",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "Our CEO, Daniel. He's on board in principle."
+            }
+          ]
+        },
+        {
+          "name": "Part-time security engineer",
+          "title": "Engineer, about 20% on security",
+          "side": "customer",
+          "buying_role": "end_user",
+          "stance": "unknown",
+          "present": false,
+          "evidence": [
+            {
+              "turn_id": "T8",
+              "speaker": "Aisha (Ledgerline)",
+              "quote": "one of whom spends maybe twenty percent of her time on security"
+            }
+          ]
+        },
+        {
+          "name": "Tom",
+          "title": "Ironleaf",
+          "side": "seller",
+          "buying_role": "unknown",
+          "stance": "supportive",
+          "present": true,
+          "evidence": [
+            {
+              "turn_id": "T21",
+              "speaker": "Tom (Ironleaf)",
+              "quote": "We also offer a fractional security lead arrangement"
+            }
+          ]
+        }
       ]
-    }
+    },
+    "customer_questions": [
+      {
+        "question": "How much smaller would a focused pen test be?",
+        "status": "partially_answered",
+        "answer_summary": "Tom deferred a number until the test is scoped; a range is still owed.",
+        "evidence": [
+          {
+            "turn_id": "T14",
+            "speaker": "Aisha (Ledgerline)",
+            "quote": "How much smaller?"
+          }
+        ]
+      },
+      {
+        "question": "Can you send details on the fractional security lead too?",
+        "status": "answered",
+        "answer_summary": "Tom agreed to send details.",
+        "evidence": [
+          {
+            "turn_id": "T22",
+            "speaker": "Aisha (Ledgerline)",
+            "quote": "Can you send details on that too?"
+          }
+        ]
+      },
+      {
+        "question": "Can we get a proposal before the Vantix demo on Thursday?",
+        "status": "answered",
+        "answer_summary": "Tom will aim to send it on Wednesday.",
+        "evidence": [
+          {
+            "turn_id": "T24",
+            "speaker": "Aisha (Ledgerline)",
+            "quote": "Can you get us a proposal before our Vantix demo on Thursday?"
+          }
+        ]
+      }
+    ]
   },
   "agency-website-retainer": {
     "speakers": [
@@ -809,7 +987,83 @@
           "mitigation": "Agree phase one success measures that make phase two the natural follow-on.",
           "evidence": []
         }
+      ],
+      "stakeholders": [
+        {
+          "name": "Gareth",
+          "title": "Halvorsen Pumps",
+          "side": "customer",
+          "buying_role": "champion",
+          "stance": "supportive",
+          "present": true,
+          "evidence": [
+            {
+              "turn_id": "T12",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "That would be easier to get approved."
+            }
+          ]
+        },
+        {
+          "name": "Ines",
+          "title": "Sales director",
+          "side": "customer",
+          "buying_role": "decision_maker",
+          "stance": "supportive",
+          "present": false,
+          "evidence": [
+            {
+              "turn_id": "T14",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Our sales director, Ines, has to agree."
+            }
+          ]
+        },
+        {
+          "name": "Finance team",
+          "title": "Finance",
+          "side": "customer",
+          "buying_role": "influencer",
+          "stance": "neutral",
+          "present": false,
+          "evidence": [
+            {
+              "turn_id": "T12",
+              "speaker": "Gareth (Halvorsen)",
+              "quote": "Our finance team prefers smaller, separate purchase orders anyway."
+            }
+          ]
+        },
+        {
+          "name": "Elena",
+          "title": "Brightloom",
+          "side": "seller",
+          "buying_role": "unknown",
+          "stance": "supportive",
+          "present": true,
+          "evidence": [
+            {
+              "turn_id": "T19",
+              "speaker": "Elena (Brightloom)",
+              "quote": "I'll send a revised proposal by Friday with phase one under your budget."
+            }
+          ]
+        }
       ]
-    }
+    },
+    "customer_questions": [
+      {
+        "question": "Can you split the proposal into two phases?",
+        "status": "answered",
+        "answer_summary": "Elena will send a revised two-phase proposal by Friday, with phase one under budget.",
+        "evidence": [
+          {
+            "turn_id": "T18",
+            "speaker": "Gareth (Halvorsen)",
+            "quote": "And can you split the proposal into two phases?"
+          }
+        ]
+      }
+    ]
   }
 }

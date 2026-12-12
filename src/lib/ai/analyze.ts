@@ -2,7 +2,7 @@ import "server-only";
 
 import type { z } from "zod";
 
-import { AnalysisError, GEMINI_TIMEOUT_MS, generateStructured } from "@/lib/ai/gemini";
+import { ANALYSIS_TIMEOUT_MS, AnalysisError, generateStructured, type AgentName } from "@/lib/ai/claude";
 import { computeMetrics } from "@/lib/ai/metrics";
 import { preprocessTranscript } from "@/lib/ai/preprocess";
 import { buildUserInput, COACH_PROMPT, DEAL_ANALYST_PROMPT, DYNAMICS_PROMPT } from "@/lib/ai/prompt";
@@ -13,7 +13,6 @@ import {
   CoachAgentSchema,
   DealAgentSchema,
   DynamicsAgentSchema,
-  toGeminiJsonSchema,
   type AnalysisResult,
   type CoachAgentOutput,
   type DealAgentOutput,
@@ -36,10 +35,10 @@ export type AnalysisOutcome = {
 };
 
 /** Only start a second attempt if at least this much of the budget is left. */
-const MIN_RETRY_BUDGET_MS = 20_000;
+const MIN_RETRY_BUDGET_MS = 40_000;
 
 type AgentSpec<T> = {
-  name: "deal" | "coach" | "dynamics";
+  name: AgentName;
   system: string;
   schema: z.ZodType<T>;
   cap: (data: T) => T;
@@ -64,37 +63,22 @@ const DYNAMICS_AGENT: AgentSpec<DynamicsAgentOutput> = {
   cap: capDynamicsOutput,
 };
 
-/** Parses and validates model JSON. On failure, returns a log-safe reason (paths only, no content). */
-function parseJson<T>(text: string, schema: z.ZodType<T>): { ok: true; data: T } | { ok: false; reason: string } {
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return { ok: false, reason: "json_parse_failed" };
-  }
-  const parsed = schema.safeParse(json);
-  if (parsed.success) return { ok: true, data: parsed.data };
-  const paths = [...new Set(parsed.error.issues.map((i) => i.path.join(".") || "(root)"))].slice(0, 5);
-  return { ok: false, reason: `schema_mismatch at ${paths.join(", ")}` };
-}
-
-/** One agent: Gemini structured output → schema validation, with one retry on a format failure. */
+/** One agent: Claude structured output (schema-validated by the SDK), with one retry on a format failure. */
 async function runAgent<T>(spec: AgentSpec<T>, input: string, deadline: number): Promise<{ data: T; model: string }> {
-  const schema = toGeminiJsonSchema(spec.schema);
   const failures: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const remaining = deadline - Date.now();
-    if (attempt > 1 && remaining < MIN_RETRY_BUDGET_MS) break;
-
-    const { text, model } = await generateStructured({
-      system: spec.system,
-      input,
-      schema,
-      signal: AbortSignal.timeout(Math.max(remaining, 1)),
-    });
-    const parsed = parseJson(text, spec.schema);
-    if (parsed.ok) return { data: spec.cap(parsed.data), model };
-    failures.push(`attempt ${attempt}: ${parsed.reason}`);
+    if (attempt > 1 && deadline - Date.now() < MIN_RETRY_BUDGET_MS) break;
+    try {
+      const { data, model } = await generateStructured({ agent: spec.name, system: spec.system, input, schema: spec.schema, deadline });
+      return { data: spec.cap(data), model };
+    } catch (err) {
+      // Only a malformed output is worth a second attempt; transport retries happen inside the SDK.
+      if (err instanceof AnalysisError && err.code === "invalid_output") {
+        failures.push(`attempt ${attempt}: ${err.diagnostic}`);
+        continue;
+      }
+      throw err;
+    }
   }
   throw new AnalysisError(
     "invalid_output",
@@ -118,7 +102,7 @@ function logOptionalFailure(name: string, reason: unknown) {
  * unavailable and the rest of the report is still delivered.
  */
 export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutcome> {
-  const deadline = Date.now() + GEMINI_TIMEOUT_MS;
+  const deadline = Date.now() + ANALYSIS_TIMEOUT_MS;
   const pre = preprocessTranscript(input.transcript);
   const userInput = buildUserInput({
     numberedTranscript: pre.numbered,
@@ -141,7 +125,7 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutcome
   if (coach.status === "rejected") logOptionalFailure("coach", coach.reason);
   if (dynamics.status === "rejected") logOptionalFailure("dynamics", dynamics.reason);
 
-  const { speakers, ...dealOutput } = deal.value.data;
+  const { speakers, customer_questions, ...dealOutput } = deal.value.data;
   const coachOutput = coach.status === "fulfilled" ? coach.value.data : null;
   const dynamicsOutput = dynamics.status === "fulfilled" ? dynamics.value.data : null;
 
@@ -155,6 +139,7 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutcome
     { model: deal.value.model, speakerLabelsDetected: pre.speakerLabelsDetected },
     {
       speakers,
+      customer_questions,
       coach: coachOutput,
       dynamics: dynamicsOutput,
       metrics: computeMetrics(pre.turns, speakers, pre.speakerLabelsDetected),

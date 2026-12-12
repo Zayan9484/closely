@@ -3,21 +3,21 @@
 // real pipeline on the fictional sample transcripts in src/lib/samples.ts.
 // Only verified output is kept (quotes corrected to the turns they come from).
 //
-//   npm run preview-agents -- <sample-id>     (one sample per run: each run makes 3 Gemini calls)
+//   npm run preview-agents -- <sample-id>     (one sample per run: each run makes 3 Claude calls)
 //
 // Writes src/lib/data/preview-agents.json. Prints counts only.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runAnalysis } from "@/lib/ai/analyze";
-import { geminiConfigProblem } from "@/lib/ai/gemini";
+import { claudeConfigProblem } from "@/lib/ai/claude";
 import { getSampleConversation } from "@/lib/samples";
 
 const out = join(import.meta.dirname, "..", "src", "lib", "data", "preview-agents.json");
 
 async function main() {
-  const problem = geminiConfigProblem();
-  if (problem) throw new Error(`Gemini isn't configured: ${problem}.`);
+  const problem = claudeConfigProblem();
+  if (problem) throw new Error(`Claude isn't configured: ${problem}.`);
   const id = process.argv[2];
   const sample = id ? getSampleConversation(id) : undefined;
   if (!sample) throw new Error("Usage: npm run preview-agents -- <sample-id>");

@@ -1,21 +1,21 @@
-// Runs the analysis pipeline (preprocess → Gemini → verification) on the
+// Runs the analysis pipeline (preprocess → Claude agents → verification) on the
 // fixture transcripts and prints verification stats. Nothing is written to
 // the database, and no transcript text or model output is printed.
 //
-//   npm run fixtures            (reads GEMINI_API_KEY and GEMINI_MODEL from .env.local)
+//   npm run fixtures            (reads ANTHROPIC_API_KEY and optional CLAUDE_* settings from .env.local)
 //   npm run fixtures -- 01      (only fixtures whose file name contains "01")
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runAnalysis } from "@/lib/ai/analyze";
-import { geminiConfigProblem } from "@/lib/ai/gemini";
+import { claudeConfigProblem } from "@/lib/ai/claude";
 
 const dir = join(import.meta.dirname, "..", "fixtures", "transcripts");
 
 async function main() {
-  const problem = geminiConfigProblem();
+  const problem = claudeConfigProblem();
   if (problem) {
-    console.error(`Gemini isn't configured: ${problem}. Check .env.local.`);
+    console.error(`Claude isn't configured: ${problem}. Check .env.local.`);
     process.exit(1);
   }
 

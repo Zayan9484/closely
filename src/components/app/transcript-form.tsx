@@ -248,7 +248,7 @@ export function TranscriptForm({
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-meta text-muted-foreground tabular" aria-live="polite">
             {pending
-              ? "This usually takes 15–40 seconds."
+              ? "Three AI analysts are reading the call. This can take up to two minutes."
               : `${remaining} ${remaining === 1 ? "analysis" : "analyses"} left this month · uses 1`}
           </p>
           <Button type="submit" size="lg" loading={pending}>

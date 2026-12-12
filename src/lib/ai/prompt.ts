@@ -3,7 +3,7 @@ import { PROMPT_VERSION, QUOTE_MAX_CHARS } from "@/lib/ai/schema";
 export { PROMPT_VERSION };
 
 /**
- * System prompts for prompt version 2026-12-v2: three agents that read the
+ * System prompts for prompt version 2026-12-v3: three agents that read the
  * same numbered transcript in parallel. Change PROMPT_VERSION in schema.ts
  * whenever any of this text changes, so stored results can be traced.
  */
@@ -54,6 +54,7 @@ SECTIONS
   - 20–39: polite, little real intent.
   - 0–19: no interest, or not a sales conversation.
   Give the rationale and quotes that support the score.
+- customer_questions: questions the customer asked, in the order asked (up to 8; skip pleasantries and "can you hear me?"). Quote the question verbatim from the customer's turn as evidence. status: "answered" if the seller gave a real answer in the call, "partially_answered" if the answer was vague or deferred, "unanswered" if it was not addressed. answer_summary says how it was answered, or what the seller still owes.
 - next_steps: concrete actions agreed or clearly needed. owner is who must act. timing only if a timeframe was actually discussed.
 - follow_up_email: a concise recap email from the seller to the customer. Reference only what was discussed; no invented commitments, prices, dates or attachments. Plain text with short paragraphs.
 - data_quality: transcript_quality "good", "partial" (incomplete, one-sided, missing context) or "poor" (garbled, not a sales conversation, too short). Explain problems in notes; empty notes if none.`;
@@ -96,6 +97,9 @@ KEY MOMENTS
 
 QUALIFICATION (BANT)
 - budget, authority, need, timeline: "confirmed" only if the customer stated it clearly; "partial" if hinted or incomplete; "unknown" if not covered. Quote evidence for confirmed and partial. next_question is one question that would confirm or uncover it.
+
+STAKEHOLDERS
+- Up to 8 people involved in, or mentioned as part of, the buying decision: those who spoke and those only named (e.g. "our CFO, Dana"). Customer side first. Use the name as given; if only a role was given, use the role as the name. buying_role reflects what the conversation shows ("unknown" if it doesn't): decision_maker signs off, champion actively pushes for this purchase, influencer shapes the decision, evaluator assesses options, blocker opposes it, end_user will use the service. stance is their attitude toward this purchase. Quote the turn where they speak or are mentioned.
 
 RISKS
 - Up to 5 concrete threats to the deal (e.g. competitor pressure, unclear decision maker, no budget, single contact, unresolved objection, no next step). severity "high" if it could stop the deal, "medium" if it could delay it, "low" if minor. mitigation is a concrete action. Quote evidence where the conversation shows it; a risk can rest on something missing (then evidence may be empty, and the explanation says what is missing).`;

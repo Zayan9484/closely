@@ -20,6 +20,7 @@ import { getSampleConversation } from "@/lib/samples";
 
 type PreviewAgents = {
   speakers: DealAgentOutput["speakers"];
+  customer_questions: DealAgentOutput["customer_questions"];
   coach: Pick<CoachAgentOutput, "dimensions" | "coaching_summary" | "questions_to_ask">;
   dynamics: DynamicsAgentOutput;
 };
@@ -389,6 +390,7 @@ export function getPreviewReport(sampleId: string): PreviewReport | null {
     extra
       ? {
           speakers: extra.speakers,
+          customer_questions: extra.customer_questions,
           // Strengths, improvements and missed opportunities stay hand-written.
           coach: { ...extra.coach, rep_performance: output.rep_performance, missed_opportunities: output.missed_opportunities },
           dynamics: extra.dynamics,

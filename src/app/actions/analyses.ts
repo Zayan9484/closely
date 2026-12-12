@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { runAnalysis } from "@/lib/ai/analyze";
-import { AnalysisError, geminiConfigProblem, getGeminiConfig, scrubForLog } from "@/lib/ai/gemini";
+import { AnalysisError, claudeConfigProblem, scrubForLog } from "@/lib/ai/claude";
 import { PROMPT_VERSION } from "@/lib/ai/schema";
 import { getAuthUser } from "@/lib/auth";
 import { formatDate, formatShortDate } from "@/lib/dates";
@@ -58,6 +58,8 @@ function failureMessage(err: unknown): string {
         return "The AI service is busy right now. Try again in a minute.";
       case "invalid_output":
         return "The AI returned a response we couldn't use.";
+      case "refused":
+        return "The AI declined to analyze this conversation.";
       case "not_configured":
         return "Analysis isn't configured on this server yet.";
       default:
@@ -69,7 +71,7 @@ function failureMessage(err: unknown): string {
 
 /**
  * Lifecycle: verify user → validate input → check quota → insert row
- * (processing) → preprocess + Gemini + verify evidence → update row
+ * (processing) → preprocess + Claude agents + verify evidence → update row
  * (completed | failed) → redirect to the report.
  *
  * Writes use the secret key, always scoped to the verified user's id.
@@ -97,9 +99,9 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
   }
   const input = parsed.data;
 
-  if (!getGeminiConfig() || !process.env.SUPABASE_SECRET_KEY) {
+  if (claudeConfigProblem() || !process.env.SUPABASE_SECRET_KEY) {
     console.error(
-      `[analysis] not configured: ${geminiConfigProblem() ?? (process.env.SUPABASE_SECRET_KEY ? "unknown" : "SUPABASE_SECRET_KEY is not set")}`
+      `[analysis] not configured: ${claudeConfigProblem() ?? (process.env.SUPABASE_SECRET_KEY ? "unknown" : "SUPABASE_SECRET_KEY is not set")}`
     );
     return {
       status: "error",

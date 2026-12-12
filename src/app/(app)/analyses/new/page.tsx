@@ -10,11 +10,12 @@ import { getAnalysis, getUsage } from "@/lib/data";
 export const metadata: Metadata = { title: "New analysis" };
 
 /**
- * Server Actions on this page (createAnalysis) may run up to 60s: the Gemini
- * call is capped at 55s. Check that your hosting plan allows a 60s function
- * duration (Vercel: Project → Settings → Functions).
+ * Server Actions on this page (createAnalysis) may run up to 120s: three
+ * Claude agents run in parallel within a 110s budget (ANALYSIS_TIMEOUT_MS).
+ * Check that your hosting plan allows a 120s function duration (Vercel:
+ * Project → Settings → Functions).
  */
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 function TranscriptFormSkeleton() {
   return (

@@ -8,8 +8,8 @@
 //   quota         user B: the 4th analysis in a month is blocked server-side
 //                 (page and direct Server Action call); test rows are deleted after
 //   invalid-key   user B: run against a server started with an invalid
-//                 GEMINI_API_KEY; the analysis must fail cleanly without using credit
-//   analyze       user B: one real analysis end to end (Gemini call, report,
+//                 ANTHROPIC_API_KEY; the analysis must fail cleanly without using credit
+//   analyze       user B: one real analysis end to end (Claude agents, report,
 //                 dashboard, history); the test row is deleted after
 //
 // Credentials come from .env.local (RLS_TEST_A_EMAIL / _PASSWORD,
@@ -239,13 +239,13 @@ async function checkInvalidKey() {
     result("action returns an error, not a redirect", !res.redirect && /"status":"error"/.test(res.text), `http ${res.status}`);
     result("error is the clean provider message", /"code":"failed"/.test(res.text) && /The AI service returned an error\./.test(res.text));
     result("error says no credit was used", /No credit was used/.test(res.text));
-    result("error leaks no provider detail", !/API key|http=|provider_code|AIza|AQ\./.test(res.text));
+    result("error leaks no provider detail", !/API key|http=|request_id|sk-ant-/.test(res.text));
 
     const rows = await rowsFor(userId);
     const row = rows[0];
     result("one row recorded", rows.length === 1, `${rows.length} rows`);
     result("row is marked failed", row?.status === "failed", row?.status ?? "none");
-    result("stored error message is sanitized", Boolean(row?.error_message) && !/API key|http=|AIza|AQ\./.test(row?.error_message ?? ""));
+    result("stored error message is sanitized", Boolean(row?.error_message) && !/API key|http=|request_id|sk-ant-/.test(row?.error_message ?? ""));
 
     const usage = await page("/dashboard", cookie);
     result("dashboard shows 0 of 3 used (no credit consumed)", /0<!-- -->\s*<span[^>]*>\s*\/\s*<!-- -->3|0\s*\/\s*3/.test(usage.html) || usage.html.includes("3 remaining"));

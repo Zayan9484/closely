@@ -102,7 +102,7 @@ function ProcessingState() {
       <AutoRefresh intervalMs={5000} />
       <p className="flex items-center gap-2.5 text-body text-foreground">
         <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
-        Analyzing this conversation. This usually takes 15–40 seconds; this page updates automatically.
+        Analyzing this conversation. This can take up to two minutes; this page updates automatically.
       </p>
       <ReportSkeleton />
     </div>

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+
 import { computeMetrics, countQuestions, countWords } from "@/lib/ai/metrics";
 import { preprocessTranscript } from "@/lib/ai/preprocess";
 import {
@@ -9,7 +11,6 @@ import {
   DealAgentSchema,
   deriveCallScore,
   DynamicsAgentSchema,
-  toGeminiJsonSchema,
   type CoachAgentOutput,
   type DynamicsAgentOutput,
   type ModelOutput,
@@ -97,6 +98,10 @@ function dynamics(): DynamicsAgentOutput {
       timeline: q("unknown"),
     },
     risks: [{ title: "Competitor", severity: "high", explanation: "e", mitigation: "m", evidence: [] }],
+    stakeholders: [
+      { name: "CFO", title: "CFO", side: "customer", buying_role: "decision_maker", stance: "unknown", present: false, evidence: [{ turn_id: "T4", speaker: "Customer", quote: "Our CFO signs off" }] },
+      { name: "Invented Person", title: "", side: "customer", buying_role: "champion", stance: "supportive", present: false, evidence: [] },
+    ],
   };
 }
 
@@ -164,6 +169,21 @@ test("verifyAnalysis verifies v2 agent evidence and records agent status", () =>
   assert.ok(AnalysisResultSchema.safeParse(r).success);
 });
 
+test("customer questions and stakeholders need a verified quote", () => {
+  const r = verifyAnalysis(base(), pre.turns, { model: "m", speakerLabelsDetected: true }, {
+    speakers,
+    customer_questions: [
+      { question: "Price?", status: "unanswered", answer_summary: "a", evidence: [{ turn_id: "T5", speaker: "Customer", quote: "the price you mentioned feels high" }] },
+      { question: "Made up?", status: "answered", answer_summary: "a", evidence: [{ turn_id: "T2", speaker: "Customer", quote: "do you offer discounts" }] },
+    ],
+    coach: null,
+    dynamics: dynamics(),
+  });
+  assert.equal(r.customer_questions?.length, 1);
+  assert.deepEqual(r.stakeholders?.map((s) => s.name), ["CFO"]);
+  assert.ok(AnalysisResultSchema.safeParse(r).success);
+});
+
 test("failed optional agents are recorded and leave their sections out", () => {
   const r = verifyAnalysis(base(), pre.turns, { model: "m", speakerLabelsDetected: true }, { speakers, coach: null, dynamics: null });
   assert.deepEqual(r.meta.agents, { deal: "ok", coach: "failed", dynamics: "failed" });
@@ -178,9 +198,23 @@ test("v1 results without v2 fields still parse", () => {
   assert.ok(AnalysisResultSchema.safeParse(r).success);
 });
 
-test("agent JSON schemas carry no maxItems/minItems (Gemini rejects them)", () => {
+test("agent schemas convert to strict JSON Schema for Claude structured outputs", () => {
   for (const schema of [DealAgentSchema, CoachAgentSchema, DynamicsAgentSchema]) {
-    const json = JSON.stringify(toGeminiJsonSchema(schema));
-    assert.ok(!json.includes("maxItems") && !json.includes("minItems"));
+    const format = betaZodOutputFormat(schema) as unknown as { type: string; schema: unknown };
+    assert.equal(format.type, "json_schema");
+    // Every object is closed (additionalProperties: false), as structured outputs require.
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== "object") return;
+      const o = node as Record<string, unknown>;
+      if (o.type === "object" && o.properties) assert.equal(o.additionalProperties, false);
+      Object.values(o).forEach(walk);
+    };
+    walk(format.schema);
   }
+  // next_steps[].timing stays optional.
+  const deal = betaZodOutputFormat(DealAgentSchema) as unknown as {
+    schema: { properties: { next_steps: { items: { required: string[] } } } };
+  };
+  assert.ok(!deal.schema.properties.next_steps.items.required.includes("timing"));
 });

@@ -27,7 +27,8 @@ import {
  *    with low confidence. A competitor mention without one is dropped.
  * v2 agents get the same treatment: a key moment without a verified quote is
  * dropped, a "confirmed" qualification item without one becomes "partial",
- * and sentiment segments must cite real turns, in order.
+ * and sentiment segments must cite real turns, in order. Customer questions
+ * and stakeholders must be backed by a verified quote, or they are dropped.
  */
 
 /** Quotes shorter than this (normalized) are too generic to count as evidence. */
@@ -130,6 +131,7 @@ export function createVerifier(turns: Turn[]) {
 /** Outputs of the optional v2 agents, plus code-computed metrics. */
 export type AgentExtras = {
   speakers?: DealAgentOutput["speakers"];
+  customer_questions?: DealAgentOutput["customer_questions"];
   coach?: CoachAgentOutput | null;
   dynamics?: DynamicsAgentOutput | null;
   metrics?: ConversationMetrics;
@@ -206,10 +208,15 @@ export function verifyAnalysis(
 function verifyExtras(
   v: ReturnType<typeof createVerifier>,
   turns: Turn[],
-  { speakers, coach, dynamics, metrics }: AgentExtras
+  { speakers, customer_questions, coach, dynamics, metrics }: AgentExtras
 ): Partial<AnalysisResult> {
   const out: Partial<AnalysisResult> = {};
   if (speakers) out.speakers = speakers;
+  if (customer_questions) {
+    out.customer_questions = customer_questions
+      .map((q) => ({ ...q, evidence: v.verifyEvidence(q.evidence ?? []) }))
+      .filter((q) => q.evidence.length > 0);
+  }
   if (metrics) out.metrics = metrics;
 
   if (coach) {
@@ -237,6 +244,9 @@ function verifyExtras(
       })
     ) as DynamicsAgentOutput["qualification"];
     out.risks = dynamics.risks.map((r) => ({ ...r, evidence: v.verifyEvidence(r.evidence ?? []) }));
+    out.stakeholders = (dynamics.stakeholders ?? [])
+      .map((s) => ({ ...s, evidence: v.verifyEvidence(s.evidence ?? []) }))
+      .filter((s) => s.evidence.length > 0);
   }
   return out;
 }

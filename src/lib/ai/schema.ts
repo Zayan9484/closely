@@ -5,8 +5,8 @@ import { interestLevel } from "@/lib/interest";
 /**
  * Analysis result schema: the single source of truth.
  *
- * `ModelOutputSchema` is what Gemini must return (converted to JSON Schema
- * for structured output). `AnalysisResultSchema` is what we store: the model
+ * `ModelOutputSchema` is the combined model output (each agent returns part of it).
+ * `AnalysisResultSchema` is what we store: the model
  * output after evidence verification, plus fields derived in code (interest
  * level, data-quality flags we know for certain) and verification metadata.
  *
@@ -17,7 +17,7 @@ import { interestLevel } from "@/lib/interest";
  *
  * Bump PROMPT_VERSION whenever this schema or the prompts change.
  */
-export const PROMPT_VERSION = "2026-12-v2";
+export const PROMPT_VERSION = "2026-12-v3";
 
 /** Maximum length of one evidence quote, in characters. */
 export const QUOTE_MAX_CHARS = 300;
@@ -47,9 +47,8 @@ const findingShape = {
 export const FindingSchema = z.object(findingShape);
 
 /**
- * Array limits are enforced in code (capModelOutput), not in the JSON Schema:
- * Gemini rejects schemas with maxItems on nested arrays ("too many states
- * for serving").
+ * Array limits are enforced in code (capModelOutput and the agent caps), not
+ * in the JSON Schema: structured outputs don't support length constraints.
  */
 export const LIMITS = {
   findings: 6,
@@ -60,6 +59,8 @@ export const LIMITS = {
   segments: 8,
   keyMoments: 6,
   risks: 5,
+  questions_asked: 8,
+  stakeholders: 8,
 } as const;
 
 export const ModelOutputSchema = z.object({
@@ -128,9 +129,21 @@ const SpeakerRoleSchema = z.object({
     .describe("'rep' = the seller's side, 'customer' = the prospect's side, 'other' = anyone else or unclear."),
 });
 
+export const CustomerQuestionSchema = z.object({
+  question: text("The customer's question, briefly, in plain words."),
+  status: z
+    .enum(["answered", "partially_answered", "unanswered"])
+    .describe("Whether the seller answered it during the call."),
+  answer_summary: text("How the seller answered, or what is still owed to the customer."),
+  evidence: z.array(EvidenceSchema),
+});
+
 /** Agent 1, deal analyst: what the customer said and what to do next. */
 export const DealAgentSchema = ModelOutputSchema.omit({ missed_opportunities: true, rep_performance: true }).extend({
   speakers: z.array(SpeakerRoleSchema).describe("Every distinct speaker label in the transcript, with their side."),
+  customer_questions: z
+    .array(CustomerQuestionSchema)
+    .describe("Questions the customer asked, in order, with a verbatim quote of each from the customer's turn."),
 });
 export type DealAgentOutput = z.infer<typeof DealAgentSchema>;
 
@@ -172,8 +185,23 @@ const QualificationItemSchema = z.object({
 export const QUALIFICATION_KEYS = ["budget", "authority", "need", "timeline"] as const;
 export type QualificationKey = (typeof QUALIFICATION_KEYS)[number];
 
+export const StakeholderSchema = z.object({
+  name: text("Name as mentioned, or a role if no name was given (e.g. 'Their CFO')."),
+  title: text("Job title or role if stated; empty if unknown."),
+  side: z.enum(["customer", "seller", "other"]),
+  buying_role: z
+    .enum(["decision_maker", "champion", "influencer", "evaluator", "blocker", "end_user", "unknown"])
+    .describe("Their role in the buying decision, as far as the conversation shows."),
+  stance: z.enum(["supportive", "neutral", "skeptical", "unknown"]).describe("Their attitude toward this purchase."),
+  present: z.boolean().describe("True if they spoke in this conversation, false if only mentioned."),
+  evidence: z.array(EvidenceSchema),
+});
+
 /** Agent 3, deal dynamics: how the conversation went, and how qualified and risky the deal is. */
 export const DynamicsAgentSchema = z.object({
+  stakeholders: z
+    .array(StakeholderSchema)
+    .describe("People involved in or mentioned as part of the decision, customer side first."),
   sentiment: z.object({
     overall: z.enum(["positive", "neutral", "negative", "mixed"]).describe("The customer's overall tone across the call."),
     outcome: z
@@ -279,6 +307,9 @@ export const AnalysisResultSchema = ModelOutputSchema.extend({
     })
     .optional(),
   questions_to_ask: CoachAgentSchema.shape.questions_to_ask.optional(),
+  // v3 additions.
+  customer_questions: z.array(CustomerQuestionSchema).optional(),
+  stakeholders: z.array(StakeholderSchema).optional(),
   sentiment: DynamicsAgentSchema.shape.sentiment.optional(),
   key_moments: DynamicsAgentSchema.shape.key_moments.optional(),
   qualification: DynamicsAgentSchema.shape.qualification.optional(),
@@ -325,6 +356,7 @@ export function capDealOutput(o: DealAgentOutput): DealAgentOutput {
     follow_up_email: capped.follow_up_email,
     data_quality: capped.data_quality,
     speakers: o.speakers.slice(0, 12),
+    customer_questions: o.customer_questions.slice(0, LIMITS.questions_asked).map(capEvidence),
   };
 }
 
@@ -353,6 +385,7 @@ export function capDynamicsOutput(o: DynamicsAgentOutput): DynamicsAgentOutput {
       QUALIFICATION_KEYS.map((k) => [k, capEvidence(o.qualification[k])])
     ) as DynamicsAgentOutput["qualification"],
     risks: o.risks.slice(0, LIMITS.risks).map(capEvidence),
+    stakeholders: o.stakeholders.slice(0, LIMITS.stakeholders).map(capEvidence),
   };
 }
 
@@ -365,53 +398,4 @@ export function deriveCallScore(dimensions: CoachAgentOutput["dimensions"]): num
 /** Interest level is derived from the score in code, never taken from the model. */
 export function withDerivedLevel(interest: ModelOutput["interest"]): AnalysisResult["interest"] {
   return { ...interest, level: interestLevel(interest.score) };
-}
-
-// ---------------------------------------------------------------------------
-// JSON Schema for Gemini structured output
-
-/**
- * Keywords we send to Gemini's structured output; everything else is
- * stripped. minItems/maxItems are deliberately excluded (see LIMITS).
- */
-const SUPPORTED_KEYWORDS = new Set([
-  "type",
-  "description",
-  "title",
-  "enum",
-  "items",
-  "prefixItems",
-  "minimum",
-  "maximum",
-  "anyOf",
-  "properties",
-  "additionalProperties",
-  "required",
-  "$defs",
-  "$ref",
-]);
-
-function stripUnsupported(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(stripUnsupported);
-  if (!node || typeof node !== "object") return node;
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(node)) {
-    if (!SUPPORTED_KEYWORDS.has(key)) continue;
-    if (key === "properties" || key === "$defs") {
-      out[key] = Object.fromEntries(
-        Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, stripUnsupported(v)])
-      );
-    } else {
-      out[key] = stripUnsupported(value);
-    }
-  }
-  return out;
-}
-
-export function toGeminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
-  return stripUnsupported(z.toJSONSchema(schema, { target: "draft-2020-12" })) as Record<string, unknown>;
-}
-
-export function modelOutputJsonSchema(): Record<string, unknown> {
-  return toGeminiJsonSchema(ModelOutputSchema);
 }
