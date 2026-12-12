@@ -1,44 +1,67 @@
 import Link from "next/link";
-import { Quote } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** 20px brand-teal square with a quote glyph. Swap this to change the mark everywhere. */
-export function LogoMark({ className }: { className?: string }) {
+/**
+ * The Closely mark. Geometry is final (traced from the owner's logo):
+ * viewBox 0 0 24 30, three filled polygons. Do not redraw or re-proportion.
+ * Inherits currentColor; always rendered at the 4:5 aspect ratio.
+ */
+export function LogoMark({ height = 18, className }: { height?: number; className?: string }) {
   return (
-    <span
+    <svg
+      viewBox="0 0 24 30"
+      width={(height * 24) / 30}
+      height={height}
+      fill="currentColor"
       aria-hidden="true"
-      className={cn(
-        "inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground",
-        className
-      )}
+      focusable="false"
+      className={cn("shrink-0", className)}
     >
-      <Quote className="size-3 fill-current" strokeWidth={0} />
-    </span>
+      <path d="M8 5H16L8 15L16 25H8L0 15Z" />
+      <path d="M12 0H20L24 5L20 10Z" />
+      <path d="M20 20L24 25L20 30H12Z" />
+    </svg>
   );
 }
 
+/**
+ * Lockup sizes. Rule: mark height ≈ 1.15 × font size, gap ≈ 0.5 × font size.
+ * Values are px; the font sizes are brand-specific and live only here.
+ */
+const SIZES = {
+  sm: { text: 16, mark: 18, gap: 8 },
+  md: { text: 18, mark: 21, gap: 9 },
+  lg: { text: 19, mark: 22, gap: 10 },
+} as const;
+
+export type LogoSize = keyof typeof SIZES;
+
 export function Logo({
-  className,
+  size = "sm",
   href = "/",
-  showWordmark = true,
+  markOnly = false,
+  className,
 }: {
-  className?: string;
+  size?: LogoSize;
   href?: string;
-  showWordmark?: boolean;
+  markOnly?: boolean;
+  className?: string;
 }) {
+  const s = SIZES[size];
   return (
     <Link
       href={href}
+      aria-label="Closely home"
       className={cn(
-        "inline-flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "inline-flex items-center rounded-md text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className
       )}
-      aria-label="Closely home"
+      style={{ gap: s.gap }}
     >
-      <LogoMark />
-      {showWordmark && (
-        <span className="text-[1.0625rem] leading-none font-bold tracking-[-0.02em] text-foreground">
+      <LogoMark height={s.mark} />
+      {!markOnly && (
+        <span className="wordmark" style={{ fontSize: s.text }}>
           Closely
         </span>
       )}

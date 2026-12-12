@@ -18,7 +18,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-4 lg:px-8">
-        <Logo />
+        <Logo size="lg" />
 
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {marketingNav.map((item) => (

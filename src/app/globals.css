@@ -247,6 +247,13 @@
 }
 
 @layer utilities {
+  /* Wordmark: Geist 600, -0.025em. Size is set per lockup in <Logo />. */
+  .wordmark {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    color: var(--foreground);
+  }
   .tabular {
     font-variant-numeric: tabular-nums;
   }

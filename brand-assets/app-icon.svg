@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" xmlns:c2pa="http://c2pa.org/manifest">
+  <rect width="512" height="512" rx="112" fill="#191919"/>
+  <g transform="translate(160.4 136.5) scale(7.97)" fill="#FAFAF9">
+    <path d="M8 5H16L8 15L16 25H8L0 15Z"/>
+    <path d="M12 0H20L24 5L20 10Z"/>
+    <path d="M20 20L24 25L20 30H12Z"/>
+  </g></svg>
