@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Award, FileText, LayoutDashboard, Lightbulb, Send, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Award, Compass, FileText, LayoutDashboard, Lightbulb, MessageSquareText, Send, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import {
   CoachingPanel,
@@ -12,6 +12,7 @@ import {
   TranscriptPanel,
   type ReportData,
 } from "@/components/report/report-panels";
+import { AskPanel, DiscoveryPanel } from "@/components/report/report-extra";
 import { ReportNavContext } from "@/components/report/report-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,11 +21,13 @@ import type { Turn } from "@/lib/ai/preprocess";
 import { conversationStats, dealHealth, speakerTimeline, topicShares } from "@/lib/insights";
 
 type Props = {
+  analysisId: string;
+  isSample: boolean;
   result: AnalysisResult;
   turns: Turn[];
 };
 
-const TABS = ["overview", "insights", "qualification", "coaching", "follow-up", "transcript"] as const;
+const TABS = ["overview", "insights", "qualification", "discovery", "coaching", "follow-up", "ask", "transcript"] as const;
 type TabId = (typeof TABS)[number];
 const isTab = (v: string): v is TabId => (TABS as readonly string[]).includes(v);
 
@@ -34,7 +37,7 @@ const isTab = (v: string): v is TabId => (TABS as readonly string[]).includes(v)
  * hash so it survives a reload and can be shared. Any evidence quote opens
  * the transcript at its turn.
  */
-export function ReportView({ result, turns }: Props) {
+export function ReportView({ analysisId, isSample, result, turns }: Props) {
   const [tab, setTab] = useState<TabId>("overview");
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const turnRefs = useRef(new Map<string, HTMLLIElement>());
@@ -120,8 +123,10 @@ export function ReportView({ result, turns }: Props) {
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "insights", label: "Deal insights", icon: Lightbulb, count: insightsCount },
     { id: "qualification", label: "Qualification & risks", icon: ShieldCheck, count: riskCount },
+    { id: "discovery", label: "Discovery", icon: Compass },
     { id: "coaching", label: "Coaching", icon: Award },
     { id: "follow-up", label: "Follow-up", icon: Send },
+    { id: "ask", label: "Ask", icon: MessageSquareText },
     { id: "transcript", label: "Transcript", icon: FileText },
   ];
 
@@ -169,11 +174,17 @@ export function ReportView({ result, turns }: Props) {
           <TabsContent value="qualification">
             <QualificationPanel data={data} failed={agents?.dynamics === "failed"} />
           </TabsContent>
+          <TabsContent value="discovery">
+            <DiscoveryPanel result={result} failed={agents?.domain === "failed"} />
+          </TabsContent>
           <TabsContent value="coaching">
             <CoachingPanel data={data} failed={agents?.coach === "failed"} />
           </TabsContent>
           <TabsContent value="follow-up">
-            <FollowUpPanel result={result} />
+            <FollowUpPanel data={data} />
+          </TabsContent>
+          <TabsContent value="ask">
+            <AskPanel analysisId={analysisId} result={result} isSample={isSample} />
           </TabsContent>
           <TabsContent value="transcript" forceMount className="data-[state=inactive]:hidden">
             <TranscriptPanel result={result} turns={turns} highlighted={highlighted} registerTurn={registerTurn} />

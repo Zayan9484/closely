@@ -63,7 +63,7 @@ async function Report({ params }: { params: PageProps<"/analyses/[id]">["params"
       <ReportHeader analysis={analysis} />
       {analysis.status === "processing" && <ProcessingState />}
       {analysis.status === "failed" && <FailedState analysis={analysis} />}
-      {result && <ReportView result={result} turns={preprocessTranscript(analysis.transcript).turns} />}
+      {result && <ReportView analysisId={analysis.id} isSample={analysis.isSample} result={result} turns={preprocessTranscript(analysis.transcript).turns} />}
     </ReportColumn>
   );
 }
@@ -102,7 +102,7 @@ function ProcessingState() {
       <AutoRefresh intervalMs={5000} />
       <p className="flex items-center gap-2.5 text-body text-foreground">
         <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
-        Analyzing this conversation. This can take up to two minutes; this page updates automatically.
+        Five specialist agents are reading the conversation, then a lead strategist writes the brief. This usually takes under a minute; this page updates automatically.
       </p>
       <ReportSkeleton />
     </div>

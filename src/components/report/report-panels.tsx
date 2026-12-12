@@ -42,6 +42,7 @@ import { DimensionBars, ScoreBar, ScoreRing, SentimentTimeline, SpeakerLanes, Ta
 import { EvidenceQuote } from "@/components/report/evidence-quote";
 import { FindingCard } from "@/components/report/finding-card";
 import { InterestBadge } from "@/components/report/interest-badge";
+import { CrmNotesCard, DealBriefCard } from "@/components/report/report-extra";
 import { EmptyNote, ReportCard, StatTile, Unavailable, useReportNav } from "@/components/report/report-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -195,24 +196,28 @@ export function OverviewPanel({ data }: { data: ReportData }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
+        {result.brief ? (
+          <DealBriefCard result={result} className="lg:col-span-2" />
+        ) : (
         <ReportCard title="Summary" icon={Sparkles} className="lg:col-span-2">
-          <p className="prose-measure text-prose text-foreground">{result.summary}</p>
-          {result.sentiment && (
-            <p className="prose-measure mt-3 text-body text-muted-foreground">
-              <span className="text-label text-foreground">Outcome: </span>
-              {result.sentiment.outcome_rationale}
-            </p>
-          )}
-          <h4 className="mt-5 text-label text-foreground">Why this interest score</h4>
-          <p className="prose-measure mt-1 text-body text-muted-foreground">{result.interest.rationale}</p>
-          {result.interest.evidence.length > 0 && (
-            <div className="mt-3 space-y-2">
-              {result.interest.evidence.map((e, i) => (
-                <EvidenceQuote key={i} speaker={e.speaker} turnId={e.turn_id} quote={e.quote} onSelect={() => showTurn(e.turn_id)} />
-              ))}
-            </div>
-          )}
-        </ReportCard>
+            <p className="prose-measure text-prose text-foreground">{result.summary}</p>
+            {result.sentiment && (
+              <p className="prose-measure mt-3 text-body text-muted-foreground">
+                <span className="text-label text-foreground">Outcome: </span>
+                {result.sentiment.outcome_rationale}
+              </p>
+            )}
+            <h4 className="mt-5 text-label text-foreground">Why this interest score</h4>
+            <p className="prose-measure mt-1 text-body text-muted-foreground">{result.interest.rationale}</p>
+            {result.interest.evidence.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {result.interest.evidence.map((e, i) => (
+                  <EvidenceQuote key={i} speaker={e.speaker} turnId={e.turn_id} quote={e.quote} onSelect={() => showTurn(e.turn_id)} />
+                ))}
+              </div>
+            )}
+          </ReportCard>
+        )}
 
         <ReportCard title="At a glance" icon={ListChecks} bodyClassName="px-3 pb-3">
           <ul className="space-y-0.5">
@@ -868,7 +873,8 @@ function NextStepList({ steps, compact = false }: { steps: R["next_steps"]; comp
   );
 }
 
-export function FollowUpPanel({ result }: { result: R }) {
+export function FollowUpPanel({ data }: { data: ReportData }) {
+  const { result, health } = data;
   async function copyEmail() {
     const { subject, body } = result.follow_up_email;
     try {
@@ -879,10 +885,13 @@ export function FollowUpPanel({ result }: { result: R }) {
     }
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-5">
-      <ReportCard title="Next steps" icon={ListChecks} className="lg:col-span-2">
-        {result.next_steps.length ? <NextStepList steps={result.next_steps} /> : <p className="text-body text-muted-foreground">No clear next steps came out of this conversation.</p>}
-      </ReportCard>
+    <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="space-y-4 lg:col-span-2">
+        <ReportCard title="Next steps" icon={ListChecks}>
+          {result.next_steps.length ? <NextStepList steps={result.next_steps} /> : <p className="text-body text-muted-foreground">No clear next steps came out of this conversation.</p>}
+        </ReportCard>
+        <CrmNotesCard result={result} health={health} />
+      </div>
       <ReportCard
         title="Follow-up email"
         icon={Mail}

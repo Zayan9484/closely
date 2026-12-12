@@ -18,8 +18,9 @@ test("every preview sample report verifies completely", () => {
     assert.equal(AnalysisResultSchema.safeParse(report.result).success, true, id);
     // v2 sections are present so preview mode shows the full report.
     const r = report.result;
-    assert.deepEqual(r.meta.agents, { deal: "ok", coach: "ok", dynamics: "ok" }, id);
+    assert.deepEqual(r.meta.agents, { deal: "ok", coach: "ok", dynamics: "ok", domain: "ok", lead: "ok" }, id);
     assert.ok(r.call_score && r.sentiment && r.qualification && r.risks && r.metrics?.talk_share, id);
+    assert.ok(r.domain && r.brief && r.stakeholders, `${id}: domain, brief and stakeholders`);
     assert.ok(r.sentiment.segments.length >= 3, `${id}: segments`);
     assert.ok((r.key_moments?.length ?? 0) > 0, `${id}: key moments`);
   }

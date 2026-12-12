@@ -1,6 +1,6 @@
 import { computeMetrics } from "@/lib/ai/metrics";
 import { preprocessTranscript } from "@/lib/ai/preprocess";
-import type { AnalysisResult, CoachAgentOutput, DealAgentOutput, DynamicsAgentOutput, ModelOutput } from "@/lib/ai/schema";
+import type { AnalysisResult, CoachAgentOutput, DealAgentOutput, DomainAgentOutput, DynamicsAgentOutput, LeadAgentOutput, ModelOutput } from "@/lib/ai/schema";
 import { verifyAnalysis } from "@/lib/ai/verify";
 import previewAgents from "@/lib/data/preview-agents.json" with { type: "json" };
 import { getSampleConversation } from "@/lib/samples";
@@ -23,6 +23,8 @@ type PreviewAgents = {
   customer_questions: DealAgentOutput["customer_questions"];
   coach: Pick<CoachAgentOutput, "dimensions" | "coaching_summary" | "questions_to_ask">;
   dynamics: DynamicsAgentOutput;
+  domain?: DomainAgentOutput | null;
+  brief?: LeadAgentOutput | null;
 };
 const agents = previewAgents as unknown as Record<string, PreviewAgents | undefined>;
 
@@ -394,11 +396,16 @@ export function getPreviewReport(sampleId: string): PreviewReport | null {
           // Strengths, improvements and missed opportunities stay hand-written.
           coach: { ...extra.coach, rep_performance: output.rep_performance, missed_opportunities: output.missed_opportunities },
           dynamics: extra.dynamics,
+          domain: extra.domain ?? null,
           metrics: computeMetrics(pre.turns, extra.speakers, pre.speakerLabelsDetected),
         }
       : {}
   );
-  return { sampleId, result, transcript: sample.transcript };
+  // The brief is a synthesis without quotes; it is attached after verification.
+  const withBrief: AnalysisResult = extra?.brief
+    ? { ...result, brief: extra.brief, meta: { ...result.meta, agents: result.meta.agents && { ...result.meta.agents, lead: "ok" } } }
+    : result;
+  return { sampleId, result: withBrief, transcript: sample.transcript };
 }
 
 export const PREVIEW_REPORT_SAMPLE_IDS = Object.keys(outputs);
