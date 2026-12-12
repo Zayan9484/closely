@@ -17,9 +17,11 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
       : undefined;
 
   return (
-    <div className="flex flex-col items-center rounded-card border bg-card px-6 py-14 text-center">
-      <TriangleAlert className="size-5 text-muted-foreground" aria-hidden="true" />
-      <h2 className="mt-3 text-subheading text-foreground">Something went wrong</h2>
+    <div className="flex flex-col items-center rounded-card border bg-card shadow-card px-6 py-14 text-center">
+      <span className="flex size-14 items-center justify-center rounded-card bg-destructive-subtle text-destructive-text" aria-hidden="true">
+        <TriangleAlert className="size-6" />
+      </span>
+      <h2 className="mt-5 text-card-title text-foreground">Something went wrong</h2>
       <p className="mt-1 max-w-sm text-meta text-muted-foreground">
         This page couldn&apos;t be loaded. Try again, and if the problem continues, come back in a few minutes.
       </p>

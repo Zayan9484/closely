@@ -32,10 +32,10 @@ export function ThemeSelector() {
             onClick={() => setTheme(opt.value)}
             className={cn(
               "flex flex-col items-center gap-2 rounded-control border bg-card px-3 py-4 text-label text-foreground transition-colors duration-150 outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
-              selected && "border-foreground bg-accent"
+              selected && "border-brand bg-brand-subtle ring-1 ring-brand"
             )}
           >
-            <opt.icon className={cn("size-5 text-muted-foreground", selected && "text-foreground")} aria-hidden="true" />
+            <opt.icon className={cn("size-5 text-muted-foreground", selected && "text-brand-text")} aria-hidden="true" />
             {opt.label}
           </button>
         );

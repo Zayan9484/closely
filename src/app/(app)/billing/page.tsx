@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Info } from "lucide-react";
+import { CreditCard, Info } from "lucide-react";
 
 import { PageHeader } from "@/components/app/page-header";
 import { UsageBar } from "@/components/app/usage-meter";
@@ -47,22 +47,30 @@ async function CurrentPlan() {
   const usage = await getUsage();
   const plan = getPlan(usage.planId);
   return (
-    <section className="grid gap-5 rounded-card border bg-card p-5 sm:grid-cols-[1fr_16rem] sm:items-center">
-      <div>
-        <p className="text-meta text-muted-foreground">Current plan</p>
-        <p className="mt-1 text-heading text-foreground">
-          {plan.name} <span className="text-body text-muted-foreground">· ${plan.priceMonthly}/month</span>
-        </p>
-        <p className="mt-1 text-body text-muted-foreground">
-          {plan.analysesPerMonth} analyses per month. Unused analyses don&apos;t roll over.
-        </p>
+    <section className="relative grid gap-6 overflow-hidden rounded-card border bg-card p-6 shadow-card sm:grid-cols-[1fr_18rem] sm:items-center">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-brand-subtle via-card to-card" aria-hidden="true" />
+      <div className="relative flex items-start gap-4">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-card bg-primary text-primary-foreground shadow-button" aria-hidden="true">
+          <CreditCard className="size-6" />
+        </span>
+        <div>
+          <p className="text-eyebrow text-muted-foreground">Current plan</p>
+          <p className="mt-1 text-title-sm text-foreground">
+            {plan.name} <span className="text-body font-normal text-muted-foreground">· ${plan.priceMonthly}/month</span>
+          </p>
+          <p className="mt-1 text-body text-muted-foreground">
+            {plan.analysesPerMonth} analyses per month. Unused analyses don&apos;t roll over.
+          </p>
+        </div>
       </div>
-      <div>
-        <p className="text-label text-foreground tabular">
-          {usage.used} of {usage.limit} analyses used
+      <div className="relative rounded-card border bg-background p-4">
+        <p className="flex items-baseline justify-between text-label text-foreground tabular">
+          <span>
+            {usage.used} of {usage.limit} used
+          </span>
+          <span className="text-caption text-muted-foreground">Resets {formatShortDate(usage.resetsAt)}</span>
         </p>
-        <UsageBar used={usage.used} limit={usage.limit} className="mt-2" />
-        <p className="mt-1.5 text-meta text-muted-foreground">Resets {formatShortDate(usage.resetsAt)}</p>
+        <UsageBar used={usage.used} limit={usage.limit} className="mt-3" />
       </div>
     </section>
   );

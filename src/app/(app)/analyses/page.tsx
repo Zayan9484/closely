@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Plus } from "lucide-react";
 
 import { AnalysesTable, AnalysesTableSkeleton } from "@/components/app/analyses-table";
 import { AnalysisRowMenu } from "@/components/app/analysis-row-menu";
@@ -20,7 +20,7 @@ export default function AnalysesPage({ searchParams }: PageProps<"/analyses">) {
         title="Analyses"
         description="Every conversation you've analyzed, newest first."
         actions={
-          <Button asChild>
+          <Button asChild className="lg:hidden">
             <Link href="/analyses/new">
               <Plus data-icon="inline-start" />
               New analysis
@@ -28,7 +28,7 @@ export default function AnalysesPage({ searchParams }: PageProps<"/analyses">) {
           </Button>
         }
       />
-      <Suspense fallback={<div className="overflow-hidden rounded-card border bg-card"><AnalysesTableSkeleton rows={8} /></div>}>
+      <Suspense fallback={<div className="overflow-hidden rounded-card border bg-card shadow-card"><AnalysesTableSkeleton rows={8} /></div>}>
         <AnalysesList searchParams={searchParams} />
       </Suspense>
     </div>
@@ -43,9 +43,10 @@ async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analys
 
   if (data.total === 0) {
     return (
-      <div className="rounded-card border bg-card">
+      <div className="rounded-card border bg-card shadow-card">
         <EmptyState
-          className="py-14"
+          icon={FileText}
+          className="py-16"
           title="Analyze your first sales conversation"
           description="Paste a call transcript and Closely surfaces buying signals, objections and missed opportunities, each backed by quotes from the conversation."
         >
@@ -59,7 +60,15 @@ async function AnalysesList({ searchParams }: { searchParams: PageProps<"/analys
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-card border bg-card">
+      <div className="overflow-hidden rounded-card border bg-card shadow-card">
+        <div className="flex items-center justify-between gap-4 border-b px-6 py-4">
+          <div>
+            <h2 className="text-heading text-foreground">All analyses</h2>
+            <p className="mt-0.5 text-meta text-muted-foreground tabular">
+              {data.total} {data.total === 1 ? "conversation" : "conversations"}
+            </p>
+          </div>
+        </div>
         <AnalysesTable
           analyses={data.items}
           caption="All analyses"

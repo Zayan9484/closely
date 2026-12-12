@@ -164,7 +164,7 @@ export function DiscoveryPanel({ result, failed }: { result: R; failed: boolean 
           const topic = playbook.topics.find((t) => t.id === c.topic_id);
           const st = coverageCopy[c.status];
           return (
-            <article key={c.topic_id} className="flex flex-col rounded-card border bg-card p-5">
+            <article key={c.topic_id} className="flex flex-col rounded-card border bg-card shadow-card p-5">
               <header className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h4 className="text-subheading text-foreground">{topic?.label ?? c.topic_id}</h4>

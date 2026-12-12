@@ -31,7 +31,7 @@ export function ReportCard({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-card border bg-card", className)}>
+    <section className={cn("min-w-0 rounded-card border bg-card shadow-card", className)}>
       {title && (
         <header className="flex items-start justify-between gap-3 px-5 pt-5">
           <div className="min-w-0">
@@ -68,14 +68,14 @@ export function StatTile({
   iconClassName?: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-card border bg-card p-5">
-      <p className="flex items-center gap-2 text-meta text-muted-foreground">
-        <span className={cn("flex size-7 items-center justify-center rounded-control bg-muted", iconClassName)} aria-hidden="true">
-          <Icon className="size-4" />
+    <div className="flex min-w-0 flex-col rounded-card border bg-card shadow-card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-label text-muted-foreground">{label}</p>
+        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-control bg-muted text-foreground", iconClassName)} aria-hidden="true">
+          <Icon className="size-[18px]" />
         </span>
-        {label}
-      </p>
-      <p className="mt-3 flex items-baseline gap-1 text-metric text-foreground">
+      </div>
+      <p className="mt-1 flex items-baseline gap-1 text-metric text-foreground">
         {value}
         {suffix && <span className="text-meta text-muted-foreground">{suffix}</span>}
       </p>

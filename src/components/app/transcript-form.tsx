@@ -100,8 +100,8 @@ export function TranscriptForm({
   const formError = state.status === "error" && !pending ? state : null;
 
   return (
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,720px)_15rem] xl:justify-between xl:gap-12">
-      <aside className="xl:order-2" aria-labelledby="samples-side">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-8">
+      <aside className="self-start rounded-card border bg-card p-5 shadow-card xl:sticky xl:top-24 xl:order-2" aria-labelledby="samples-side">
         <h2 id="samples-side" className="text-label text-foreground">
           Try a sample transcript
         </h2>
@@ -117,8 +117,8 @@ export function TranscriptForm({
                   onClick={() => loadSample(s)}
                   aria-pressed={active}
                   className={cn(
-                    "w-full rounded-control border px-3 py-2 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
-                    active && "bg-accent"
+                    "w-full rounded-control border bg-background px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150 ease-out outline-hidden hover:border-border-strong hover:bg-card hover:shadow-xs focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
+                    active && "border-brand bg-brand-subtle ring-1 ring-brand hover:bg-brand-subtle"
                   )}
                 >
                   <span className="block text-label text-foreground">{s.title}</span>
@@ -138,7 +138,7 @@ export function TranscriptForm({
         </ul>
       </aside>
 
-      <form noValidate onSubmit={onSubmit} className="min-w-0 xl:order-1" aria-busy={pending}>
+      <form noValidate onSubmit={onSubmit} className="min-w-0 rounded-card border bg-card p-6 shadow-card sm:p-7 xl:order-1" aria-busy={pending}>
         <fieldset disabled={pending} className="space-y-4">
           <legend className="sr-only">Conversation details</legend>
 
@@ -245,7 +245,7 @@ export function TranscriptForm({
           </div>
         </fieldset>
 
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-6 -mx-6 -mb-6 flex flex-col-reverse gap-3 rounded-b-card border-t bg-muted/50 px-6 py-4 sm:-mx-7 sm:-mb-7 sm:flex-row sm:items-center sm:justify-between sm:px-7">
           <p className="text-meta text-muted-foreground tabular" aria-live="polite">
             {pending
               ? "Starting the analysis…"
