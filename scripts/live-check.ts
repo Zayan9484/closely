@@ -122,6 +122,12 @@ async function deleteRows(ids: string[]) {
   if (error) throw new Error("Couldn't delete test rows.");
 }
 
+/** Test user B's usage ledger is reset too, so checks can run repeatedly (ignored before migration 0003). */
+async function resetUsage(userId: string) {
+  const { error } = await admin().from("usage_events").delete().eq("user_id", userId);
+  if (error && error.code !== "PGRST205" && error.code !== "42P01") throw new Error("Couldn't reset the test user's usage.");
+}
+
 const transcript = readFileSync(join(process.cwd(), "fixtures", "transcripts", "01-cloud-migration-strong-intent.txt"), "utf8");
 
 async function checkSmoke() {
@@ -222,6 +228,7 @@ async function checkQuota() {
   } finally {
     const all = (await rowsFor(userId)).map((r) => r.id);
     await deleteRows(all);
+    await resetUsage(userId);
     const left = await rowsFor(userId);
     result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
   }
@@ -251,6 +258,7 @@ async function checkInvalidKey() {
     result("dashboard shows 0 of 3 used (no credit consumed)", /0<!-- -->\s*<span[^>]*>\s*\/\s*<!-- -->3|0\s*\/\s*3/.test(usage.html) || usage.html.includes("3 remaining"));
   } finally {
     await deleteRows((await rowsFor(userId)).map((r) => r.id));
+    await resetUsage(userId);
     const left = await rowsFor(userId);
     result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
   }
@@ -305,6 +313,7 @@ async function checkAnalyze() {
     result("history lists the analysis", history.html.includes(`/analyses/${row.id}`));
   } finally {
     await deleteRows((await rowsFor(userId)).map((r) => r.id));
+    await resetUsage(userId);
     const left = await rowsFor(userId);
     result("user B's test analyses deleted", left.length === 0, `${left.length} left`);
   }

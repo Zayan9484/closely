@@ -17,7 +17,7 @@ import type {
 import { getPlan, type PlanId } from "@/lib/plans";
 import { isPreviewMode } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
-import { countUsage, effectiveStatus, monthWindow } from "@/lib/usage";
+import { countUsageWithLedger, effectiveStatus, isMissingTableError, monthWindow, type UsageEvent } from "@/lib/usage";
 
 /**
  * Data-access seam. Pages and components read through these functions and
@@ -79,10 +79,15 @@ async function getPlanId(userId: string): Promise<PlanId> {
   return PLAN_IDS.includes(data?.plan as PlanId) ? (data!.plan as PlanId) : "free";
 }
 
-function usageFrom(rows: { status: string; created_at: string }[], at: Date, planId: PlanId): UsageSummary {
+function usageFrom(
+  rows: { id?: string; status: string; created_at: string }[],
+  at: Date,
+  planId: PlanId,
+  events: UsageEvent[] | null = null
+): UsageSummary {
   return {
     planId,
-    used: countUsage(rows, at),
+    used: countUsageWithLedger(rows, events, at),
     limit: getPlan(planId).analysesPerMonth,
     resetsAt: monthWindow(at).end.toISOString(),
   };
@@ -103,13 +108,14 @@ function monthStats(summaries: AnalysisSummary[], at: Date) {
   };
 }
 
-/** This month's rows for the signed-in user (usage + stats). */
-async function loadMonthRows(at: Date): Promise<{ planId: PlanId; rows: SummaryRow[] }> {
+/** This month's rows and usage events for the signed-in user (usage + stats). RLS scopes both to the user. */
+async function loadMonthRows(at: Date): Promise<{ planId: PlanId; rows: SummaryRow[]; events: UsageEvent[] | null }> {
   const user = await requireUser();
   const supabase = await createClient();
   const { start, end } = monthWindow(at);
-  const [planId, { data, error }] = await Promise.all([
+  const [planId, ledger, { data, error }] = await Promise.all([
     getPlanId(user.id),
+    supabase.from("usage_events").select("analysis_id, created_at").gte("created_at", start.toISOString()).lt("created_at", end.toISOString()),
     supabase
       .from("analyses")
       .select(SUMMARY_COLUMNS)
@@ -118,7 +124,10 @@ async function loadMonthRows(at: Date): Promise<{ planId: PlanId; rows: SummaryR
       .order("created_at", { ascending: false }),
   ]);
   if (error) throw new Error("Couldn't load your analyses.");
-  return { planId, rows: (data ?? []) as SummaryRow[] };
+  // Before migration 0003 is applied the ledger doesn't exist: fall back to counting rows.
+  if (ledger.error && !isMissingTableError(ledger.error)) throw new Error("Couldn't load your usage.");
+  const events = ledger.error ? null : ((ledger.data ?? []) as UsageEvent[]);
+  return { planId, rows: (data ?? []) as SummaryRow[], events };
 }
 
 export async function listAnalyses({ page = 1, ...opts }: Options & { page?: number } = {}): Promise<AnalysisPage> {
@@ -155,8 +164,8 @@ export async function getUsage(opts: Options = {}): Promise<UsageSummary> {
     const rows = (opts.empty ? [] : previewAnalyses(at)).map((a) => ({ status: a.status, created_at: a.createdAt }));
     return usageFrom(rows, at, "free");
   }
-  const { planId, rows } = await loadMonthRows(at);
-  return usageFrom(rows, at, planId);
+  const { planId, rows, events } = await loadMonthRows(at);
+  return usageFrom(rows, at, planId, events);
 }
 
 export async function getDashboardStats(opts: Options = {}): Promise<DashboardStats> {
@@ -168,10 +177,10 @@ export async function getDashboardStats(opts: Options = {}): Promise<DashboardSt
     return { usage: usageFrom(rows, at, "free"), ...monthStats(all, at), recent: all.slice(0, 5) };
   }
 
-  const [{ planId, rows }, recentPage] = await Promise.all([loadMonthRows(at), listAnalyses({ page: 1 })]);
+  const [{ planId, rows, events }, recentPage] = await Promise.all([loadMonthRows(at), listAnalyses({ page: 1 })]);
   const monthSummaries = rows.map((r) => toSummary(r, at));
   return {
-    usage: usageFrom(rows, at, planId),
+    usage: usageFrom(rows, at, planId, events),
     ...monthStats(monthSummaries, at),
     recent: recentPage.items.slice(0, 5),
   };

@@ -20,7 +20,7 @@ import {
   TRANSCRIPT_MAX_CHARS,
   TRANSCRIPT_MIN_CHARS,
 } from "@/lib/transcript";
-import { countUsage, monthWindow } from "@/lib/usage";
+import { countUsageWithLedger, isMissingTableError, monthWindow, type UsageEvent } from "@/lib/usage";
 
 export type CreateAnalysisState =
   | { status: "idle" }
@@ -114,22 +114,29 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
   const admin = createAdminClient();
   const at = new Date();
 
-  // Quota: counted server-side from the user's own rows this month.
+  // Quota: counted server-side from the usage ledger (deleted analyses still
+  // count) plus this month's rows that have no ledger entry yet.
   const { start, end } = monthWindow(at);
-  const [{ data: profile }, { data: monthRows, error: usageError }] = await Promise.all([
+  const [{ data: profile }, { data: monthRows, error: usageError }, ledger] = await Promise.all([
     admin.from("profiles").select("plan").eq("id", user.id).maybeSingle(),
     admin
       .from("analyses")
-      .select("status, created_at")
+      .select("id, status, created_at")
+      .eq("user_id", user.id)
+      .gte("created_at", start.toISOString())
+      .lt("created_at", end.toISOString()),
+    admin
+      .from("usage_events")
+      .select("analysis_id, created_at")
       .eq("user_id", user.id)
       .gte("created_at", start.toISOString())
       .lt("created_at", end.toISOString()),
   ]);
-  if (usageError) {
+  if (usageError || (ledger.error && !isMissingTableError(ledger.error))) {
     return { status: "error", code: "failed", message: "We couldn't check your usage. Try again. No credit was used." };
   }
   const plan = getPlan(((profile?.plan as PlanId | undefined) ?? "free") as PlanId);
-  const used = countUsage(monthRows ?? [], at);
+  const used = countUsageWithLedger(monthRows ?? [], ledger.error ? null : ((ledger.data ?? []) as UsageEvent[]), at);
   if (used >= plan.analysesPerMonth) {
     return {
       status: "error",
@@ -150,12 +157,13 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
       status: "processing",
       prompt_version: PROMPT_VERSION,
     })
-    .select("id")
+    .select("id, created_at")
     .single();
   if (insertError || !row) {
     return { status: "error", code: "failed", message: "We couldn't start the analysis. Try again. No credit was used." };
   }
   const id = row.id as string;
+  const createdAt = row.created_at as string;
   const userId = user.id;
 
   // The agents run after the response is sent: the user lands on the report,
@@ -183,6 +191,14 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
         .eq("id", id)
         .eq("user_id", userId);
       if (updateError) throw new Error("update failed");
+      // The credit is consumed now. The ledger entry outlives the analysis, so
+      // deleting it later doesn't hand the credit back.
+      const { error: ledgerError } = await admin
+        .from("usage_events")
+        .insert({ user_id: userId, analysis_id: id, created_at: createdAt });
+      if (ledgerError && !isMissingTableError(ledgerError)) {
+        console.error(`[analysis ${id}] usage event not recorded code=${ledgerError.code ?? "n/a"}`);
+      }
     } catch (err) {
       const message = failureMessage(err);
       // Sanitized: error category + provider status/code + scrubbed reason.
