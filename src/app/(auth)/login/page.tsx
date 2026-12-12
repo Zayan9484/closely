@@ -1,22 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { AuthHeader } from "@/components/auth/auth-header";
+import { AuthCard } from "@/components/auth/auth-card";
 import { LoginForm } from "@/components/auth/login-form";
 
-export const metadata: Metadata = { title: "Log in" };
+export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
-    <>
-      <AuthHeader title="Welcome back" description="Log in to review your conversations and reports." />
+    <AuthCard
+      title="Sign in to CallProof"
+      description="Review your conversations and evidence-backed reports."
+      footer={
+        <>
+          Don&apos;t have an account?{" "}
+          <Link href="/signup" className="font-medium text-primary underline-offset-4 hover:underline">
+            Create one
+          </Link>
+        </>
+      }
+    >
       <LoginForm />
-      <p className="mt-8 text-center text-sm text-muted-foreground">
-        New to CallProof?{" "}
-        <Link href="/signup" className="font-medium text-foreground hover:underline">
-          Create a free account
-        </Link>
-      </p>
-    </>
+    </AuthCard>
   );
 }

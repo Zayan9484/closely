@@ -26,10 +26,13 @@ export function FormField({
   ...props
 }: FormFieldProps) {
   const id = useId();
-  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+  const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [error && errorId, hint && hintId].filter(Boolean).join(" ") || undefined;
+
   return (
-    <div className="grid gap-2">
-      <div className="flex items-center justify-between">
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
         {labelAction}
       </div>
@@ -38,22 +41,21 @@ export function FormField({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn("h-10 bg-card px-3", endAdornment && "pr-10", className)}
+          className={cn(endAdornment && "pr-10", className)}
           {...props}
         />
-        {endAdornment && (
-          <div className="absolute inset-y-0 right-1 flex items-center">{endAdornment}</div>
-        )}
+        {endAdornment && <div className="absolute inset-y-0 right-1 flex items-center">{endAdornment}</div>}
       </div>
-      {error ? (
-        <p id={`${id}-error`} className="text-xs text-destructive">
+      {error && (
+        <p id={errorId} className="text-meta text-destructive">
           {error}
         </p>
-      ) : hint ? (
-        <div id={`${id}-hint`} className="text-xs text-muted-foreground">
+      )}
+      {hint && !error && (
+        <p id={hintId} className="text-meta text-muted-foreground">
           {hint}
-        </div>
-      ) : null}
+        </p>
+      )}
     </div>
   );
 }
@@ -68,7 +70,7 @@ export function PasswordField(props: Omit<FormFieldProps, "type" | "endAdornment
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
         >

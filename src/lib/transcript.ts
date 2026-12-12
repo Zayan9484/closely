@@ -10,9 +10,9 @@ export function countWords(text: string): number {
 
 export function validateTranscript(text: string): string | undefined {
   const len = text.trim().length;
-  if (len === 0) return "Paste a conversation transcript to analyse.";
+  if (len === 0) return "Paste a conversation transcript to analyze.";
   if (len < TRANSCRIPT_MIN_CHARS)
-    return `This transcript is too short to analyse reliably. Add at least ${TRANSCRIPT_MIN_CHARS} characters.`;
+    return `This transcript is too short to analyze reliably. Add at least ${TRANSCRIPT_MIN_CHARS} characters.`;
   if (len > TRANSCRIPT_MAX_CHARS)
     return `This transcript is too long. The limit is ${TRANSCRIPT_MAX_CHARS.toLocaleString("en-US")} characters per analysis.`;
 }

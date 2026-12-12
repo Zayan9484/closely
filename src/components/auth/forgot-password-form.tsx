@@ -1,37 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { AuthNotConnected } from "@/components/auth/auth-not-connected";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
+import { useFormValidation } from "@/hooks/use-form-validation";
 import { validateEmail } from "@/lib/validation";
 
+type Field = "email";
+const validators = { email: (v: string) => validateEmail(v) };
+
 export function ForgotPasswordForm() {
-  const [error, setError] = useState<string>();
-  const [submitted, setSubmitted] = useState(false);
+  const [email, setEmail] = useState("");
+  const [notConnected, setNotConnected] = useState(false);
+  const { errors, onFieldChange, onFieldBlur, validateAll } = useFormValidation<Field>(validators);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const err = validateEmail(String(data.get("email") ?? ""));
-    setError(err);
-    setSubmitted(!err);
+    if (validateAll({ email })) {
+      inputRef.current?.focus();
+      setNotConnected(false);
+      return;
+    }
+    setNotConnected(true);
   }
 
   return (
     <form noValidate onSubmit={onSubmit} className="grid gap-5">
-      {submitted && <AuthNotConnected action="Password reset" />}
+      {notConnected && <AuthNotConnected action="Password reset" />}
       <FormField
+        ref={inputRef}
         label="Email"
         name="email"
         type="email"
         autoComplete="email"
         placeholder="you@company.com"
-        error={error}
-        autoFocus
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          onFieldChange("email", e.target.value, { email: e.target.value });
+        }}
+        onBlur={(e) => onFieldBlur("email", e.target.value, { email })}
+        error={errors.email}
       />
-      <Button type="submit" size="lg" className="h-10 w-full">
+      <Button type="submit" size="lg" className="w-full">
         Send reset link
       </Button>
     </form>
