@@ -68,15 +68,25 @@ export function createBillingStore(): BillingStore {
       if (error) throw new Error(`subscriptions read failed (${error.code ?? "unknown"})`);
       return (data as StoredSubscription | null) ?? null;
     },
-    async saveSubscription(row) {
-      const { error } = await admin
-        .from("subscriptions")
-        .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-      if (error) throw new Error(`subscriptions write failed (${error.code ?? "unknown"})`);
-    },
-    async setPlan(userId, plan: PlanId) {
-      const { error } = await admin.from("profiles").update({ plan }).eq("id", userId);
-      if (error) throw new Error(`profiles update failed (${error.code ?? "unknown"})`);
+    async applySubscription(row, profilePlan: PlanId) {
+      const { data, error } = await admin.rpc("apply_paddle_subscription", {
+        p_user_id: row.user_id,
+        p_customer_id: row.paddle_customer_id,
+        p_subscription_id: row.paddle_subscription_id,
+        p_status: row.status,
+        p_plan: row.plan,
+        p_price_id: row.price_id,
+        p_period_start: row.current_period_start,
+        p_period_end: row.current_period_end,
+        p_cancel_at_period_end: row.cancel_at_period_end,
+        p_event_at: row.last_event_at,
+        p_profile_plan: profilePlan,
+      });
+      if (error) throw new Error(`apply_paddle_subscription failed (${error.code ?? "unknown"})`);
+      if (data !== "applied" && data !== "stale_event" && data !== "other_subscription") {
+        throw new Error("apply_paddle_subscription returned an unexpected result");
+      }
+      return data;
     },
   };
 }

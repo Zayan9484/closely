@@ -1,6 +1,9 @@
 import { createBillingStore, getBillingConfig } from "@/lib/billing/server";
 import { processPaddleWebhook, webhookLogLine } from "@/lib/billing/webhook";
 
+/** 1 MB: generous for Paddle's JSON events (a few KB each). */
+const MAX_BODY_BYTES = 1024 * 1024;
+
 /**
  * Paddle notification destination: POST /api/webhooks/paddle
  *
@@ -15,8 +18,19 @@ export async function POST(request: Request) {
     return Response.json({ error: "not_configured" }, { status: 503 });
   }
 
+  // Paddle events are a few KB. Refuse anything far larger before reading it.
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > MAX_BODY_BYTES) {
+    console.warn("[paddle] webhook rejected: body too large");
+    return Response.json({ result: "too_large" }, { status: 413 });
+  }
+
   // The exact bytes Paddle signed: read as text, never parse first.
   const rawBody = await request.text();
+  if (rawBody.length > MAX_BODY_BYTES) {
+    console.warn("[paddle] webhook rejected: body too large");
+    return Response.json({ result: "too_large" }, { status: 413 });
+  }
   const signature = request.headers.get("paddle-signature");
 
   try {
@@ -28,7 +42,7 @@ export async function POST(request: Request) {
       store: createBillingStore(),
     });
     const line = webhookLogLine(outcome);
-    if (outcome.status !== 200 || ["unknown_user", "unknown_price", "other_subscription"].includes(outcome.result)) {
+    if (outcome.status !== 200 || ["unknown_user", "unverified_link", "unknown_price", "other_subscription"].includes(outcome.result)) {
       console.warn(line);
     } else {
       console.info(line);

@@ -10,7 +10,8 @@ import {
   readBillingConfig,
   resolveAllowedPrice,
 } from "@/lib/billing/config";
-import { processPaddleWebhook, webhookLogLine, type BillingStore, type StoredSubscription } from "@/lib/billing/webhook";
+import { LINK_MAX_AGE_MS, signCheckoutLink, verifyCheckoutLink } from "@/lib/billing/link";
+import { decideApply, processPaddleWebhook, webhookLogLine, type BillingStore, type StoredSubscription } from "@/lib/billing/webhook";
 import type { PlanId } from "@/lib/plans";
 
 const SECRET = "pdl_ntfset_test_secret";
@@ -30,7 +31,7 @@ function subscriptionEvent({
   occurredAt = "2026-12-13T10:00:00.000Z",
   status = "active",
   priceId = PRICES.starter,
-  customData = { user_id: USER } as Record<string, unknown> | null,
+  customData = "signed" as Record<string, unknown> | null | "signed",
   subscriptionId = "sub_01",
   scheduledChange = null as null | { action: string; effective_at: string; resume_at: null },
 } = {}) {
@@ -90,7 +91,8 @@ function subscriptionEvent({
           product: null,
         },
       ],
-      custom_data: customData,
+      // Default: the link the server signs at checkout, issued a minute before the event.
+      custom_data: customData === "signed" ? signCheckoutLink(USER, SECRET, Date.parse(occurredAt) - 60_000) : customData,
       import_meta: null,
     },
   });
@@ -129,13 +131,14 @@ class FakeStore implements BillingStore {
   async getSubscription(userId: string) {
     return this.subs.get(userId) ?? null;
   }
-  async saveSubscription(row: StoredSubscription) {
+  /** Same rules as the Postgres function apply_paddle_subscription. */
+  async applySubscription(row: StoredSubscription, profilePlan: PlanId) {
+    const result = decideApply(this.subs.get(row.user_id) ?? null, row);
+    if (result !== "applied") return result;
     this.writes++;
     this.subs.set(row.user_id, row);
-  }
-  async setPlan(userId: string, plan: PlanId) {
-    this.writes++;
-    this.plans.set(userId, plan);
+    this.plans.set(row.user_id, profilePlan);
+    return result;
   }
 }
 
@@ -199,11 +202,35 @@ test("an event delivered twice is applied once", async () => {
 
 test("an event is recorded only after it was applied, so a failure is retried", async () => {
   const store = new FakeStore();
-  store.setPlan = async () => {
+  store.applySubscription = async () => {
     throw new Error("db down");
   };
   await assert.rejects(deliver(store, subscriptionEvent({ eventId: "evt_retry" })));
   assert.equal(store.events.has("evt_retry"), false);
+});
+
+test("the apply rules match the SQL function: stale events and old subscriptions ending", () => {
+  const row = (over: Partial<StoredSubscription>): StoredSubscription => ({
+    user_id: USER,
+    paddle_customer_id: "ctm_01",
+    paddle_subscription_id: "sub_01",
+    status: "active",
+    plan: "growth",
+    price_id: PRICES.growth,
+    current_period_start: null,
+    current_period_end: null,
+    cancel_at_period_end: false,
+    last_event_at: "2026-12-13T12:00:00.000Z",
+    ...over,
+  });
+  assert.equal(decideApply(null, row({})), "applied");
+  assert.equal(decideApply(row({}), row({ last_event_at: "2026-12-13T12:00:01.000Z" })), "applied");
+  assert.equal(decideApply(row({}), row({ last_event_at: "2026-12-13T12:00:00.000Z" })), "applied", "same instant is not stale");
+  assert.equal(decideApply(row({}), row({ last_event_at: "2026-12-13T11:59:59.000Z" })), "stale_event");
+  assert.equal(decideApply(row({}), row({ paddle_subscription_id: "sub_old", status: "canceled" })), "other_subscription");
+  assert.equal(decideApply(row({}), row({ paddle_subscription_id: "sub_old", last_event_at: "2026-12-13T11:00:00.000Z" })), "stale_event");
+  assert.equal(decideApply(row({}), row({ paddle_subscription_id: "sub_new", last_event_at: "2026-12-13T13:00:00.000Z" })), "applied");
+  assert.equal(decideApply(row({ status: "canceled" }), row({ paddle_subscription_id: "sub_new", last_event_at: "2026-12-01T00:00:00.000Z" })), "applied", "a new subscription after a canceled one");
 });
 
 test("an older event never overwrites a newer one (out-of-order delivery)", async () => {
@@ -304,22 +331,53 @@ test("an old subscription ending doesn't downgrade a user with another live one"
 
 // --- Unknown user ------------------------------------------------------------
 
-test("missing custom_data.user_id: warn, 200, no change", async () => {
+test("missing custom_data on a new subscription: warn, 200, no change", async () => {
   const store = new FakeStore();
   const outcome = await deliver(store, subscriptionEvent({ customData: null }));
   assert.equal(outcome.status, 200);
-  assert.equal(outcome.result, "unknown_user");
+  assert.equal(outcome.result, "unverified_link");
   assert.equal(store.writes, 0);
   assert.equal(store.events.has("evt_01"), true, "recorded so Paddle stops retrying");
 });
 
-test("a user_id that isn't a known user (or isn't a uuid): warn, 200, no change", async () => {
+test("a correctly signed link for a user who doesn't exist: warn, 200, no change", async () => {
   const store = new FakeStore();
-  const unknown = await deliver(store, subscriptionEvent({ eventId: "u1", customData: { user_id: OTHER_USER } }));
-  assert.equal(unknown.result, "unknown_user");
-  const garbage = await deliver(store, subscriptionEvent({ eventId: "u2", customData: { user_id: "'; drop table profiles; --" } }));
-  assert.equal(garbage.result, "unknown_user");
+  const link = signCheckoutLink(OTHER_USER, SECRET, Date.parse("2026-12-13T09:59:00.000Z"));
+  const outcome = await deliver(store, subscriptionEvent({ eventId: "u1", customData: link }));
+  assert.equal(outcome.result, "unknown_user");
   assert.equal(store.writes, 0);
+});
+
+test("a buyer can't attach a subscription to another account by editing custom_data", async () => {
+  const store = new FakeStore();
+  store.users.add(OTHER_USER);
+  store.plans.set(OTHER_USER, "free");
+  // Unsigned user_id, as anyone could pass to Paddle.Checkout.open in the browser.
+  const spoofed = await deliver(store, subscriptionEvent({ eventId: "x1", customData: { user_id: OTHER_USER } }));
+  assert.equal(spoofed.result, "unverified_link");
+  // A real signed link for the attacker with the victim's id swapped in.
+  const mine = signCheckoutLink(USER, SECRET, Date.parse("2026-12-13T09:59:00.000Z"));
+  const swapped = await deliver(store, subscriptionEvent({ eventId: "x2", customData: { ...mine, user_id: OTHER_USER } }));
+  assert.equal(swapped.result, "unverified_link");
+  // Signed with a different secret.
+  const forged = signCheckoutLink(OTHER_USER, "pdl_ntfset_attacker", Date.parse("2026-12-13T09:59:00.000Z"));
+  assert.equal((await deliver(store, subscriptionEvent({ eventId: "x3", customData: forged }))).result, "unverified_link");
+  // Injection-looking ids are rejected outright.
+  assert.equal((await deliver(store, subscriptionEvent({ eventId: "x4", customData: { user_id: "'; drop table profiles; --" } }))).result, "unverified_link");
+  assert.equal(store.writes, 0);
+  assert.equal(store.plans.get(OTHER_USER), "free");
+});
+
+test("checkout links expire after a day and can't be dated in the future", () => {
+  const event = Date.parse("2026-12-13T10:00:00.000Z");
+  const fresh = signCheckoutLink(USER, SECRET, event - 60_000);
+  assert.equal(verifyCheckoutLink(fresh, SECRET, event), USER);
+  const old = signCheckoutLink(USER, SECRET, event - LINK_MAX_AGE_MS - 60_000);
+  assert.equal(verifyCheckoutLink(old, SECRET, event), null);
+  const future = signCheckoutLink(USER, SECRET, event + 60 * 60_000);
+  assert.equal(verifyCheckoutLink(future, SECRET, event), null);
+  assert.equal(verifyCheckoutLink({ ...fresh, link_issued_at: fresh.link_issued_at + 1 }, SECRET, event), null, "tampered timestamp");
+  assert.equal(verifyCheckoutLink(fresh, "", event), null);
 });
 
 test("without custom_data, a subscription we already know still links to its user", async () => {
@@ -333,7 +391,7 @@ test("without custom_data, a subscription we already know still links to its use
   assert.equal(store.plans.get(USER), "free");
 });
 
-test("a cancel whose payload has a foreign user_id and price still ends the stored subscription", async () => {
+test("a known subscription links by its Paddle id, whatever custom_data says", async () => {
   const store = new FakeStore();
   await deliver(store, subscriptionEvent({ eventId: "sim1", priceId: PRICES.growth }));
   const outcome = await deliver(

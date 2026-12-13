@@ -10,6 +10,8 @@
  *   recorded only after it was applied, so a failure is retried by Paddle.
  * - A plan changes only here, from a verified event: the client is never
  *   trusted.
+ * - A new subscription is linked to a user only through custom_data signed
+ *   by the server at checkout (link.ts); known ones by their Paddle id.
  * - Unknown users, unknown prices and events we don't act on return 200 with
  *   a sanitized warning, so Paddle doesn't retry them forever.
  */
@@ -17,13 +19,13 @@
 import { NodeRuntime, Webhooks, type EventEntity, type SubscriptionNotification } from "@paddle/paddle-node-sdk";
 
 import {
-  blocksNewCheckout,
   isSubscriptionStatus,
   planForPriceId,
   planForStatus,
   type PaidPlanId,
   type SubscriptionStatus,
 } from "@/lib/billing/config";
+import { verifyCheckoutLink } from "@/lib/billing/link";
 import type { PlanId } from "@/lib/plans";
 
 export type StoredSubscription = {
@@ -39,14 +41,42 @@ export type StoredSubscription = {
   last_event_at: string | null;
 };
 
+export type ApplyResult = "applied" | "stale_event" | "other_subscription";
+
 export interface BillingStore {
   hasEvent(eventId: string): Promise<boolean>;
   recordEvent(eventId: string, eventType: string): Promise<void>;
   userExists(userId: string): Promise<boolean>;
   findUserBySubscription(subscriptionId: string): Promise<string | null>;
   getSubscription(userId: string): Promise<StoredSubscription | null>;
-  saveSubscription(row: StoredSubscription): Promise<void>;
-  setPlan(userId: string, plan: PlanId): Promise<void>;
+  /**
+   * Atomically (one transaction, one user at a time): decide with
+   * decideApply() against the row as it is now, then upsert the
+   * subscription and set profiles.plan. In production this is the Postgres
+   * function apply_paddle_subscription (migration 0005).
+   */
+  applySubscription(row: StoredSubscription, profilePlan: PlanId): Promise<ApplyResult>;
+}
+
+const LIVE: SubscriptionStatus[] = ["active", "trialing", "past_due", "paused"];
+
+/**
+ * Whether an incoming subscription state may replace the stored one. The
+ * Postgres function apply_paddle_subscription applies the same rules:
+ * - an older event never overwrites a newer one (Paddle doesn't guarantee order);
+ * - an old subscription ending must not downgrade a user who has another live one.
+ */
+export function decideApply(existing: StoredSubscription | null, incoming: StoredSubscription): ApplyResult {
+  if (!existing) return "applied";
+  const newer = (a: string | null, b: string | null) => !a || !b || Date.parse(b) >= Date.parse(a);
+  if (existing.paddle_subscription_id === incoming.paddle_subscription_id) {
+    return newer(existing.last_event_at, incoming.last_event_at) ? "applied" : "stale_event";
+  }
+  if (LIVE.includes(existing.status)) {
+    if (incoming.status === "canceled" || incoming.status === "paused") return "other_subscription";
+    if (!newer(existing.last_event_at, incoming.last_event_at)) return "stale_event";
+  }
+  return "applied";
 }
 
 export type WebhookResult =
@@ -57,6 +87,7 @@ export type WebhookResult =
   | "recorded"
   | "ignored"
   | "unknown_user"
+  | "unverified_link"
   | "unknown_price"
   | "stale_event"
   | "other_subscription";
@@ -86,8 +117,6 @@ const SUBSCRIPTION_EVENTS = new Set([
 /** Events recorded for idempotency and audit, with no plan change. */
 const RECORD_ONLY_EVENTS = new Set(["transaction.completed"]);
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** Verifies Paddle-Signature (HMAC-SHA256 over "ts:body", 5s tolerance) with the SDK. */
 export async function isValidPaddleSignature(rawBody: string, secret: string, signature: string | null): Promise<boolean> {
   if (!signature || !secret) return false;
@@ -113,12 +142,6 @@ function parseEvent(rawBody: string): EventEntity | null {
   }
 }
 
-function userIdFrom(customData: unknown): string | null {
-  if (!customData || typeof customData !== "object") return null;
-  const value = (customData as Record<string, unknown>).user_id;
-  return typeof value === "string" && UUID.test(value) ? value.toLowerCase() : null;
-}
-
 /** The subscription's (single) price: the first active item, else the first item. */
 function priceIdOf(sub: SubscriptionNotification): string | null {
   const items = sub.items ?? [];
@@ -129,17 +152,22 @@ function priceIdOf(sub: SubscriptionNotification): string | null {
 async function applySubscription(
   event: EventEntity,
   prices: Record<PaidPlanId, string>,
+  linkSecret: string,
   store: BillingStore
 ): Promise<Omit<WebhookOutcome, "status" | "eventId" | "eventType">> {
   const sub = event.data as SubscriptionNotification;
   if (!sub || typeof sub.id !== "string" || !isSubscriptionStatus(sub.status)) return { result: "ignored" };
 
-  // Link to our user: custom_data.user_id (set at checkout, copied to the
-  // subscription by Paddle), else the subscription we already stored.
-  let userId = userIdFrom(sub.customData);
-  if (userId && !(await store.userExists(userId))) userId = null;
-  if (!userId) userId = await store.findUserBySubscription(sub.id);
-  if (!userId) return { result: "unknown_user" };
+  // Link to our user. A subscription we already know is linked by its Paddle
+  // id. A new one only through custom_data the server signed at checkout:
+  // the browser can't be trusted to name the user (see link.ts).
+  let userId = await store.findUserBySubscription(sub.id);
+  if (!userId) {
+    const linked = verifyCheckoutLink(sub.customData, linkSecret, event.occurredAt);
+    if (!linked) return { result: "unverified_link" };
+    userId = linked;
+  }
+  if (!(await store.userExists(userId))) return { result: "unknown_user" };
 
   const existing = await store.getSubscription(userId);
   const ending = sub.status === "canceled" || sub.status === "paused";
@@ -153,34 +181,23 @@ async function applySubscription(
   }
   if (!plan || !priceId) return { result: "unknown_price" };
 
-  if (existing) {
-    const sameSubscription = existing.paddle_subscription_id === sub.id;
-    // Paddle doesn't guarantee order: never let an older event overwrite a newer one.
-    if (sameSubscription && existing.last_event_at && Date.parse(event.occurredAt) < Date.parse(existing.last_event_at)) {
-      return { result: "stale_event" };
-    }
-    // An old subscription ending must not downgrade a user who has another live one.
-    if (!sameSubscription && blocksNewCheckout(existing.status) && ending) {
-      return { result: "other_subscription" };
-    }
-  }
-
-  await store.saveSubscription({
-    user_id: userId,
-    paddle_customer_id: sub.customerId,
-    paddle_subscription_id: sub.id,
-    status: sub.status,
-    plan,
-    price_id: priceId,
-    current_period_start: sub.currentBillingPeriod?.startsAt ?? null,
-    current_period_end: sub.currentBillingPeriod?.endsAt ?? null,
-    cancel_at_period_end: sub.scheduledChange?.action === "cancel",
-    last_event_at: event.occurredAt,
-  });
-
   const effective = planForStatus(sub.status, plan);
-  await store.setPlan(userId, effective);
-  return { result: "applied", plan: effective, subscriptionStatus: sub.status };
+  const result = await store.applySubscription(
+    {
+      user_id: userId,
+      paddle_customer_id: sub.customerId,
+      paddle_subscription_id: sub.id,
+      status: sub.status,
+      plan,
+      price_id: priceId,
+      current_period_start: sub.currentBillingPeriod?.startsAt ?? null,
+      current_period_end: sub.currentBillingPeriod?.endsAt ?? null,
+      cancel_at_period_end: sub.scheduledChange?.action === "cancel",
+      last_event_at: event.occurredAt,
+    },
+    effective
+  );
+  return result === "applied" ? { result, plan: effective, subscriptionStatus: sub.status } : { result };
 }
 
 export async function processPaddleWebhook({
@@ -208,7 +225,7 @@ export async function processPaddleWebhook({
 
   let outcome: Omit<WebhookOutcome, "status" | "eventId" | "eventType">;
   if (SUBSCRIPTION_EVENTS.has(event.eventType)) {
-    outcome = await applySubscription(event, prices, store);
+    outcome = await applySubscription(event, prices, secret, store);
   } else if (RECORD_ONLY_EVENTS.has(event.eventType)) {
     outcome = { result: "recorded" };
   } else {
