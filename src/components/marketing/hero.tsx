@@ -1,8 +1,12 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 
 import { HeroVisual } from "@/components/marketing/hero-visual";
 import { Button } from "@/components/ui/button";
+
+import meshDark from "../../../public/images/brand-mesh-dark.jpg";
+import meshLight from "../../../public/images/brand-mesh-light.jpg";
 
 const assurances = ["3 free analyses a month", "No credit card"];
 
@@ -17,7 +21,7 @@ export function Hero() {
       </div>
 
       <div className="mx-auto max-w-[1240px] px-5 pt-14 pb-24 md:pt-20 md:pb-32 lg:px-8">
-        <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
+        <div className="mx-auto flex max-w-4xl animate-in flex-col items-center text-center duration-700 fade-in fill-mode-both slide-in-from-bottom-3">
           <Link
             href="/#follow-up"
             className="group inline-flex items-center gap-2 rounded-full border bg-card/80 py-1 pr-3 pl-1 text-label text-foreground shadow-xs backdrop-blur transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -59,8 +63,15 @@ export function Hero() {
           </ul>
         </div>
 
-        <div className="relative mx-auto mt-16 max-w-[1080px] md:mt-20">
-          <HeroVisual />
+        {/* The product view sits on a soft brand-gradient stage. */}
+        <div className="relative mx-auto mt-16 max-w-[1180px] animate-in delay-200 duration-1000 fade-in fill-mode-both slide-in-from-bottom-6 md:mt-20">
+          <div className="absolute inset-0 overflow-hidden rounded-panel border shadow-card" aria-hidden="true">
+            <Image src={meshLight} alt="" fill placeholder="blur" sizes="(min-width: 1280px) 1180px, 100vw" className="object-cover dark:hidden" />
+            <Image src={meshDark} alt="" fill placeholder="blur" sizes="(min-width: 1280px) 1180px, 100vw" className="hidden object-cover dark:block" />
+          </div>
+          <div className="relative p-3 sm:p-8 xl:p-12">
+            <HeroVisual />
+          </div>
         </div>
       </div>
     </section>

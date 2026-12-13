@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, Award, BarChart3, ChevronRight, FileText, Gauge, History, MessagesSquare, Plus, Sparkles, SquarePen, TrendingUp, Zap } from "lucide-react";
@@ -15,6 +16,9 @@ import { Button } from "@/components/ui/button";
 import { getDashboardStats, getViewer } from "@/lib/data";
 import { formatShortDate } from "@/lib/dates";
 import { isPreviewMode } from "@/lib/preview";
+
+import meshDark from "../../../../public/images/brand-mesh-dark.jpg";
+import meshLight from "../../../../public/images/brand-mesh-light.jpg";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -45,7 +49,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
   return (
     <div className="space-y-8">
       <section className="relative overflow-hidden rounded-panel border bg-card p-6 shadow-card sm:p-8">
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-subtle via-card to-indigo-subtle" aria-hidden="true" />
+        <Image src={meshLight} alt="" fill placeholder="blur" sizes="(min-width: 1024px) 1100px, 100vw" className="pointer-events-none object-cover opacity-90 dark:hidden" />
+        <Image src={meshDark} alt="" fill placeholder="blur" sizes="(min-width: 1024px) 1100px, 100vw" className="pointer-events-none hidden object-cover opacity-80 dark:block" />
         <div className="pointer-events-none absolute inset-0 bg-dots opacity-50 [mask-image:linear-gradient(to_left,black,transparent_60%)]" aria-hidden="true" />
         <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
