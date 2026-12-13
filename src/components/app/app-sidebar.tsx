@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
 import { AppNav } from "@/components/app/app-nav";
-import { UsageMeter, UsageMeterSkeleton } from "@/components/app/usage-meter";
+import { shouldNudgeUpgrade, UsageMeter, UsageMeterSkeleton } from "@/components/app/usage-meter";
 import { CommandPalette, SearchButton } from "@/components/app/command-palette";
 import { DiscoveryTip } from "@/components/app/discovery-tip";
 import { NextUp } from "@/components/app/next-up";
@@ -10,13 +10,14 @@ import { UserMenu } from "@/components/app/user-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getActionPlan, getUsage, getViewer, listAnalyses } from "@/lib/data";
 import { sampleConversations } from "@/lib/samples";
+import { isBillingConfigured } from "@/lib/billing/server";
 import { isPreviewMode } from "@/lib/preview";
 
 async function SidebarAccount() {
   const [usage, viewer] = await Promise.all([getUsage(), getViewer()]);
   return (
     <>
-      <UsageMeter usage={usage} />
+      <UsageMeter usage={usage} showUpgrade={shouldNudgeUpgrade(usage, isBillingConfigured())} />
       <UserMenu viewer={viewer} isPreview={isPreviewMode()} />
     </>
   );

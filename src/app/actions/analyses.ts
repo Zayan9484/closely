@@ -8,6 +8,7 @@ import { runAnalysis } from "@/lib/ai/analyze";
 import { AnalysisError, claudeConfigProblem, scrubForLog } from "@/lib/ai/claude";
 import { PROMPT_VERSION } from "@/lib/ai/schema";
 import { getAuthUser } from "@/lib/auth";
+import { isBillingConfigured } from "@/lib/billing/server";
 import { formatDate, formatShortDate } from "@/lib/dates";
 import { getPlan, type PlanId } from "@/lib/plans";
 import { isPreviewMode } from "@/lib/preview";
@@ -141,7 +142,7 @@ export async function createAnalysis(_prev: CreateAnalysisState, formData: FormD
     return {
       status: "error",
       code: "quota",
-      message: `You've used ${used} of ${plan.analysesPerMonth} ${plan.name.toLowerCase()} analyses this month. Your limit resets on ${formatShortDate(end.toISOString())}. Paid plans are coming soon.`,
+      message: `You've used ${used} of ${plan.analysesPerMonth} ${plan.name.toLowerCase()} analyses this month. Your limit resets on ${formatShortDate(end.toISOString())}.${isBillingConfigured() ? "" : " Paid plans are coming soon."}`,
     };
   }
 

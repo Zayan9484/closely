@@ -2,8 +2,9 @@
  * Subscription plans.
  *
  * This is the single source of truth for plan limits and pricing shown in
- * the UI. In Milestone 3 each paid plan will be mapped to a Stripe Price ID
- * (via environment variables) and credit enforcement will happen server-side.
+ * the UI. Each paid plan maps to a Paddle Billing monthly price
+ * (PADDLE_PRICE_STARTER / _GROWTH / _BUSINESS, see src/lib/billing/config.ts);
+ * credits are enforced server-side (src/app/actions/analyses.ts).
  */
 
 export type PlanId = "free" | "starter" | "growth" | "business";

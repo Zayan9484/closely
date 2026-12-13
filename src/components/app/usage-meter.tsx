@@ -36,8 +36,25 @@ export function UsageBar({
   );
 }
 
+/** At or above this share of the allowance, free users see an "Upgrade" link. */
+export const UPGRADE_NUDGE_AT = 0.8;
+
+/** True when the sidebar should nudge: free plan, at least 80% used, and billing can take payments. */
+export function shouldNudgeUpgrade(usage: UsageSummary, billingAvailable: boolean): boolean {
+  return billingAvailable && usage.planId === "free" && usage.limit > 0 && usage.used / usage.limit >= UPGRADE_NUDGE_AT;
+}
+
 /** Sidebar usage card: plan, "2 of 3 analyses", bar and a link to billing. */
-export function UsageMeter({ usage, className }: { usage: UsageSummary; className?: string }) {
+export function UsageMeter({
+  usage,
+  showUpgrade = false,
+  className,
+}: {
+  usage: UsageSummary;
+  /** Small "Upgrade" text link (see shouldNudgeUpgrade). */
+  showUpgrade?: boolean;
+  className?: string;
+}) {
   const plan = getPlan(usage.planId);
   return (
     <div className={cn("rounded-card border bg-background p-3.5", className)}>
@@ -55,6 +72,14 @@ export function UsageMeter({ usage, className }: { usage: UsageSummary; classNam
         {usage.used} of {usage.limit} analyses this month
       </p>
       <UsageBar used={usage.used} limit={usage.limit} thin className="mt-2.5" />
+      {showUpgrade && (
+        <Link
+          href="/billing"
+          className="mt-2 inline-block rounded-badge text-caption text-brand-text outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          Upgrade
+        </Link>
+      )}
     </div>
   );
 }

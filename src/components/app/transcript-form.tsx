@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState, useTransition } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 
 import { createAnalysis, type CreateAnalysisState } from "@/app/actions/analyses";
@@ -37,10 +38,13 @@ export function TranscriptForm({
   remaining,
   initialValues,
   initialSampleId,
+  billingAvailable = false,
 }: {
   remaining: number;
   initialValues?: Partial<Values>;
   initialSampleId?: string;
+  /** Paid plans can be bought: the quota message links to /billing. */
+  billingAvailable?: boolean;
 }) {
   const initialSample = sampleConversations.find((s) => s.id === initialSampleId);
   const [sample, setSample] = useState<SampleConversation | undefined>(initialSample);
@@ -146,7 +150,13 @@ export function TranscriptForm({
             <FormAlert
               variant={formError.code === "preview" || formError.code === "quota" ? "warning" : "destructive"}
               title={formError.code === "invalid" ? "Check the highlighted fields" : formError.message}
-            />
+            >
+              {formError.code === "quota" && billingAvailable && (
+                <Link href="/billing" className="text-label text-brand-text underline-offset-4 hover:underline">
+                  Upgrade plan
+                </Link>
+              )}
+            </FormAlert>
           )}
 
           {sample && (
