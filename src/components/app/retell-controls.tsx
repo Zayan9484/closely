@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw, Unplug } from "lucide-react";
+import { Eye, EyeOff, RefreshCw, Unplug } from "lucide-react";
 import { toast } from "sonner";
 
 import { connectRetell, disconnectRetell, syncRetell, type IntegrationState } from "@/app/actions/integrations";
@@ -24,20 +24,21 @@ import { cn } from "@/lib/utils";
 export function RetellConnectForm({ disabled = false }: { disabled?: boolean }) {
   const [state, action, pending] = useActionState<IntegrationState, FormData>(connectRetell, { status: "idle" });
   const error = state.status === "error" ? state.message : null;
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (state.status === "ok") toast.success(state.message);
   }, [state]);
 
   return (
-    <form action={action} className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="retell-api-key">API key</Label>
-        <div className="flex flex-col gap-2 sm:flex-row">
+    <form action={action} className="space-y-1.5">
+      <Label htmlFor="retell-api-key">API key</Label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="relative min-w-0 flex-1">
           <Input
             id="retell-api-key"
             name="apiKey"
-            type="password"
+            type={visible ? "text" : "password"}
             autoComplete="off"
             spellCheck={false}
             required
@@ -45,18 +46,28 @@ export function RetellConnectForm({ disabled = false }: { disabled?: boolean }) 
             placeholder="key_…"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "retell-api-key-error" : undefined}
-            className="sm:max-w-sm"
+            className="pr-10 font-mono"
           />
-          <Button type="submit" loading={pending} disabled={disabled}>
-            {pending ? "Checking…" : "Connect"}
-          </Button>
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            disabled={disabled}
+            aria-label={visible ? "Hide API key" : "Show API key"}
+            aria-pressed={visible}
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-control text-muted-foreground transition-colors outline-hidden hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50"
+          >
+            {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
         </div>
-        {error && (
-          <p id="retell-api-key-error" className="text-meta text-destructive-text" role="alert">
-            {error}
-          </p>
-        )}
+        <Button type="submit" loading={pending} disabled={disabled}>
+          {pending ? "Checking…" : "Connect"}
+        </Button>
       </div>
+      {error && (
+        <p id="retell-api-key-error" className="text-meta text-destructive-text" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -119,6 +130,7 @@ export function DisconnectRetellButton() {
     <>
       <Button
         variant="ghost"
+        className="self-start text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text sm:self-auto"
         onClick={() => {
           setDeleteCalls(false);
           setOpen(true);
