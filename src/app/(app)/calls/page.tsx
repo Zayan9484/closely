@@ -101,7 +101,7 @@ async function CallsList({ searchParams }: { searchParams: PageProps<"/calls">["
   return (
     <div className="space-y-4">
       {data.items.some((c) => c.status === "analyzing") && <AutoRefresh intervalMs={5000} />}
-      <nav aria-label="Filter by status" className="flex gap-1 overflow-x-auto">
+      <nav aria-label="Filter by status" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {FILTERS.map((f) => (
           <Link
             key={f.value}

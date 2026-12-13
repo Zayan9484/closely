@@ -24,6 +24,9 @@ function timeOf(iso: string) {
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(iso));
 }
 
+/** Desktop columns: checkbox, agent, date, length, status, action. */
+const COLS = "md:grid-cols-[1.25rem_minmax(0,1fr)_8.5rem_4rem_7.5rem_7rem] md:gap-x-3";
+
 const checkbox = "size-4 shrink-0 cursor-pointer rounded-badge accent-brand disabled:cursor-not-allowed disabled:opacity-40";
 
 /**
@@ -97,12 +100,11 @@ export function CallsTable({ calls, preview }: { calls: ImportedCallSummary[]; p
       </div>
 
       <div aria-hidden="true" className="hidden border-b bg-muted/70 md:block">
-        <div className="grid h-10 grid-cols-[1.25rem_minmax(0,1fr)_9rem_5rem_7rem_8rem_7.5rem] items-center gap-4 px-6 text-eyebrow text-muted-foreground">
+        <div className={cn("grid items-center", COLS, "h-10 px-6 text-eyebrow text-muted-foreground")}>
           <span />
           <span>Agent</span>
           <span>Date</span>
           <span>Length</span>
-          <span>Direction</span>
           <span>Status</span>
           <span />
         </div>
@@ -116,7 +118,8 @@ export function CallsTable({ calls, preview }: { calls: ImportedCallSummary[]; p
             <li
               key={c.id}
               className={cn(
-                "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 md:min-h-14 md:grid-cols-[1.25rem_minmax(0,1fr)_9rem_5rem_7rem_8rem_7.5rem] md:px-6",
+                "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 md:min-h-16 md:px-6",
+                COLS,
                 selected.has(c.id) && selectableRow && "bg-brand-subtle/40"
               )}
             >
@@ -130,8 +133,11 @@ export function CallsTable({ calls, preview }: { calls: ImportedCallSummary[]; p
               />
               <div className="min-w-0">
                 <p className="truncate text-subheading text-foreground">{c.agentName ?? "Retell agent"}</p>
-                <p className="truncate text-meta text-muted-foreground md:hidden">
-                  {[formatDate(c.startedAt), c.durationSeconds !== null ? formatDuration(c.durationSeconds) : null].filter(Boolean).join(" · ")}
+                <p className="flex min-w-0 items-center gap-1.5 truncate text-meta text-muted-foreground">
+                  <Direction value={c.direction} />
+                  <span className="truncate md:hidden">
+                    {[formatDate(c.startedAt), c.durationSeconds !== null ? formatDuration(c.durationSeconds) : null].filter(Boolean).join(" · ")}
+                  </span>
                 </p>
               </div>
               <span className="hidden text-meta text-muted-foreground tabular md:block">
@@ -140,9 +146,6 @@ export function CallsTable({ calls, preview }: { calls: ImportedCallSummary[]; p
               </span>
               <span className="hidden text-meta text-muted-foreground tabular md:block">
                 {c.durationSeconds !== null ? formatDuration(c.durationSeconds) : "—"}
-              </span>
-              <span className="hidden md:block">
-                <Direction value={c.direction} />
               </span>
               <span className="col-start-2 md:col-start-auto">
                 <Status status={c.status} analyzable={c.analyzable} />
@@ -159,11 +162,11 @@ export function CallsTable({ calls, preview }: { calls: ImportedCallSummary[]; p
 }
 
 function Direction({ value }: { value: ImportedCallSummary["direction"] }) {
-  if (!value) return <span className="text-muted-foreground">—</span>;
+  if (!value) return null;
   const Icon = value === "inbound" ? PhoneIncoming : value === "outbound" ? PhoneOutgoing : Globe;
   const label = value === "inbound" ? "Inbound" : value === "outbound" ? "Outbound" : "Web";
   return (
-    <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground">
+    <span className="inline-flex shrink-0 items-center gap-1 after:content-['·'] after:ml-0.5 md:after:content-none">
       <Icon className="size-3.5" aria-hidden="true" />
       {label}
     </span>
