@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    // Milestone 4: forward to an error-reporting service.
-    console.error(error);
+    // Browser console only (the server already logged the details). Kept to
+    // the digest: messages can contain user data.
+    const ref = typeof error === "object" && error !== null && "digest" in error ? String(error.digest) : "client error";
+    console.error(`[app] page error (${ref})`);
   }, [error]);
 
   const digest =
