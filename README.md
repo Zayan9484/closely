@@ -201,7 +201,7 @@ Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in t
 - **Checkout** (`src/components/billing/billing-checkout.tsx`, `src/app/actions/billing.ts`):
   1. On /billing, a free user clicks **Upgrade to …**.
   2. `startCheckout` verifies the user and accepts the price only if it's one of the three configured price IDs. It refuses if the user already has a live subscription.
-  3. The browser opens Paddle's overlay checkout with that price, the user's email and `customData: { user_id }`.
+  3. The server signs the checkout's `customData` (`user_id`, issue time and an HMAC, `src/lib/billing/link.ts`). The browser opens Paddle's overlay checkout with that price, the user's email and that `customData`. Paddle's own checkout collects the card and runs the bank's 3-D Secure check when the card needs it.
   4. On `checkout.completed` the page shows "Confirming your upgrade…" and polls the plan every 2 s for up to 60 s. It then shows success, or "This is taking longer than usual. Refresh in a minute."
 - **Webhook** (`POST /api/webhooks/paddle`, `src/lib/billing/webhook.ts`):
   1. Verifies `Paddle-Signature` against the raw body with the SDK (HMAC-SHA256, 5 s tolerance). An invalid signature gets a 401 and changes nothing.
@@ -211,11 +211,16 @@ Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in t
      - `past_due` keeps the paid plan (grace while Paddle retries the payment).
      - `paused` and `canceled` set the plan to `free`.
   4. `transaction.completed` is recorded only.
-  5. The user comes from `custom_data.user_id`, falling back to the stored subscription. If neither is known, the handler logs a warning and returns 200, so Paddle doesn't retry forever.
-  6. Out-of-order events are ignored using `occurred_at`. An old subscription ending doesn't downgrade a user who has another live one.
+  5. A known subscription is linked to its user by its Paddle id. A new one is linked only if its `custom_data` carries a valid, at most one day old signature from step 3, so editing `user_id` in the browser can't attach a subscription to someone else's account (`unverified_link`). An unknown user also returns 200 with a warning, so Paddle doesn't retry forever.
+  6. The subscription row and `profiles.plan` are written together by the Postgres function `apply_paddle_subscription` (migration 0005), in one transaction and one user at a time. Older events are skipped using `occurred_at`, and an old subscription ending doesn't downgrade a user who has another live one.
   7. Each event writes one sanitized log line, e.g. `[paddle] event=subscription.updated id=evt_… result=applied status=active plan=growth`. It never includes payloads, emails or card data.
   8. `src/proxy.ts` skips `/api/webhooks/` entirely, so the webhook is never redirected to /login.
-- **Plan changes** (paid users): `changePlan` calls Paddle's update-subscription API.
+- **Plan changes** (paid users), with these checks before the saved card is charged:
+  - The dialog first shows Paddle's preview: the amount charged now, any credit, the next bill and the card on file, with **Use a different card** (Paddle's update-payment-method page).
+  - The user confirms with their password. The server re-checks it with a temporary sign-in that it revokes right after, leaving the user's own sessions alone.
+  - At most 6 attempts per user per 15 minutes, one change at a time per user, and 20 previews per 15 minutes. These limits live in memory, per server instance.
+  - The current plan is read from Paddle, the change is priced again, and it's refused if the amount differs from the one the user confirmed.
+  - `on_payment_failure: prevent_change`: if the bank declines or asks for verification, the subscription stays as it was and the user is told. If Paddle times out, the page says the result is unknown and keeps checking.
   - Upgrades use `prorated_immediately`.
   - Downgrades use `prorated_next_billing_period`: nothing is charged now and the unused time is credited on the next bill.
   - Paddle Billing can't schedule an item change for a later date (scheduled changes are only cancel, pause and resume), so a downgrade's new plan and lower allowance apply as soon as Paddle confirms it. The confirmation dialog says so.
@@ -225,18 +230,20 @@ Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in t
 - **Upgrade nudge:** the sidebar's Billing item shows this month's usage ("1/3"). For free users at 80% or more, with billing configured, it becomes an "Upgrade" pill.
 - **Test mode:** while `PADDLE_ENVIRONMENT=sandbox`, /billing, the plan cards, the landing pricing and the quota-reached prompt show a "Test mode" badge.
 
-### Database: migration 0004
+### Database: migrations 0004 and 0005
 
 The spec called this file `0003_billing.sql`. `0003_usage_events.sql` already exists, so it's **`supabase/migrations/0004_billing.sql`**. It adds two tables:
 
 - **`subscriptions`**, one row per user: `user_id` (pk), `paddle_customer_id`, `paddle_subscription_id` (unique), `status`, `plan`, `price_id`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, `last_event_at` (for out-of-order events) and `updated_at`. RLS: users can SELECT their own row. There are no insert, update or delete policies.
 - **`paddle_events`**: `event_id` (pk), `event_type`, `received_at`. RLS is on with no policies, so users have no access at all.
 
+**`0005_billing_apply.sql`** adds the function `apply_paddle_subscription`, which the webhook uses to write the subscription row and the plan atomically. Only the server's secret key (the `service_role`) may execute it.
+
 With `DATABASE_URL` set, `npm run dev` / `npm start` applies it automatically. Without it, apply it by hand:
 
 1. Open your Supabase project, then **SQL Editor** → **New query**.
-2. Paste the whole of `supabase/migrations/0004_billing.sql`, then click **Run**.
-3. Check **Table Editor**: `subscriptions` and `paddle_events` exist, both with RLS enabled.
+2. Paste the whole of `supabase/migrations/0004_billing.sql`, then click **Run**. Do the same with `0005_billing_apply.sql`.
+3. Check **Table Editor**: `subscriptions` and `paddle_events` exist, both with RLS enabled, and **Database → Functions** lists `apply_paddle_subscription`.
 
 ### Set up Paddle (sandbox), click by click
 
@@ -341,6 +348,9 @@ Webhook logs appear in the `npm run dev` window, one line per event. Paddle also
 - Set the live **default payment link** to the production /billing URL.
 - Create live products and prices, a live API key (`pdl_live_apikey_…`), a client-side token (`live_…`) and a notification destination pointing at the production URL. Then set both environment variables to `production`. The "Test mode" badge disappears.
 - Optionally allowlist Paddle's webhook IPs in front of the app.
+- Make sure your host or reverse proxy sets `X-Forwarded-Host` itself (Vercel does). Next's Server Action origin check trusts it.
+- With several server instances, move the plan-change rate limit and lock from memory to the database.
+- In Supabase, leave "single session per user" off. The password re-check signs in briefly, and with that setting on it would end the user's real session.
 
 ## Project structure
 
