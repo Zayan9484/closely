@@ -1,8 +1,10 @@
 import Image from "next/image";
-import { AlertTriangle, ArrowRight, Check, CircleDollarSign, ClipboardCheck, GraduationCap, Mail, ShieldAlert, Swords, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowRight, CircleDollarSign, ClipboardCheck, GraduationCap, Mail, ShieldAlert, Sparkles, Swords, TrendingUp, type LucideIcon } from "lucide-react";
 
 import { FloatCard, IconTile } from "@/components/marketing/mock";
-import { Eyebrow } from "@/components/marketing/section-heading";
+import { ProductTourTabs, type TourTab } from "@/components/marketing/product-tour-tabs";
+import { SectionHeading } from "@/components/marketing/section-heading";
 import { ScoreRing, TalkShareBar } from "@/components/report/charts";
 import { EvidenceQuote } from "@/components/report/evidence-quote";
 import { healthCopy } from "@/components/report/health-copy";
@@ -14,46 +16,7 @@ import { cn } from "@/lib/utils";
 
 import callPhoto from "../../../public/images/landing-video-call.jpg";
 
-type Block = {
-  id: string;
-  eyebrow: string;
-  title: string;
-  body: string;
-  points: string[];
-  visual: React.ReactNode;
-  tint: string;
-};
-
-/** Text half of a feature block. */
-function Copy({ block }: { block: Block }) {
-  return (
-    <div className="max-w-xl">
-      <Eyebrow>{block.eyebrow}</Eyebrow>
-      <h2 className="mt-4 text-headline text-foreground">{block.title}</h2>
-      <p className="mt-4 text-lead text-muted-foreground">{block.body}</p>
-      <ul className="mt-7 space-y-3">
-        {block.points.map((p) => (
-          <li key={p} className="flex gap-3 text-prose text-foreground">
-            <span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-brand-text ring-1 ring-brand-muted" aria-hidden="true">
-              <Check className="size-3" strokeWidth={3} />
-            </span>
-            {p}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** Tinted stage the product fragments sit on. */
-function Stage({ tint, children, className }: { tint: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("relative overflow-hidden rounded-panel border p-5 sm:p-8", tint, className)}>
-      <div className="pointer-events-none absolute inset-0 bg-dots opacity-60 mask-fade-radial" aria-hidden="true" />
-      <div className="relative">{children}</div>
-    </div>
-  );
-}
+type Block = Omit<TourTab, "icon"> & { icon: LucideIcon; iconTone: React.ComponentProps<typeof IconTile>["tone"] };
 
 /** Call-score skill labels (charts.tsx is a client module, so its copy can't be read here). */
 const DIMENSION_LABELS = {
@@ -71,7 +34,7 @@ const statusCopy: Record<string, { label: string; tone: DotTone }> = {
   unknown: { label: "Unknown", tone: "neutral" },
 };
 
-export function FeatureBlocks() {
+export function ProductTour() {
   const report = getPreviewReport("cloud-migration-discovery");
   if (!report) return null;
   const r = report.result;
@@ -84,14 +47,11 @@ export function FeatureBlocks() {
   const blocks: Block[] = [
     {
       id: "insights",
-      eyebrow: "Deal insights",
+      label: "Deal insights",
+      icon: TrendingUp,
+      iconTone: "success",
       title: "See what the buyer actually meant",
-      body: "Every call is read for the moments that move revenue, and each one comes back with the customer's own words.",
-      points: [
-        "Buying signals, pain points and objections, with how each was handled",
-        "Competitors named on the call, in the buyer's words",
-        "Revenue the conversation pointed to that nobody pursued",
-      ],
+      body: "Signals, objections and competitors, each in the customer's own words.",
       tint: "bg-gradient-to-br from-brand-subtle via-card to-indigo-subtle",
       visual: (
         <div className="space-y-3">
@@ -142,14 +102,11 @@ export function FeatureBlocks() {
     },
     {
       id: "qualification",
-      eyebrow: "Qualification",
+      label: "Qualification",
+      icon: ClipboardCheck,
+      iconTone: "indigo",
       title: "Know exactly where the deal stands",
-      body: "A transparent deal health score, BANT status and the risks that could stall it, so pipeline reviews start from facts.",
-      points: [
-        "Deal health from interest, qualification, outcome and risk",
-        "Budget, authority, need and timeline marked confirmed, partial or unknown",
-        "Risks ranked by severity, each with a way to reduce it",
-      ],
+      body: "Deal health, BANT status and the risks that could stall it.",
       tint: "bg-gradient-to-br from-indigo-subtle via-card to-sky-subtle",
       visual: (
         <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
@@ -212,14 +169,11 @@ export function FeatureBlocks() {
     },
     {
       id: "coaching",
-      eyebrow: "Coaching",
+      label: "Coaching",
+      icon: GraduationCap,
+      iconTone: "violet",
       title: "Coach from real moments, not hunches",
-      body: "A call score across five sales skills, talk-time balance and the exact turns behind every piece of feedback.",
-      points: [
-        "Discovery, listening, value, objection handling and next steps, each scored",
-        "Talk share checked against the recommended 35–45% range",
-        "Questions to ask on the next call",
-      ],
+      body: "Five skills scored, talk-time balance and the turns behind each note.",
       tint: "bg-gradient-to-br from-violet-subtle via-card to-brand-subtle",
       visual: (
         <div className="relative pb-24 sm:pb-6">
@@ -264,14 +218,11 @@ export function FeatureBlocks() {
     },
     {
       id: "follow-up",
-      eyebrow: "Deal brief & follow-up",
+      label: "Follow-up",
+      icon: Mail,
+      iconTone: "sky",
       title: "Act while the deal is still warm",
-      body: "A lead AI strategist reads every finding and writes your plan: the top three priorities, next steps and a recap email ready to send.",
-      points: [
-        "The deal in one sentence, with an honest outlook",
-        "Three priorities with an owner and timing",
-        "A follow-up email that quotes what the customer asked for",
-      ],
+      body: "Your top three priorities and a recap email, ready to send.",
       tint: "bg-gradient-to-br from-sky-subtle via-card to-brand-subtle",
       visual: (
         <div className="space-y-3">
@@ -314,18 +265,39 @@ export function FeatureBlocks() {
     },
   ];
 
+  const tabs: TourTab[] = blocks.map(({ icon, iconTone, ...b }) => ({ ...b, icon: <IconTile icon={icon} tone={iconTone} size="sm" /> }));
+
   return (
-    <div className="space-y-24 md:space-y-32">
-      {blocks.map((block, i) => (
-        <section key={block.id} id={block.id} className="scroll-mt-24">
-          <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-5 lg:grid-cols-2 lg:gap-20 lg:px-8">
-            <div className={cn(i % 2 === 1 && "lg:order-2")}>
-              <Copy block={block} />
-            </div>
-            <Stage tint={block.tint}>{block.visual}</Stage>
-          </div>
-        </section>
+    <section id="tour" className="relative scroll-mt-20 pt-4 pb-24 md:pt-8 md:pb-28">
+      {/* Anchors for the header menu; the tabs read the hash and open the matching panel. */}
+      {tabs.map((t) => (
+        <span key={t.id} id={t.id} className="absolute top-0 scroll-mt-20" aria-hidden="true" />
       ))}
-    </div>
+      <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
+        <SectionHeading
+          eyebrow="Product tour"
+          title="One call, four answers"
+          description="Follow a fictional discovery call through the report."
+        />
+        <div className="reveal mt-14">
+          <ProductTourTabs
+            tabs={tabs}
+            footer={
+              <Link
+                href="/signup"
+                className="group flex items-center gap-3 rounded-card border border-dashed px-5 py-4 transition-colors hover:border-brand hover:bg-brand-subtle/50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <IconTile icon={Sparkles} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-label text-foreground">Try it on a sample call</span>
+                  <span className="block text-caption text-muted-foreground">Free, no card, about a minute</span>
+                </span>
+                <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-text" aria-hidden="true" />
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    </section>
   );
 }

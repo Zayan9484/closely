@@ -4,42 +4,34 @@ import { IconTile } from "@/components/marketing/mock";
 import { SectionHeading } from "@/components/marketing/section-heading";
 
 const steps = [
-  {
-    icon: ClipboardPaste,
-    title: "Paste a transcript",
-    body: "From any call recorder, meeting tool or notes. Speaker labels help, but aren't required.",
-  },
-  {
-    icon: ScanSearch,
-    title: "Specialist agents read the call",
-    body: "Five agents analyze signals, follow-up, coaching, dynamics and your domain in parallel. A lead strategist writes the brief.",
-  },
-  {
-    icon: Send,
-    title: "Act on the report",
-    body: "Work the top three priorities and send a follow-up that references what the customer actually said.",
-  },
-];
+  { icon: ClipboardPaste, title: "Paste a transcript", body: "From any recorder or meeting tool.", tone: "brand" },
+  { icon: ScanSearch, title: "AI reads the call", body: "Six agents analyze it in parallel.", tone: "indigo" },
+  { icon: Send, title: "Act on the report", body: "Priorities and a follow-up, in under a minute.", tone: "violet" },
+] as const;
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-20 py-24 md:py-32">
+    <section id="how-it-works" className="scroll-mt-20 py-24 md:py-28">
       <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
-        <SectionHeading
-          eyebrow="How it works"
-          title="From transcript to next step in three moves"
-          description="No integrations to set up. Start with the conversations you already have."
-        />
-        <ol className="relative mt-16 grid gap-6 md:grid-cols-3">
-          <span className="absolute top-11 right-[16%] left-[16%] hidden border-t-2 border-dashed border-border-strong md:block" aria-hidden="true" />
+        <SectionHeading eyebrow="How it works" title="Three steps. No setup." />
+        <ol className="reveal relative mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3 md:gap-6">
+          {/* Moving dashes between the steps hint at the flow. */}
+          <span className="animate-dash absolute top-[3.5rem] right-[18%] left-[18%] hidden h-0.5 md:block" aria-hidden="true" />
           {steps.map((step, i) => (
-            <li key={step.title} className="relative flex flex-col items-center rounded-card border bg-card px-6 pt-8 pb-7 text-center shadow-card">
-              <span className="absolute -top-3 rounded-full border bg-background px-2.5 py-0.5 text-mono-meta text-muted-foreground">
-                Step {i + 1}
+            <li
+              key={step.title}
+              className="relative flex items-center gap-4 rounded-card border bg-card p-5 shadow-card md:flex-col md:px-6 md:pt-8 md:pb-7 md:text-center"
+            >
+              <span className="relative">
+                <IconTile icon={step.icon} tone={step.tone} size="lg" className="ring-4 ring-card" />
+                <span className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-ink text-caption text-ink-foreground tabular" aria-hidden="true">
+                  {i + 1}
+                </span>
               </span>
-              <IconTile icon={step.icon} size="lg" className="ring-4 ring-background" />
-              <h3 className="mt-5 text-card-title text-foreground">{step.title}</h3>
-              <p className="mt-2 text-body text-muted-foreground">{step.body}</p>
+              <span className="min-w-0">
+                <span className="block text-card-title text-foreground md:mt-1">{step.title}</span>
+                <span className="mt-1 block text-body text-muted-foreground">{step.body}</span>
+              </span>
             </li>
           ))}
         </ol>

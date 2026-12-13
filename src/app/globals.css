@@ -521,6 +521,65 @@
   animation: float-y 6s ease-in-out 1.5s infinite;
 }
 
+/* Endless horizontal scroll: the track holds the items twice. */
+@keyframes marquee-x {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@utility animate-marquee {
+  animation: marquee-x 40s linear infinite;
+}
+
+/* Product-tour progress bar: fills over the tab's dwell time. */
+@keyframes fill-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@utility animate-fill {
+  transform-origin: left;
+  animation: fill-x var(--fill-duration, 7s) linear both;
+}
+
+/* Dashes that drift along a connector line. */
+@keyframes dash-x {
+  to {
+    background-position-x: 24px;
+  }
+}
+@utility animate-dash {
+  background-image: linear-gradient(to right, var(--border-strong) 50%, transparent 50%);
+  background-size: 12px 2px;
+  background-repeat: repeat-x;
+  animation: dash-x 1.2s linear infinite;
+}
+
+/* Fade-and-rise as an element scrolls into view. Pure CSS: where scroll
+   timelines aren't supported, or motion is reduced, content just shows. */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

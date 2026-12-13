@@ -4,7 +4,7 @@ import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { HeroVisual } from "@/components/marketing/hero-visual";
 import { Button } from "@/components/ui/button";
 
-const assurances = ["3 free analyses every month", "No credit card required", "Report in under a minute"];
+const assurances = ["3 free analyses a month", "No credit card"];
 
 export function Hero() {
   return (
@@ -34,8 +34,7 @@ export function Hero() {
             Turn every conversation into an <span className="text-gradient-brand">opportunity.</span>
           </h1>
           <p className="mt-6 max-w-[58ch] text-lead text-muted-foreground">
-            Closely reads your sales calls and shows what the buyer meant, where the deal stands and what to do next, with
-            the exact quote behind every finding.
+            Paste a sales call. Get what the buyer meant and what to do next, each backed by a quote.
           </p>
 
           <div className="mt-9 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">

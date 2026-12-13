@@ -5,28 +5,20 @@ import { SectionHeading } from "@/components/marketing/section-heading";
 
 const faqs = [
   {
-    q: "How is Closely different from a call summary tool?",
-    a: "Summaries describe what happened. Closely focuses on what it means commercially (buying signals, objections, competitor mentions and revenue you might have missed) and backs each finding with the transcript turns it came from.",
+    q: "How is this different from a call summary?",
+    a: "Summaries say what happened. Closely shows what it means for the deal (signals, objections, missed revenue) and links each finding to the transcript.",
   },
   {
-    q: "Does the AI ever make things up?",
-    a: "Closely is designed to report only what the transcript supports. Direct statements are marked Stated and quoted; anything the AI infers is marked Inferred so you can judge it for yourself.",
+    q: "Does the AI make things up?",
+    a: "Every quote is checked against the transcript, and anything the AI infers is labelled Inferred so you can judge it.",
   },
   {
     q: "What can I analyze?",
-    a: "Any sales conversation you have as text: discovery calls, demos, negotiations or check-ins. Paste the transcript from your recorder or meeting tool. Audio upload is planned for a future release.",
-  },
-  {
-    q: "Can I try it without using my own calls?",
-    a: "Yes. The app includes fictional sample transcripts, clearly marked, so you can see how a report works straight away.",
+    a: "Any sales conversation you have as text: discovery calls, demos or negotiations. Fictional samples are included to try first.",
   },
   {
     q: "Who can see my analyses?",
-    a: "Each account has its own private analysis history. Your transcripts and reports are visible only to you when you're signed in.",
-  },
-  {
-    q: "What happens when I run out of analyses?",
-    a: "Your dashboard shows how many analyses you have left. When you reach your monthly limit, new analyses pause until your allowance resets at the start of the next month.",
+    a: "Only you. Each account's transcripts and reports are private.",
   },
 ];
 
@@ -39,11 +31,10 @@ export function Faq() {
             align="left"
             eyebrow="FAQ"
             title="Questions, answered"
-            description="How Closely works, what it analyzes and how your data is handled."
           />
           <div className="mt-8 rounded-card border bg-card p-5 shadow-card">
             <p className="text-heading text-foreground">Still have a question?</p>
-            <p className="mt-1 text-body text-muted-foreground">Try it on a fictional sample call first. It takes less than a minute.</p>
+            <p className="mt-1 text-body text-muted-foreground">Try a fictional sample call. It takes a minute.</p>
             <Link href="/signup" className="mt-3 inline-flex items-center gap-1 rounded-badge text-label text-brand-text hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring">
               Start free <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>

@@ -1,31 +1,16 @@
 import { BadgeCheck, Link2, LockKeyhole, Scale } from "lucide-react";
 
+import { CountUp } from "@/components/marketing/count-up";
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { getPreviewReport } from "@/lib/data/preview-reports";
 import { preprocessTranscript } from "@/lib/ai/preprocess";
 import { cn } from "@/lib/utils";
 
 const principles = [
-  {
-    icon: Link2,
-    title: "Every finding cites the transcript",
-    body: "Each insight links to the exact turns it came from. Check it in seconds.",
-  },
-  {
-    icon: BadgeCheck,
-    title: "Quotes are verified, word for word",
-    body: "A quote that can't be found in the transcript is dropped before you see it.",
-  },
-  {
-    icon: Scale,
-    title: "Stated and inferred, kept apart",
-    body: "What the buyer said is marked Stated. What the AI concludes is marked Inferred.",
-  },
-  {
-    icon: LockKeyhole,
-    title: "Private to your account",
-    body: "Your transcripts and reports are visible only to you, and never written to logs.",
-  },
+  { icon: Link2, title: "Every finding cites the transcript" },
+  { icon: BadgeCheck, title: "Quotes verified word for word" },
+  { icon: Scale, title: "Stated and inferred, kept apart" },
+  { icon: LockKeyhole, title: "Private to your account" },
 ];
 
 const stats = [
@@ -58,23 +43,22 @@ export function Evidence() {
               align="left"
               eyebrow="Proof, not guesswork"
               title="Every finding comes with a receipt"
-              description="Call summaries tell you what happened. Closely shows you where the revenue is, and exactly where it heard it."
+              description="Click any finding to see the exact line it came from."
             />
-            <ul className="mt-10 grid gap-6 sm:grid-cols-2">
+            <ul className="mt-10 grid gap-3 sm:grid-cols-2">
               {principles.map((p) => (
-                <li key={p.title}>
-                  <span className="flex size-10 items-center justify-center rounded-control bg-ink-raised text-brand-text ring-1 ring-ink-border" aria-hidden="true">
-                    <p.icon className="size-5" />
+                <li key={p.title} className="flex items-center gap-3 rounded-card border border-ink-border bg-ink-raised/60 px-4 py-3">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-ink text-brand-text ring-1 ring-ink-border" aria-hidden="true">
+                    <p.icon className="size-4" />
                   </span>
-                  <h3 className="mt-4 text-heading text-ink-foreground">{p.title}</h3>
-                  <p className="mt-1.5 text-body text-ink-muted">{p.body}</p>
+                  <span className="text-label text-ink-foreground">{p.title}</span>
                 </li>
               ))}
             </ul>
           </div>
 
           {signal && excerpt.length > 0 && (
-            <div className="relative">
+            <div className="reveal relative">
               <div className="rounded-panel border border-ink-border bg-ink-raised/80 p-2 shadow-float backdrop-blur">
                 <div className="flex items-center justify-between px-3 py-2.5">
                   <p className="text-label text-ink-foreground">Transcript</p>
@@ -113,12 +97,12 @@ export function Evidence() {
           )}
         </div>
 
-        <dl className="mt-20 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-ink-border bg-ink-border lg:grid-cols-4">
+        <dl className="reveal mt-20 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-ink-border bg-ink-border lg:grid-cols-4">
           {stats.map((s) => (
             <div key={s.label} className="bg-ink px-6 py-7">
               <dt className="sr-only">{s.label}</dt>
               <dd>
-                <span className="block text-metric-xl text-ink-foreground">{s.value}</span>
+                <CountUp value={s.value} className="block text-metric-xl text-ink-foreground tabular" />
                 <span className="mt-3 block text-body text-ink-muted">{s.label}</span>
               </dd>
             </div>
