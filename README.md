@@ -211,15 +211,15 @@ Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in t
      - `past_due` keeps the paid plan (grace while Paddle retries the payment).
      - `paused` and `canceled` set the plan to `free`.
   4. `transaction.completed` is recorded only.
-  5. A known subscription is linked to its user by its Paddle id. A new one is linked only if its `custom_data` carries a valid, at most one day old signature from step 3, so editing `user_id` in the browser can't attach a subscription to someone else's account (`unverified_link`). An unknown user also returns 200 with a warning, so Paddle doesn't retry forever.
-  6. The subscription row and `profiles.plan` are written together by the Postgres function `apply_paddle_subscription` (migration 0005), in one transaction and one user at a time. Older events are skipped using `occurred_at`, and an old subscription ending doesn't downgrade a user who has another live one.
+  5. A known subscription is linked to its user by its Paddle id. A new one is linked only if its `custom_data` carries a valid signature from step 3, at most 30 days old, so editing `user_id` in the browser can't attach a subscription to someone else's account (`unverified_link`). Events that can't be linked or priced (`unverified_link`, `unknown_user`, `unknown_price`) return 200, so Paddle doesn't retry forever. They aren't marked as processed, so after a fix you can **Replay** them from Paddle, and the log line names the Paddle subscription.
+  6. The subscription row and `profiles.plan` are written together by the Postgres function `apply_paddle_subscription` (migrations 0005 and 0006), in one transaction and one user at a time. Events older than the stored row are skipped using `occurred_at`, whichever subscription they belong to, and an old subscription ending doesn't downgrade a user who has another live one.
   7. Each event writes one sanitized log line, e.g. `[paddle] event=subscription.updated id=evt_… result=applied status=active plan=growth`. It never includes payloads, emails or card data.
   8. `src/proxy.ts` skips `/api/webhooks/` entirely, so the webhook is never redirected to /login.
 - **Plan changes** (paid users), with these checks before the saved card is charged:
   - The dialog first shows Paddle's preview: the amount charged now, any credit, the next bill and the card on file, with **Use a different card** (Paddle's update-payment-method page).
   - The user confirms with their password. The server re-checks it with a temporary sign-in that it revokes right after, leaving the user's own sessions alone.
   - At most 6 attempts per user per 15 minutes, one change at a time per user, and 20 previews per 15 minutes. These limits live in memory, per server instance.
-  - The current plan is read from Paddle, the change is priced again, and it's refused if the amount differs from the one the user confirmed.
+  - The current plan is read from Paddle, the change is priced again, and it's refused if the amount (in Paddle's raw currency units) differs from the one the user confirmed. That refusal doesn't count against the attempt limit.
   - `on_payment_failure: prevent_change`: if the bank declines or asks for verification, the subscription stays as it was and the user is told. If Paddle times out, the page says the result is unknown and keeps checking.
   - Upgrades use `prorated_immediately`.
   - Downgrades use `prorated_next_billing_period`: nothing is charged now and the unused time is credited on the next bill.
@@ -230,19 +230,19 @@ Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in t
 - **Upgrade nudge:** the sidebar's Billing item shows this month's usage ("1/3"). For free users at 80% or more, with billing configured, it becomes an "Upgrade" pill.
 - **Test mode:** while `PADDLE_ENVIRONMENT=sandbox`, /billing, the plan cards, the landing pricing and the quota-reached prompt show a "Test mode" badge.
 
-### Database: migrations 0004 and 0005
+### Database: migrations 0004 to 0006
 
 The spec called this file `0003_billing.sql`. `0003_usage_events.sql` already exists, so it's **`supabase/migrations/0004_billing.sql`**. It adds two tables:
 
 - **`subscriptions`**, one row per user: `user_id` (pk), `paddle_customer_id`, `paddle_subscription_id` (unique), `status`, `plan`, `price_id`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, `last_event_at` (for out-of-order events) and `updated_at`. RLS: users can SELECT their own row. There are no insert, update or delete policies.
 - **`paddle_events`**: `event_id` (pk), `event_type`, `received_at`. RLS is on with no policies, so users have no access at all.
 
-**`0005_billing_apply.sql`** adds the function `apply_paddle_subscription`, which the webhook uses to write the subscription row and the plan atomically. Only the server's secret key (the `service_role`) may execute it.
+**`0005_billing_apply.sql`** adds the function `apply_paddle_subscription` (made stricter about event order by **`0006_billing_apply_ordering.sql`**), which the webhook uses to write the subscription row and the plan atomically. Only the server's secret key (the `service_role`) may execute it.
 
 With `DATABASE_URL` set, `npm run dev` / `npm start` applies it automatically. Without it, apply it by hand:
 
 1. Open your Supabase project, then **SQL Editor** → **New query**.
-2. Paste the whole of `supabase/migrations/0004_billing.sql`, then click **Run**. Do the same with `0005_billing_apply.sql`.
+2. Paste the whole of `supabase/migrations/0004_billing.sql`, then click **Run**. Do the same with `0005_billing_apply.sql`, then `0006_billing_apply_ordering.sql`.
 3. Check **Table Editor**: `subscriptions` and `paddle_events` exist, both with RLS enabled, and **Database → Functions** lists `apply_paddle_subscription`.
 
 ### Set up Paddle (sandbox), click by click
