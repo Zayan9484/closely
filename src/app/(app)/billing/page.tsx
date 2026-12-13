@@ -38,7 +38,14 @@ export default function BillingPage() {
       <PageHeader
         title="Billing"
         description="Your plan, usage and payments."
-        actions={sandbox ? <TestModeBadge className="self-start sm:self-end" /> : undefined}
+        actions={
+          sandbox ? (
+            // Wrapped: PageHeader stretches its direct children to full width on mobile.
+            <div>
+              <TestModeBadge />
+            </div>
+          ) : undefined
+        }
       />
 
       {!configured && (
@@ -59,7 +66,7 @@ export default function BillingPage() {
         </Alert>
       )}
 
-      <Suspense fallback={<Skeleton className="h-40 rounded-card" />}>
+      <Suspense fallback={<Skeleton className="h-52 rounded-card" />}>
         <CurrentPlan />
       </Suspense>
 
@@ -81,59 +88,100 @@ export default function BillingPage() {
   );
 }
 
-function renewalLine(sub: NonNullable<BillingSummary["subscription"]>): string | null {
+/** The "Billing" row: what happens next with the subscription, in a few words. */
+function billingStatus(sub: BillingSummary["subscription"]): string {
+  if (!sub) return "No subscription";
   const end = sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd) : null;
   switch (sub.status) {
     case "active":
     case "trialing":
-      if (!end) return null;
-      return sub.cancelAtPeriodEnd ? `Cancels on ${end}. You keep ${getPlan(sub.plan).name} until then.` : `Renews on ${end}.`;
+      if (!end) return "Active";
+      return sub.cancelAtPeriodEnd ? `Cancels on ${end}` : `Renews on ${end}`;
     case "past_due":
-      return "Your last payment didn't go through. Paddle will retry it; update your payment method in Manage billing to keep your plan.";
+      return "Payment past due";
     case "paused":
-      return "Your subscription is paused. You're on the Free allowance until it resumes.";
+      return "Paused";
     case "canceled":
-      return "Your subscription has ended. You're on the Free plan.";
+      return "Subscription ended";
   }
+}
+
+/** A sentence for states that need the user to know or do something. */
+function billingNote(sub: BillingSummary["subscription"]): string | null {
+  if (!sub) return null;
+  if ((sub.status === "active" || sub.status === "trialing") && sub.cancelAtPeriodEnd) {
+    return `You keep ${getPlan(sub.plan).name} until then, then move to Free.`;
+  }
+  if (sub.status === "past_due") return "Paddle will retry the payment. Update your payment method in Manage billing to keep your plan.";
+  if (sub.status === "paused") return "You're on the Free allowance until it resumes.";
+  return null;
 }
 
 async function CurrentPlan() {
   const [usage, billing] = await Promise.all([getUsage(), getBilling()]);
   const plan = getPlan(usage.planId);
   const sub = billing.subscription;
-  const status = sub ? STATUS[sub.status] : null;
-  const renewal = sub ? renewalLine(sub) : null;
+  const status = sub && sub.status !== "canceled" ? STATUS[sub.status] : null;
+  const note = billingNote(sub);
+  const details: { label: string; value: string }[] = [
+    { label: "Monthly allowance", value: `${plan.analysesPerMonth} analyses` },
+    { label: "Unused analyses", value: "Don't roll over" },
+    { label: "Billing", value: billingStatus(sub) },
+  ];
 
   return (
-    <section className="relative grid gap-6 overflow-hidden rounded-card border bg-card p-6 shadow-card sm:grid-cols-[1fr_18rem] sm:items-center">
+    <section
+      aria-labelledby="current-plan-title"
+      className="relative grid overflow-hidden rounded-card border bg-card shadow-card lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_17rem]"
+    >
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-brand-subtle via-card to-card" aria-hidden="true" />
-      <div className="relative flex items-start gap-4">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-card bg-primary text-primary-foreground shadow-button" aria-hidden="true">
-          <CreditCard className="size-6" />
-        </span>
-        <div className="min-w-0">
+
+      {/* Plan */}
+      <div className="relative flex flex-col gap-5 p-6">
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary text-primary-foreground shadow-button" aria-hidden="true">
+            <CreditCard className="size-5" />
+          </span>
           <p className="text-eyebrow text-muted-foreground">Current plan</p>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-title-sm text-foreground">
-            <span>
-              {plan.name} <span className="text-body font-normal text-muted-foreground">· ${plan.priceMonthly}/month</span>
-            </span>
-            {status && sub?.status !== "canceled" && <Badge variant={status.variant}>{status.label}</Badge>}
-          </p>
-          <p className="mt-1 text-body text-muted-foreground">
-            {plan.analysesPerMonth} analyses per month. Unused analyses don&apos;t roll over.
-          </p>
-          {renewal && <p className="mt-1 text-body text-foreground">{renewal}</p>}
-          {billing.configured && sub && (
-            <ManageBillingButton className="mt-4 inline-block" />
-          )}
         </div>
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="current-plan-title" className="text-headline text-foreground">
+              {plan.name}
+            </h2>
+            {status && <Badge variant={status.variant}>{status.label}</Badge>}
+          </div>
+          <p className="mt-1 flex items-baseline gap-1 text-muted-foreground">
+            <span className="text-card-title text-foreground tabular">${plan.priceMonthly}</span>
+            <span className="text-meta">/ month</span>
+          </p>
+        </div>
+        {billing.configured && sub && <ManageBillingButton className="mt-auto self-start" />}
       </div>
-      <div className="relative rounded-card border bg-background p-4">
-        <p className="text-label text-foreground tabular">
-          {usage.used} of {usage.limit} analyses
+
+      {/* Details */}
+      <div className="relative flex flex-col justify-center border-t px-6 py-5 lg:border-t-0 lg:border-l lg:py-6">
+        <dl className="divide-y">
+          {details.map((row) => (
+            <div key={row.label} className="flex items-baseline justify-between gap-4 py-3 first:pt-0 last:pb-0">
+              <dt className="text-meta text-muted-foreground">{row.label}</dt>
+              <dd className="text-right text-subheading text-foreground tabular">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {note && <p className="mt-4 text-meta text-muted-foreground">{note}</p>}
+      </div>
+
+      {/* Usage */}
+      <div className="relative border-t p-6 lg:border-t-0 lg:border-l">
+        <p className="text-eyebrow text-muted-foreground">This month</p>
+        <p className="mt-3 flex items-baseline gap-1.5 tabular">
+          <span className="text-metric text-foreground">{usage.used}</span>
+          <span className="text-card-title text-muted-foreground">/ {usage.limit}</span>
         </p>
-        <UsageBar used={usage.used} limit={usage.limit} className="mt-3" />
-        <p className="mt-2 text-caption text-muted-foreground">Resets on the 1st of each month (UTC).</p>
+        <p className="text-meta text-muted-foreground">analyses used</p>
+        <UsageBar used={usage.used} limit={usage.limit} className="mt-4" />
+        <p className="mt-2.5 text-caption text-muted-foreground">Resets on the 1st of each month (UTC)</p>
       </div>
     </section>
   );
