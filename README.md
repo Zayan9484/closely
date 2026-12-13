@@ -65,6 +65,7 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 | `ASSEMBLYAI_WEBHOOK_SECRET` | A long random string you make up; AssemblyAI sends it back to `/api/webhooks/assemblyai` | **Server only** |
 | `ASSEMBLYAI_BASE_URL` | Optional. Default `https://api.eu.assemblyai.com` (EU) | Server only |
 | `CRON_SECRET` | A long random string; Vercel sends it to the daily recording cleanup cron | **Server only** |
+| `INTEGRATIONS_ENCRYPTION_KEY` | 32 random bytes as base64 (see `.env.example`). Encrypts customers' Retell API keys | **Server only** |
 | `PADDLE_ENVIRONMENT` | `sandbox` (test mode) or `production`; must match `NEXT_PUBLIC_PADDLE_ENVIRONMENT` | Server only |
 | `PADDLE_API_KEY` | Paddle > My account > Settings > Authentication > **API keys** (`pdl_sdbx_apikey_…` in sandbox) | **Server only** |
 | `PADDLE_WEBHOOK_SECRET` | Paddle > Events > Notifications > your destination > **Edit destination** > secret key (`pdl_ntfset_…`) | **Server only** |
@@ -166,6 +167,18 @@ The New analysis page has two tabs: **Paste text** (as before) and **Upload** (r
 - **Timing and usage:** a recording waiting for its transcript counts as failed after 45 minutes (`TRANSCRIBING_STALE_MS`); once the agents start, the usual 5.5 minutes runs from `analysis_started_at`.
 - **Migration 0007** adds the bucket, and the `source`, `source_name`, `batch_id`, `processing_stage`, `analysis_started_at`, `recording_path`, `recording_seconds`, `transcription_id` and `transcript_truncated` columns. `transcript` may be null only while a recording is transcribing (or after it failed).
 - **Cost:** AssemblyAI is about $0.21 per audio hour plus $0.02 for speaker labels (Dec 2026), and new accounts get free credit. The CSP gains only `media-src 'self' blob:` (reading a picked file's length); uploads go to the Supabase origin, already in `connect-src`.
+
+### Retell AI call import
+
+Customers who run AI voice agents on [Retell AI](https://www.retellai.com) connect once on **/integrations**, import their calls, and choose which to analyze on **/calls**. Importing never analyzes anything.
+
+- **Connect:** Retell has no OAuth, so the customer pastes an API key (ideally one limited to **History → Read**). `connectRetell` verifies it with a one-call `POST /v3/list-calls`, then stores it **encrypted** in `integrations.encrypted_key`: AES-256-GCM with `INTEGRATIONS_ENCRYPTION_KEY`, a random IV per value and the user id as authenticated data (`src/lib/integrations/crypto.ts`, `node:crypto`, no package). The key is never returned, logged or shown again. Migration 0008 revokes table-level `select` on `integrations` from the API roles and grants back only the metadata columns, so the ciphertext can't be read from the browser even by its owner. **Disconnect** deletes the key and asks whether to keep (default) or delete imported calls; reports already created stay.
+- **Sync** (`src/lib/integrations/sync.ts`, a server action on a page with `maxDuration = 300`): pages through ended calls from the **last 90 days** with the list cursor (1,000 per page, up to 10 pages), skips calls already in `imported_calls` (unique per user, provider and Retell call id), then fetches each new call with `GET /v2/get-call/{id}` (5 at a time) for its transcript. Calls that aren't `ended` or have no transcript are skipped. At most **200 new calls per sync** within a 200-second budget; the toast says when there are more ("Sync again"). One retry on 429/5xx.
+- **Transcript format** (`src/lib/integrations/retell-calls.ts`): `transcript_object` becomes `Speaker: text` lines, agent → `Rep`, user → `Customer`, transfer_target → `Transfer` (Retell agents are the seller). Consecutive turns by one speaker are merged; the plain `transcript` is the fallback.
+- **Analyze** (`analyzeImportedCalls`): up to 10 calls per click, quota checked for the whole selection (`checkQuota` in `src/lib/analysis-gate.ts`, shared with New analysis), one analysis per call with `source = 'retell'` and `source_name` "Retell · agent · date", linked through `imported_calls.analysis_id` (guarded, so two clicks can't start a call twice), run with `runAndStore` in `after()`. Calls already analyzing or analyzed are skipped; failed ones run again. Calls under 200 characters show "Too short". Credits work as everywhere else: one per completed analysis, none for failures.
+- **Statuses** on /calls come from the linked analysis: Not analyzed, Analyzing, Analyzed (opens the report), Failed (stale `processing` rows count as failed, as in `src/lib/usage.ts`). Deleting a report sets the call back to Not analyzed.
+- **Encryption key per environment:** local and production share one database. A key saved with one `INTEGRATIONS_ENCRYPTION_KEY` can't be read with another, so a connection made locally shows "needs to be set up again" in production (disconnect and connect).
+- **CSP:** unchanged; all Retell calls are server-side.
 
 **Ask about this call** (`src/lib/ai/ask.ts`, `src/app/actions/ask.ts`): a chat on each report.
 - **Model:** Claude Sonnet 5.5.
@@ -382,7 +395,7 @@ Closely deploys to Vercel's free Hobby plan as a Next.js project. **Every push t
 - **Region:** `vercel.json` pins functions to **Tokyo (`hnd1`)**, next to the Supabase database (`ap-northeast-1`).
 - **Function duration:** the analysis runs in `after()` within `/analyses/new`'s `maxDuration = 300`. That's the Hobby maximum with Fluid compute, which is on by default, and `after()` work shares it. The analysis itself has a 240 s budget: sub-agents get up to 160 s, the lead strategist the rest. A typical analysis takes 25–40 s. A row the platform cuts off counts as failed after 5.5 minutes (`PROCESSING_STALE_MS`), so its credit is freed.
 - **Cron:** `vercel.json` runs `/api/cron/cleanup-recordings` once a day (03:00 UTC), the Hobby maximum.
-- **Migrations:** Vercel runs only `next build`, not `npm start`, so migrations don't apply there. **Apply 0007 before deploying the upload feature**: the app reads its new columns. The same Supabase project serves local and production, and `npm run dev` already applies new files. For a separate production database, run `npm run db:migrate` with its `DATABASE_URL` before deploying, or paste the files into the SQL editor.
+- **Migrations:** Vercel runs only `next build`, not `npm start`, so migrations don't apply there. **Apply 0007 before deploying the upload feature**: the app reads its new columns. Likewise **apply 0008 before deploying the Retell import** (new tables, and `retell` added to `analyses.source`). The same Supabase project serves local and production, and `npm run dev` already applies new files. For a separate production database, run `npm run db:migrate` with its `DATABASE_URL` before deploying, or paste the files into the SQL editor.
 
 ### Environment variables
 
@@ -405,6 +418,7 @@ In Vercel → Project → **Settings → Environment Variables**, add each one b
 | `ASSEMBLYAI_API_KEY` | ✓ | ✓ | Server only. Turns on recording uploads. |
 | `ASSEMBLYAI_WEBHOOK_SECRET` | ✓ | ✓ | Server only. Any long random string. |
 | `CRON_SECRET` | ✓ | — | Server only. For the daily recording cleanup cron. |
+| `INTEGRATIONS_ENCRYPTION_KEY` | ✓ | ✓ | Server only. Encrypts Retell API keys. |
 
 Don't add `DATABASE_URL` to Vercel. It's only for the migration runner on your machine. Never prefix a server-only key with `NEXT_PUBLIC_`.
 
@@ -444,7 +458,7 @@ src/
   app/
     (marketing)/          Landing page (/)
     (auth)/               /login, /signup, /forgot-password, /reset-password, /auth/confirm, /auth/error
-    actions/              Server Actions (auth, analyses, billing)
+    actions/              Server Actions (auth, analyses, billing, integrations)
     api/webhooks/paddle/  Paddle webhook (POST /api/webhooks/paddle)
     api/webhooks/assemblyai/  Transcript-ready webhook (POST /api/webhooks/assemblyai)
     api/analyses/[id]/sync/   Transcription status check from the report page
@@ -452,6 +466,8 @@ src/
     (app)/                Authenticated app shell
       dashboard/          /dashboard
       analyses/           /analyses, /analyses/new, /analyses/[id] (report)
+      calls/              /calls (imported Retell calls)
+      integrations/       /integrations (connect Retell AI)
       billing/            /billing
       settings/           /settings
     globals.css           Design tokens (colour, type scale, radius, elevation)
