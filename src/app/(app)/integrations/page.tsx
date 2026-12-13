@@ -57,12 +57,13 @@ async function RetellCard() {
 
 const STEPS = [
   <>
-    In Retell, open <strong className="font-medium text-foreground">Settings → API Keys</strong>.
+    In Retell, open <strong className="font-medium text-foreground">Settings → API Keys → Add Key</strong>.
   </>,
   <>
-    Create a key with only <strong className="font-medium text-foreground">History → Read</strong>.
+    Tick <strong className="font-medium text-foreground">Restrict permissions</strong> and set only{" "}
+    <strong className="font-medium text-foreground">History</strong> to Read.
   </>,
-  <>Paste it here.</>,
+  <>Save, then paste the key here.</>,
 ];
 
 function Connect({ preview }: { preview: boolean }) {
