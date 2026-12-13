@@ -1,15 +1,19 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { CheckoutEventNames, initializePaddle, type Paddle, type PaddleEventData } from "@paddle/paddle-js";
-import { CircleCheck, Clock, Loader2 } from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { changePlan, getCurrentPlan, startCheckout } from "@/app/actions/billing";
+import { changePlan, getCurrentPlan, previewPlanChange, startCheckout, type PlanChangePreview } from "@/app/actions/billing";
+import { ManageBillingButton } from "@/components/billing/manage-billing-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogClose,
@@ -19,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatDate } from "@/lib/dates";
 import { getPlan, type PlanId } from "@/lib/plans";
 
 /** Poll the plan every 2s for up to 60s after checkout or a plan change. */
@@ -35,7 +40,9 @@ type CheckoutContextValue = {
   phase: Phase;
   busyPriceId: string | null;
   checkout: (priceId: string) => void;
-  change: (priceId: string, target: PlanId) => void;
+  /** Start waiting for the webhook after Paddle accepted a plan change. */
+  confirmChange: (target: PlanId) => void;
+  setBusyPriceId: (priceId: string | null) => void;
 };
 
 const CheckoutContext = createContext<CheckoutContextValue | null>(null);
@@ -177,24 +184,10 @@ export function BillingCheckoutProvider({
     [resolvedTheme]
   );
 
-  const change = useCallback(
-    (priceId: string, target: PlanId) => {
-      setBusyPriceId(priceId);
-      void (async () => {
-        const result = await changePlan(priceId);
-        setBusyPriceId(null);
-        if (!result.ok) {
-          toast.error(result.message);
-          return;
-        }
-        confirm(target, "change");
-      })();
-    },
-    [confirm]
-  );
+  const confirmChange = useCallback((target: PlanId) => confirm(target, "change"), [confirm]);
 
   return (
-    <CheckoutContext.Provider value={{ phase, busyPriceId, checkout, change }}>
+    <CheckoutContext.Provider value={{ phase, busyPriceId, checkout, confirmChange, setBusyPriceId }}>
       <div className="space-y-4">
         <CheckoutStatus phase={phase} />
         {children}
@@ -252,22 +245,57 @@ export function CheckoutButton({ priceId, label }: { priceId: string; label: str
   );
 }
 
-/** Switch an active subscription to another plan, after a confirmation that says how it's billed. */
-export function ChangePlanButton({
-  priceId,
-  from,
-  to,
-}: {
-  priceId: string;
-  from: PlanId;
-  to: PlanId;
-}) {
-  const { busyPriceId, phase, change } = useCheckout();
+/**
+ * Switch an active subscription to another plan. Before anything is charged
+ * the dialog shows Paddle's preview (amount now, next bill, card on file,
+ * with a way to use a different card) and asks for the account password,
+ * which the server checks again.
+ */
+export function ChangePlanButton({ priceId, from, to }: { priceId: string; from: PlanId; to: PlanId }) {
+  const { busyPriceId, phase, confirmChange, setBusyPriceId } = useCheckout();
   const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState<PlanChangePreview | null>(null);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const passwordId = useId();
+  const formId = useId();
+  const errorId = useId();
   const target = getPlan(to);
   const current = getPlan(from);
   const upgrade = target.priceMonthly > current.priceMonthly;
+  const ready = preview?.ok === true;
+
+  function openDialog() {
+    setOpen(true);
+    setPreview(null);
+    setPassword("");
+    setError(null);
+    void previewPlanChange(priceId).then(setPreview, () =>
+      setPreview({ ok: false, message: "We couldn't reach Paddle. Check your connection and try again." })
+    );
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!ready || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    setBusyPriceId(priceId);
+    const result = await changePlan({ priceId, password }).catch(() => ({ ok: false as const, message: "Something went wrong. Nothing was charged." }));
+    setBusyPriceId(null);
+    setSubmitting(false);
+    if (!result.ok) {
+      setError(result.message);
+      setPassword("");
+      return;
+    }
+    setOpen(false);
+    confirmChange(to);
+  }
+
   const busy = busyPriceId === priceId;
+  const nextDate = ready && preview.nextDate ? formatDate(preview.nextDate) : null;
 
   return (
     <>
@@ -276,36 +304,102 @@ export function ChangePlanButton({
         size="lg"
         variant={upgrade ? "default" : "secondary"}
         disabled={busyPriceId !== null || phase.kind === "confirming"}
-        onClick={() => setOpen(true)}
+        onClick={openDialog}
       >
         {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
         {upgrade ? `Upgrade to ${target.name}` : `Switch to ${target.name}`}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => !submitting && setOpen(o)}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {upgrade ? `Upgrade to ${target.name}?` : `Switch to ${target.name}?`}
-            </DialogTitle>
-            <DialogDescription>
-              {upgrade
-                ? `You'll get ${target.analysesPerMonth} analyses a month right away. Paddle charges the prorated difference for the rest of this billing period now, then $${target.priceMonthly}/month.`
-                : `Nothing is charged now. Your allowance drops to ${target.analysesPerMonth} analyses a month once Paddle confirms the change, the unused part of ${current.name} is credited to your next bill, and from then on you pay $${target.priceMonthly}/month.`}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="secondary">Cancel</Button>
-            </DialogClose>
-            <Button
-              onClick={() => {
-                setOpen(false);
-                change(priceId, to);
-              }}
-            >
-              {upgrade ? "Upgrade" : "Switch plan"}
-            </Button>
-          </DialogFooter>
+          {/* The fields point at this form with form=…: the "Use a different card" button is a form of its own and can't be nested. */}
+          <form id={formId} onSubmit={submit} className="hidden" />
+            <DialogHeader>
+              <DialogTitle>{upgrade ? `Upgrade to ${target.name}` : `Switch to ${target.name}`}</DialogTitle>
+              <DialogDescription>
+                {upgrade
+                  ? `${target.analysesPerMonth} analyses a month, starting as soon as the payment goes through.`
+                  : `Your allowance becomes ${target.analysesPerMonth} analyses a month once Paddle confirms the change.`}
+              </DialogDescription>
+            </DialogHeader>
+
+            {!preview ? (
+              <div className="space-y-2" aria-busy="true" aria-label="Getting the price from Paddle">
+                <Skeleton className="h-16" />
+                <Skeleton className="h-10" />
+              </div>
+            ) : !preview.ok ? (
+              <Alert variant="destructive">
+                <CircleAlert aria-hidden="true" />
+                <AlertDescription>{preview.message}</AlertDescription>
+              </Alert>
+            ) : (
+              <div className="space-y-4">
+                <dl className="divide-y rounded-control border bg-background px-4">
+                  <div className="flex items-baseline justify-between gap-4 py-3">
+                    <dt className="text-meta text-muted-foreground">Charged now</dt>
+                    <dd className="text-right text-subheading text-foreground tabular">
+                      {preview.chargeNow ?? "Nothing"}
+                      {preview.chargeNow && <span className="block text-caption text-muted-foreground">prorated for this period</span>}
+                    </dd>
+                  </div>
+                  {preview.creditNext && (
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="text-meta text-muted-foreground">Credit on your next bill</dt>
+                      <dd className="text-right text-subheading text-foreground tabular">{preview.creditNext}</dd>
+                    </div>
+                  )}
+                  {preview.nextAmount && (
+                    <div className="flex items-baseline justify-between gap-4 py-3">
+                      <dt className="text-meta text-muted-foreground">Next bill{nextDate ? `, ${nextDate}` : ""}</dt>
+                      <dd className="text-right text-subheading text-foreground tabular">{preview.nextAmount}</dd>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-4 py-3">
+                    <dt className="text-meta text-muted-foreground">Paid with</dt>
+                    <dd className="flex items-center gap-2 text-right text-subheading text-foreground">
+                      <CreditCard className="size-4 text-muted-foreground" aria-hidden="true" />
+                      {preview.card ? `${preview.card.brand} •••• ${preview.card.last4}` : "Card on file"}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-meta text-muted-foreground">Want to pay with a different card?</p>
+                  <ManageBillingButton target="payment_method" label="Use a different card" size="sm" variant="secondary" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={passwordId}>Confirm with your password</Label>
+                  <Input
+                    id={passwordId}
+                    form={formId}
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? errorId : undefined}
+                    disabled={submitting}
+                  />
+                  {error && (
+                    <p id={errorId} role="alert" className="text-meta text-destructive-text">
+                      {error}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="secondary" disabled={submitting}>
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" form={formId} disabled={!ready || !password || submitting}>
+                {submitting && <Loader2 className="animate-spin" aria-hidden="true" />}
+                {ready && preview.chargeNow ? `Pay ${preview.chargeNow} and upgrade` : upgrade ? "Upgrade" : "Switch plan"}
+              </Button>
+            </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
