@@ -17,7 +17,8 @@ import type { z } from "zod";
 
 export const SUBAGENTS = ["signals", "followup", "coach", "dynamics", "domain"] as const;
 export type SubagentName = (typeof SUBAGENTS)[number];
-export type AgentName = SubagentName | "lead" | "ask";
+/** "speakers" names the Rep and Customer in a transcribed recording (Sonnet at low effort by default). */
+export type AgentName = SubagentName | "lead" | "ask" | "speakers";
 
 export const DEFAULT_SUBAGENT_MODEL = "claude-sonnet-5-5";
 export const DEFAULT_LEAD_MODEL = "claude-opus-5-5";
@@ -80,7 +81,8 @@ const roleEffortVar = (agent: AgentName) => (agent === "lead" ? ENV.leadEffort :
 /** Resolved settings for one agent: per-agent env var, then the role's (lead / sub-agent), then the default. */
 export function agentConfig(agent: AgentName): AgentConfig {
   const model = read(ENV.perAgentModel(agent)) ?? read(roleModelVar(agent)) ?? (agent === "lead" ? DEFAULT_LEAD_MODEL : DEFAULT_SUBAGENT_MODEL);
-  const effort = (read(ENV.perAgentEffort(agent)) ?? read(roleEffortVar(agent)) ?? DEFAULT_EFFORT) as Effort;
+  const roleDefault = agent === "speakers" ? "low" : DEFAULT_EFFORT;
+  const effort = (read(ENV.perAgentEffort(agent)) ?? (agent === "speakers" ? undefined : read(roleEffortVar(agent))) ?? roleDefault) as Effort;
   const fallbackSetting = read(ENV.fallback) ?? "default";
   return { model, effort, fallback: fallbackSetting !== "off" && FALLBACK_MODELS.has(model) };
 }
@@ -97,7 +99,7 @@ export function claudeConfigProblem(): string | null {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key && !process.env.ANTHROPIC_AUTH_TOKEN && !hasCliProfile()) return "ANTHROPIC_API_KEY is not set";
   if (key && (key !== key.trim() || /^["']|["']$/.test(key))) return "ANTHROPIC_API_KEY has surrounding whitespace or quotes";
-  for (const agent of [...SUBAGENTS, "lead", "ask"] as const) {
+  for (const agent of [...SUBAGENTS, "lead", "ask", "speakers"] as const) {
     const { model, effort } = agentConfig(agent);
     if (!MODEL_ID.test(model)) {
       const name = read(ENV.perAgentModel(agent)) ? ENV.perAgentModel(agent) : roleModelVar(agent);
