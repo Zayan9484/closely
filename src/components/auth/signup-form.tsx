@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { signUp } from "@/app/actions/auth";
 import { AuthNotConnected } from "@/components/auth/auth-not-connected";
 import { FormAlert } from "@/components/auth/form-alert";
@@ -72,6 +74,17 @@ export function SignupForm({ preview }: { preview: boolean }) {
       <Button type="submit" size="lg" className="mt-2 w-full" loading={form.pending}>
         {form.pending ? "Creating account…" : "Create account"}
       </Button>
+      <p className="text-center text-caption text-muted-foreground">
+        By creating an account you agree to the{" "}
+        <Link href="/terms" className="text-brand-text underline-offset-4 hover:underline">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="text-brand-text underline-offset-4 hover:underline">
+          Privacy policy
+        </Link>
+        .
+      </p>
     </form>
   );
 }

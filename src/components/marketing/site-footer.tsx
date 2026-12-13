@@ -1,7 +1,9 @@
 import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
+import { legalLinks } from "@/components/marketing/legal-page";
 import { productMenu, siteConfig, solutionsMenu } from "@/config/site";
+import { cn } from "@/lib/utils";
 
 const columns = [
   {
@@ -60,8 +62,14 @@ export function SiteFooter() {
       </div>
       <div className="border-t">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-1 px-5 py-6 text-meta text-muted-foreground sm:flex-row sm:justify-between lg:px-8">
-          <p>© {siteConfig.name}. All rights reserved.</p>
-          <p>Example conversations on this site are fictional.</p>
+          <p>© {siteConfig.name}. All rights reserved. Example conversations on this site are fictional.</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-1">
+            {legalLinks.map((link) => (
+              <Link key={link.href} href={link.href} className={cn(linkClass, "text-meta")}>
+                {link.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>
