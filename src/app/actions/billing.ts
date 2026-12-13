@@ -170,6 +170,8 @@ async function changeableSubscription(config: BillingConfig, userId: string, tar
 }
 
 type Quote = {
+  /** Exactly what Paddle will charge now, as "USD:4997" (currency and smallest unit); null when nothing. */
+  chargeKey: string | null;
   chargeNow: string | null;
   creditNext: string | null;
   nextAmount: string | null;
@@ -186,8 +188,13 @@ async function quoteChange(config: BillingConfig, state: Changeable, priceId: st
   const immediate = preview.immediateTransaction?.details.totals.grandTotal ?? null;
   const summary = preview.updateSummary?.result ?? null;
   const next = preview.nextTransaction;
+  const charging = immediate !== null && /^\d+$/.test(immediate) && Number(immediate) > 0;
+  const chargeNow = charging ? formatPaddleAmount(immediate, currency) : null;
+  // Never show "Nothing" for a charge we couldn't format: refuse instead.
+  if (charging && !chargeNow) throw new Error("unformattable charge");
   return {
-    chargeNow: immediate && Number(immediate) > 0 ? formatPaddleAmount(immediate, currency) : null,
+    chargeKey: charging ? `${currency}:${immediate}` : null,
+    chargeNow,
     creditNext:
       summary?.action === "credit" && Number(summary.amount) > 0 ? formatPaddleAmount(summary.amount, summary.currencyCode) : null,
     nextAmount: next ? formatPaddleAmount(next.details.totals.grandTotal, currency) : null,
@@ -232,6 +239,8 @@ export type PlanChangePreview =
       upgrade: boolean;
       /** Charged to the saved payment method right away, e.g. "$29.99"; null when nothing is charged now. */
       chargeNow: string | null;
+      /** The same amount in Paddle's raw form, sent back with the confirmation ("USD:2999"). */
+      chargeKey: string | null;
       /** Credit applied to the next bill (downgrades). */
       creditNext: string | null;
       /** The next regular bill on the new plan. */
@@ -275,8 +284,8 @@ export async function previewPlanChange(priceId: unknown): Promise<PlanChangePre
 const ChangePlanInput = z.object({
   priceId: z.string().min(1).max(100),
   password: z.string().min(1).max(200),
-  /** The "charged now" amount the user confirmed, from the preview (null = nothing). */
-  expectedChargeNow: z.string().max(40).nullable(),
+  /** The charge the user confirmed, as the preview's chargeKey (null = nothing charged now). */
+  expectedCharge: z.string().max(40).nullable(),
 });
 
 export type ChangePlanResult =
@@ -334,8 +343,9 @@ export async function changePlan(input: unknown): Promise<ChangePlanResult> {
       console.error(`[billing] plan change failed at preview: paddle ${paddleErrorCode(error)}`);
       return { ok: false, message: "We couldn't get the price for this change from Paddle. Nothing was charged. Try again." };
     }
-    if (quote.chargeNow !== parsed.data.expectedChargeNow) {
+    if (quote.chargeKey !== parsed.data.expectedCharge) {
       console.warn("[billing] plan change stopped: amount differs from the confirmed preview");
+      changeAttempts.giveBack(user.id); // not the user's mistake
       return { ok: false, code: "price_changed", message: "The amount for this change has changed. Review the new amount, then confirm again. Nothing was charged." };
     }
 
@@ -348,7 +358,9 @@ export async function changePlan(input: unknown): Promise<ChangePlanResult> {
     } catch (error) {
       const code = paddleErrorCode(error);
       console.error(`[billing] plan change failed: paddle ${code}`);
-      const definite = error instanceof ApiError && error.status !== null && error.status >= 400 && error.status < 500;
+      // 4xx means Paddle refused it. Timeouts (408, 499), 5xx and network errors may have gone through.
+      const status = error instanceof ApiError ? error.status : null;
+      const definite = status !== null && status >= 400 && status < 500 && status !== 408 && status !== 499;
       if (!definite) {
         // Timeout, 5xx or network: Paddle may have applied it. Don't claim either way.
         return {

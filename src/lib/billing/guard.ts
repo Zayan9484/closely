@@ -28,6 +28,10 @@ export function createAttemptLimiter({ max, windowMs }: { max: number; windowMs:
       if (recent.length < max) return 0;
       return Math.max(1, Math.ceil((recent[0] + windowMs - now) / 1000));
     },
+    /** Gives back the most recent attempt (when it failed for a reason that isn't the user's). */
+    giveBack(key: string) {
+      attempts.get(key)?.pop();
+    },
     reset(key: string) {
       attempts.delete(key);
     },

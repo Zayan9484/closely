@@ -31,6 +31,13 @@ test("reset clears a user's attempts (after a successful change)", () => {
   assert.equal(limiter.take("a", 2), true);
 });
 
+test("giveBack returns an attempt that wasn't the user's fault", () => {
+  const limiter = createAttemptLimiter({ max: 1, windowMs: 60_000 });
+  limiter.take("a", 0);
+  limiter.giveBack("a");
+  assert.equal(limiter.take("a", 1), true);
+});
+
 test("the in-flight lock lets one change run at a time per user", () => {
   const lock = createInFlightLock();
   assert.equal(lock.acquire("a"), true);

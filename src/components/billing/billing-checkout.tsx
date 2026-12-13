@@ -282,7 +282,7 @@ export function ChangePlanButton({ priceId, from, to }: { priceId: string; from:
     setSubmitting(true);
     setError(null);
     setBusyPriceId(priceId);
-    const result = await changePlan({ priceId, password, expectedChargeNow: preview.chargeNow }).catch(() => ({
+    const result = await changePlan({ priceId, password, expectedCharge: preview.chargeKey }).catch(() => ({
       ok: false as const,
       code: "unknown" as const,
       message: "We couldn't confirm the result. We'll keep checking; your plan updates here if the change went through.",
