@@ -58,8 +58,6 @@ export type UsageSummary = {
 export type BillingSummary = {
   /** Paddle is fully configured and the app is in real mode: checkout is available. */
   configured: boolean;
-  /** Configured against Paddle's sandbox: show "Test mode". */
-  sandbox: boolean;
   /** Public Paddle.js settings (safe for the browser). Null when not configured. */
   client: { token: string; environment: "sandbox" | "production" } | null;
   /** Allowed monthly price per paid plan. Null when not configured. */

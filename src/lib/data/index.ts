@@ -336,7 +336,6 @@ export async function getBilling(): Promise<BillingSummary> {
   const config = getBillingConfig();
   const base = {
     configured: Boolean(config),
-    sandbox: config?.environment === "sandbox",
     client: config ? { token: config.clientToken, environment: config.clientEnvironment } : null,
     prices: config ? config.prices : null,
   };

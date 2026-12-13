@@ -262,7 +262,6 @@ Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in t
 - **Manage billing:** `openBillingPortal` creates a Paddle customer portal session and redirects there. The portal handles the payment method, invoices and cancelling. A cancel at period end shows "Cancels on {date}" on /billing.
 - **Usage period:** the quota stays per UTC calendar month for every plan ("Resets on the 1st of each month"). It is not tied to the billing period.
 - **Upgrade nudge:** the sidebar's Billing item shows this month's usage ("1/3"). For free users at 80% or more, with billing configured, it becomes an "Upgrade" pill.
-- **Test mode:** while `PADDLE_ENVIRONMENT=sandbox`, /billing, the plan cards, the landing pricing and the quota-reached prompt show a "Test mode" badge.
 
 ### Database: migrations 0004 to 0006
 
@@ -380,7 +379,7 @@ Webhook logs appear in the `npm run dev` window, one line per event. Paddle also
 - **Website approval:** the live domain must be approved under **My account → Settings → Website approval**, and every subdomain needs its own approval.
 - Paddle requires these to be published on that domain: **terms of service**, a **privacy policy** and a **refund policy**, plus clear pricing and the product description. Closely doesn't have these pages yet.
 - Set the live **default payment link** to the production /billing URL.
-- Create live products and prices, a live API key (`pdl_live_apikey_…`), a client-side token (`live_…`) and a notification destination pointing at the production URL. Then set both environment variables to `production`. The "Test mode" badge disappears.
+- Create live products and prices, a live API key (`pdl_live_apikey_…`), a client-side token (`live_…`) and a notification destination pointing at the production URL. Then set both environment variables to `production`.
 - Optionally allowlist Paddle's webhook IPs in front of the app.
 - Make sure your host or reverse proxy sets `X-Forwarded-Host` itself (Vercel does). Next's Server Action origin check trusts it.
 - With several server instances, move the plan-change rate limit and lock from memory to the database.
@@ -480,7 +479,7 @@ src/
     marketing/            Landing page sections
     auth/                 Auth forms and fields
     app/                  App shell, dashboard widgets, transcript form
-    billing/              Paddle.js checkout, plan-change dialog, Manage billing, Test mode badge
+    billing/              Paddle.js checkout, plan-change dialog, Manage billing
     shared/               Used across marketing and app (plan cards, finding labels, synthetic badge)
   config/                 Site config, plans, finding categories, app nav
   hooks/                  Form validation timing hook

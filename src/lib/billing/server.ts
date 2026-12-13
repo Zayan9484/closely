@@ -22,11 +22,6 @@ export function isBillingConfigured(): boolean {
   return getBillingConfig() !== null;
 }
 
-/** True when billing is configured against Paddle's sandbox (show "Test mode"). */
-export function isBillingSandbox(): boolean {
-  return getBillingConfig()?.environment === "sandbox";
-}
-
 export function getPaddle(config: BillingConfig): Paddle {
   return new Paddle(config.apiKey, {
     environment: config.environment === "sandbox" ? Environment.sandbox : Environment.production,

@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { EmptyState } from "@/components/app/empty-state";
-import { TestModeBadge } from "@/components/billing/test-mode-badge";
 import { Button } from "@/components/ui/button";
 import { formatShortDate } from "@/lib/dates";
 import type { UsageSummary } from "@/lib/data/types";
@@ -15,11 +14,9 @@ import { getPlan } from "@/lib/plans";
 export function UpgradePrompt({
   usage,
   billingAvailable = false,
-  sandbox = false,
 }: {
   usage: UsageSummary;
   billingAvailable?: boolean;
-  sandbox?: boolean;
 }) {
   const plan = getPlan(usage.planId);
   const reset = `Your limit resets on ${formatShortDate(usage.resetsAt)}.`;
@@ -41,7 +38,6 @@ export function UpgradePrompt({
         <Button asChild variant="secondary">
           <Link href="/analyses">View past analyses</Link>
         </Button>
-        {billingAvailable && sandbox && <TestModeBadge className="self-center" />}
       </EmptyState>
     </div>
   );

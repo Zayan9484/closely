@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { TranscriptForm } from "@/components/app/transcript-form";
 import { UpgradePrompt } from "@/components/app/upgrade-prompt";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isBillingConfigured, isBillingSandbox } from "@/lib/billing/server";
+import { isBillingConfigured } from "@/lib/billing/server";
 import { getAnalysis, getUsage } from "@/lib/data";
 import { isPreviewMode } from "@/lib/preview";
 import { isTranscriptionConfigured } from "@/lib/transcription/assemblyai";
@@ -53,7 +53,7 @@ async function NewAnalysisContent({ searchParams }: { searchParams: PageProps<"/
   const usage = await getUsage();
   const remaining = Math.max(usage.limit - usage.used, 0);
   if (remaining === 0) {
-    return <UpgradePrompt usage={usage} billingAvailable={isBillingConfigured()} sandbox={isBillingSandbox()} />;
+    return <UpgradePrompt usage={usage} billingAvailable={isBillingConfigured()} />;
   }
 
   // "Try again" from a failed analysis pre-fills its inputs (only the viewer's own).

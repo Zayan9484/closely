@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { TestModeBadge } from "@/components/billing/test-mode-badge";
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { PlanCards } from "@/components/shared/plan-cards";
 import { Button } from "@/components/ui/button";
 import { getAuthUser } from "@/lib/auth";
 import { PAID_PLAN_IDS } from "@/lib/billing/config";
-import { isBillingConfigured, isBillingSandbox } from "@/lib/billing/server";
+import { isBillingConfigured } from "@/lib/billing/server";
 import { getPlan, type PlanId } from "@/lib/plans";
 
 /** Paid-plan buttons that go to sign-up (signed out) or to /billing (signed in). */
@@ -41,11 +40,6 @@ export function Pricing() {
               : "Start free with three analyses a month. Paid plans are coming soon."
           }
         />
-        {configured && isBillingSandbox() && (
-          <div className="mt-6 flex justify-center">
-            <TestModeBadge />
-          </div>
-        )}
         {configured ? (
           // Signed-in state is request-time data: the static shell links to sign-up.
           <Suspense fallback={<PlanCards className="mt-16" actions={paidPlanLinks("/signup")} />}>

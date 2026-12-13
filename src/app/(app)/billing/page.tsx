@@ -6,14 +6,13 @@ import { PageHeader } from "@/components/app/page-header";
 import { UsageBar } from "@/components/app/usage-meter";
 import { BillingCheckoutProvider, ChangePlanButton, CheckoutButton } from "@/components/billing/billing-checkout";
 import { ManageBillingButton } from "@/components/billing/manage-billing-button";
-import { TestModeBadge } from "@/components/billing/test-mode-badge";
 import { PlanCards } from "@/components/shared/plan-cards";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAID_PLAN_IDS } from "@/lib/billing/config";
-import { isBillingConfigured, isBillingSandbox } from "@/lib/billing/server";
+import { isBillingConfigured } from "@/lib/billing/server";
 import { getBilling, getUsage } from "@/lib/data";
 import type { BillingSummary } from "@/lib/data/types";
 import { formatDate } from "@/lib/dates";
@@ -31,21 +30,12 @@ const STATUS: Record<NonNullable<BillingSummary["subscription"]>["status"], { la
 
 export default function BillingPage() {
   const configured = isBillingConfigured();
-  const sandbox = isBillingSandbox();
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Billing"
         description="Your plan, usage and payments."
-        actions={
-          sandbox ? (
-            // Wrapped: PageHeader stretches its direct children to full width on mobile.
-            <div>
-              <TestModeBadge />
-            </div>
-          ) : undefined
-        }
       />
 
       {!configured && (
@@ -62,9 +52,8 @@ export default function BillingPage() {
 
       <section aria-labelledby="plans-heading" className="space-y-4">
         <div>
-          <h2 id="plans-heading" className="flex items-center gap-2 text-heading text-foreground">
+          <h2 id="plans-heading" className="text-heading text-foreground">
             All plans
-            {sandbox && <TestModeBadge />}
           </h2>
           <p className="mt-1 text-meta text-muted-foreground">
             Prices in USD, billed monthly{configured ? " by Paddle, our reseller and merchant of record" : ""}.
