@@ -24,7 +24,10 @@
 .DS_Store
 *.pem
 
-# debug
+# debug and temp files
+*.log
+*.tmp
+/tmp/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -41,5 +44,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local Claude settings
-.claude/settings.local.json
+# local tool settings (editor, dev assistants)
+/.claude/
