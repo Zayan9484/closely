@@ -2,13 +2,21 @@
 
 import { useActionState, useId, useState, useTransition } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { ClipboardPaste, Upload, X } from "lucide-react";
 
-import { createAnalysis, type CreateAnalysisState } from "@/app/actions/analyses";
+import {
+  createAnalysis,
+  createUploadedAnalyses,
+  prepareRecordingUploads,
+  type CreateAnalysisState,
+  type UploadItem,
+} from "@/app/actions/analyses";
+import { putRecording, UploadPanel, useUploadEntries } from "@/components/app/upload-panel";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label, OptionalHint } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormValidation } from "@/hooks/use-form-validation";
 import { sampleConversations, type SampleConversation } from "@/lib/samples";
@@ -17,6 +25,7 @@ import {
   DEAL_CONTEXT_MAX_CHARS,
   TITLE_MAX_CHARS,
   TRANSCRIPT_MAX_CHARS,
+  TRANSCRIPT_MIN_CHARS,
   validateCompany,
   validateDealContext,
   validateTitle,
@@ -26,6 +35,7 @@ import { cn } from "@/lib/utils";
 
 type Field = "title" | "prospectCompany" | "dealContext" | "transcript";
 type Values = Record<Field, string>;
+type Mode = "paste" | "upload";
 
 const validators = {
   title: (v: string) => validateTitle(v),
@@ -38,13 +48,18 @@ export function TranscriptForm({
   remaining,
   initialValues,
   initialSampleId,
+  initialMode = "paste",
   billingAvailable = false,
+  recordingsEnabled = false,
 }: {
   remaining: number;
   initialValues?: Partial<Values>;
   initialSampleId?: string;
+  initialMode?: Mode;
   /** Paid plans can be bought: the quota message links to /billing. */
   billingAvailable?: boolean;
+  /** Audio recordings can be uploaded (transcription is configured on the server). */
+  recordingsEnabled?: boolean;
 }) {
   const initialSample = sampleConversations.find((s) => s.id === initialSampleId);
   const [sample, setSample] = useState<SampleConversation | undefined>(initialSample);
@@ -61,12 +76,17 @@ export function TranscriptForm({
   const [transitionPending, startTransition] = useTransition();
   const [serverErrorsDismissed, setServerErrorsDismissed] = useState(false);
   const pending = actionPending || transitionPending;
+  const [mode, setMode] = useState<Mode>(initialSample ? "paste" : initialMode);
+  const uploads = useUploadEntries(recordingsEnabled);
+  const [uploadState, setUploadState] = useState<CreateAnalysisState>({ status: "idle" });
+  const [uploadFieldError, setUploadFieldError] = useState<string | undefined>();
 
   const ids = { title: useId(), prospectCompany: useId(), dealContext: useId(), transcript: useId() };
   const chars = values.transcript.length;
   const overLimit = chars > TRANSCRIPT_MAX_CHARS;
 
-  const serverFieldErrors = state.status === "error" && !serverErrorsDismissed ? (state.fieldErrors ?? {}) : {};
+  const activeState = mode === "paste" ? state : uploadState;
+  const serverFieldErrors = activeState.status === "error" && !serverErrorsDismissed ? (activeState.fieldErrors ?? {}) : {};
   const errorFor = (name: Field) => validation.errors[name] ?? serverFieldErrors[name];
 
   function change(name: Field, value: string) {
@@ -78,6 +98,7 @@ export function TranscriptForm({
   }
 
   function loadSample(s: SampleConversation) {
+    setMode("paste");
     setSample(s);
     setValues({ title: s.title, prospectCompany: s.prospect.company, dealContext: "", transcript: s.transcript });
     validation.reset();
@@ -91,6 +112,7 @@ export function TranscriptForm({
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (mode === "upload") return submitUploads();
     const invalid = validation.validateAll(values);
     if (invalid) {
       document.getElementById(ids[invalid])?.focus();
@@ -101,7 +123,74 @@ export function TranscriptForm({
     startTransition(() => formAction(formData));
   }
 
-  const formError = state.status === "error" && !pending ? state : null;
+  /**
+   * Uploads: recordings go straight to private storage with signed upload
+   * URLs (quota for the whole batch is checked first), then one analysis
+   * starts per file. Nothing is charged until an analysis completes.
+   */
+  function submitUploads() {
+    setServerErrorsDismissed(false);
+    setUploadState({ status: "idle" });
+    // Only the shared detail fields apply in this mode.
+    const detailErrors = (["title", "prospectCompany", "dealContext"] as const).filter((f) => validators[f](values[f]));
+    if (detailErrors.length) {
+      // A stand-in transcript so only the detail fields report errors.
+      validation.validateAll({ ...values, transcript: "x".repeat(TRANSCRIPT_MIN_CHARS) });
+      document.getElementById(ids[detailErrors[0]])?.focus();
+      return;
+    }
+    const { entries } = uploads;
+    if (!entries.length) return setUploadFieldError("Add at least one recording or transcript file.");
+    if (entries.some((e) => e.status === "preparing")) return setUploadFieldError("Wait until every file is ready.");
+    if (entries.some((e) => e.status === "error")) return setUploadFieldError("Remove the files that can't be used, then try again.");
+    if (entries.length > remaining) {
+      return setUploadFieldError(`You have ${remaining} ${remaining === 1 ? "analysis" : "analyses"} left this month. Remove ${entries.length - remaining} ${entries.length - remaining === 1 ? "file" : "files"}.`);
+    }
+    setUploadFieldError(undefined);
+
+    startTransition(async () => {
+      const recordings = entries.filter((e) => e.kind === "recording");
+      const paths = new Map<string, string>();
+      if (recordings.length) {
+        const prepared = await prepareRecordingUploads(
+          recordings.map((e) => ({ name: e.file.name, size: e.blob!.size, contentType: e.contentType! })),
+          entries.length
+        );
+        if (prepared.status === "error") return setUploadState(prepared);
+        for (const [i, entry] of recordings.entries()) {
+          const { path, token } = prepared.uploads[i];
+          uploads.update(entry.id, { status: "uploading", progress: 0 });
+          try {
+            await putRecording(path, token, entry.blob!, entry.contentType!, (p) => uploads.update(entry.id, { progress: p }));
+          } catch {
+            uploads.update(entry.id, { status: "ready", progress: 0 });
+            return setUploadState({ status: "error", code: "failed", message: `“${entry.file.name}” didn't upload. Check your connection and try again. No credit was used.` });
+          }
+          uploads.update(entry.id, { status: "uploaded", progress: 0 });
+          paths.set(entry.id, path);
+        }
+      }
+      const items: UploadItem[] = entries.map((e) =>
+        e.kind === "recording"
+          ? { kind: "recording", name: e.file.name, path: paths.get(e.id)!, seconds: e.seconds! }
+          : { kind: "transcript", name: e.file.name, transcript: e.transcript! }
+      );
+      const result = await createUploadedAnalyses({
+        title: values.title,
+        prospectCompany: values.prospectCompany,
+        dealContext: values.dealContext,
+        items,
+      });
+      // Success redirects; anything returned is an error.
+      if (result.status === "error") {
+        setUploadState(result);
+        for (const e of entries) if (e.status !== "error") uploads.update(e.id, { status: "ready", progress: 0 });
+      }
+    });
+  }
+
+  const formError = activeState.status === "error" && !pending ? activeState : null;
+  const uses = mode === "upload" ? Math.max(uploads.entries.length, 1) : 1;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-8">
@@ -159,7 +248,26 @@ export function TranscriptForm({
             </FormAlert>
           )}
 
-          {sample && (
+          <Tabs
+            value={mode}
+            onValueChange={(v) => {
+              setMode(v as Mode);
+              setServerErrorsDismissed(true);
+            }}
+          >
+            <TabsList variant="pill" aria-label="How to add the conversation">
+              <TabsTrigger value="paste">
+                <ClipboardPaste aria-hidden="true" />
+                Paste text
+              </TabsTrigger>
+              <TabsTrigger value="upload">
+                <Upload aria-hidden="true" />
+                {recordingsEnabled ? "Upload recordings or files" : "Upload files"}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {sample && mode === "paste" && (
             <div className="flex items-center justify-between gap-3 rounded-control bg-muted px-3.5 py-2.5">
               <p className="min-w-0 text-meta text-muted-foreground">
                 <span className="text-label text-foreground">Sample loaded.</span> {sample.seller.company} ×{" "}
@@ -225,44 +333,68 @@ export function TranscriptForm({
             )}
           </div>
 
-          <div className="grid gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor={ids.transcript}>Transcript</Label>
-              <span className={cn("text-meta text-muted-foreground tabular", overLimit && "text-destructive-text")}>
-                {chars.toLocaleString("en-US")} / {TRANSCRIPT_MAX_CHARS.toLocaleString("en-US")}
-              </span>
+          {mode === "paste" ? (
+            <div className="grid gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={ids.transcript}>Transcript</Label>
+                <span className={cn("text-meta text-muted-foreground tabular", overLimit && "text-destructive-text")}>
+                  {chars.toLocaleString("en-US")} / {TRANSCRIPT_MAX_CHARS.toLocaleString("en-US")}
+                </span>
+              </div>
+              <Textarea
+                id={ids.transcript}
+                name="transcript"
+                value={values.transcript}
+                onChange={(e) => change("transcript", e.target.value)}
+                onBlur={(e) => validation.onFieldBlur("transcript", e.target.value, values)}
+                placeholder={"Paste your conversation here, for example:\n\nRep: What prompted you to look at this now?\nCustomer: Our current contract ends in March and…"}
+                aria-invalid={errorFor("transcript") ? true : undefined}
+                aria-describedby={`${ids.transcript}-${errorFor("transcript") ? "error" : "hint"}`}
+                className="min-h-80 resize-y [field-sizing:fixed]"
+              />
+              {errorFor("transcript") ? (
+                <p id={`${ids.transcript}-error`} className="text-meta text-destructive-text">
+                  {errorFor("transcript")}
+                </p>
+              ) : (
+                <p id={`${ids.transcript}-hint`} className="text-meta text-muted-foreground">
+                  Include speaker labels like &ldquo;Customer:&rdquo; and &ldquo;Rep:&rdquo; for best results.
+                </p>
+              )}
             </div>
-            <Textarea
-              id={ids.transcript}
-              name="transcript"
-              value={values.transcript}
-              onChange={(e) => change("transcript", e.target.value)}
-              onBlur={(e) => validation.onFieldBlur("transcript", e.target.value, values)}
-              placeholder={"Paste your conversation here, for example:\n\nRep: What prompted you to look at this now?\nCustomer: Our current contract ends in March and…"}
-              aria-invalid={errorFor("transcript") ? true : undefined}
-              aria-describedby={`${ids.transcript}-${errorFor("transcript") ? "error" : "hint"}`}
-              className="min-h-80 resize-y [field-sizing:fixed]"
-            />
-            {errorFor("transcript") ? (
-              <p id={`${ids.transcript}-error`} className="text-meta text-destructive-text">
-                {errorFor("transcript")}
-              </p>
-            ) : (
-              <p id={`${ids.transcript}-hint`} className="text-meta text-muted-foreground">
-                Include speaker labels like &ldquo;Customer:&rdquo; and &ldquo;Rep:&rdquo; for best results.
-              </p>
-            )}
-          </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <span className="text-label text-foreground">Files</span>
+              <UploadPanel
+                entries={uploads.entries}
+                onAdd={(files) => {
+                  setUploadFieldError(undefined);
+                  setServerErrorsDismissed(true);
+                  uploads.add(files);
+                }}
+                onRemove={(id) => {
+                  setUploadFieldError(undefined);
+                  uploads.remove(id);
+                }}
+                disabled={pending}
+                recordingsEnabled={recordingsEnabled}
+                limitNote={uploads.limitNote}
+                error={uploadFieldError}
+              />
+            </div>
+          )}
         </fieldset>
 
         <div className="mt-6 -mx-6 -mb-6 flex flex-col-reverse gap-3 rounded-b-card border-t bg-muted/50 px-6 py-4 sm:-mx-7 sm:-mb-7 sm:flex-row sm:items-center sm:justify-between sm:px-7">
           <p className="text-meta text-muted-foreground tabular" aria-live="polite">
             {pending
-              ? "Starting the analysis…"
-              : `${remaining} ${remaining === 1 ? "analysis" : "analyses"} left this month · uses 1`}
+              ? mode === "upload"
+                ? "Uploading and starting…"
+                : "Starting the analysis…"
+              : `${remaining} ${remaining === 1 ? "analysis" : "analyses"} left this month · uses ${uses}`}
           </p>
           <Button type="submit" size="lg" loading={pending}>
-            {pending ? "Analyzing…" : "Analyze"}
+            {pending ? "Analyzing…" : mode === "upload" && uploads.entries.length > 1 ? `Analyze ${uploads.entries.length} files` : "Analyze"}
           </Button>
         </div>
       </form>

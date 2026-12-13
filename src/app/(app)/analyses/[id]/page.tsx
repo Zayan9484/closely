@@ -2,19 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Building2, CalendarDays, Loader2, RotateCcw } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, FileAudio, FileText, Info, Loader2, RotateCcw } from "lucide-react";
 
 import { EmptyState } from "@/components/app/empty-state";
 import { SyntheticBadge } from "@/components/shared/synthetic-badge";
 import { AutoRefresh } from "@/components/report/auto-refresh";
 import { CopyEmailButton, DeleteAnalysisButton } from "@/components/report/report-actions";
 import { ReportView } from "@/components/report/report-view";
+import { TranscriptionSync } from "@/components/report/transcription-sync";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { preprocessTranscript } from "@/lib/ai/preprocess";
 import { getAnalysis } from "@/lib/data";
 import type { AnalysisDetail } from "@/lib/data/types";
 import { formatDate } from "@/lib/dates";
+import { formatDuration } from "@/lib/uploads";
 
 export const metadata: Metadata = { title: "Analysis report" };
 
@@ -60,8 +62,14 @@ async function Report({ params }: { params: PageProps<"/analyses/[id]">["params"
     <ReportColumn>
       <BackLink />
       <ReportHeader analysis={analysis} />
-      {analysis.status === "processing" && <ProcessingState />}
+      {analysis.status === "processing" && <ProcessingState analysis={analysis} />}
       {analysis.status === "failed" && <FailedState analysis={analysis} />}
+      {result && analysis.transcriptTruncated && (
+        <p className="flex items-start gap-2.5 rounded-control bg-muted px-3.5 py-2.5 text-meta text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          This conversation was longer than 60,000 characters, so only the first 60,000 were analyzed. Findings from the end of the conversation may be missing.
+        </p>
+      )}
       {result && <ReportView analysisId={analysis.id} isSample={analysis.isSample} result={result} turns={preprocessTranscript(analysis.transcript).turns} />}
     </ReportColumn>
   );
@@ -97,6 +105,19 @@ function ReportHeader({ analysis }: { analysis: AnalysisDetail }) {
               <CalendarDays className="size-3.5" aria-hidden="true" />
               {formatDate(analysis.createdAt)}
             </span>
+            {analysis.sourceName && (
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                {analysis.source === "recording" ? (
+                  <FileAudio className="size-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate">
+                  {analysis.sourceName}
+                  {analysis.recordingSeconds ? ` · ${formatDuration(analysis.recordingSeconds)}` : ""}
+                </span>
+              </span>
+            )}
             {analysis.isSample && <SyntheticBadge label="Sample report · fictional conversation" />}
           </div>
         </div>
@@ -113,13 +134,16 @@ function ReportHeader({ analysis }: { analysis: AnalysisDetail }) {
   );
 }
 
-function ProcessingState() {
+function ProcessingState({ analysis }: { analysis: AnalysisDetail }) {
+  const transcribing = analysis.stage === "transcribing";
   return (
     <div className="space-y-8" aria-busy="true">
-      <AutoRefresh intervalMs={5000} />
-      <p className="flex items-center gap-2.5 text-body text-foreground">
-        <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
-        Five specialist agents are reading the conversation, then a lead strategist writes the brief. This usually takes under a minute; this page updates automatically.
+      {transcribing ? <TranscriptionSync analysisId={analysis.id} /> : <AutoRefresh intervalMs={5000} />}
+      <p className="flex items-center gap-2.5 text-body text-foreground" aria-live="polite">
+        <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+        {transcribing
+          ? "Transcribing the recording and labelling who said what. This usually takes a minute or two (longer for long meetings), then the analysis starts. You can leave this page; it carries on without you."
+          : "Five specialist agents are reading the conversation, then a lead strategist writes the brief. This usually takes under a minute; this page updates automatically."}
       </p>
       <ReportSkeleton />
     </div>

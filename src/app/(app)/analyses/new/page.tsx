@@ -7,6 +7,8 @@ import { UpgradePrompt } from "@/components/app/upgrade-prompt";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isBillingConfigured, isBillingSandbox } from "@/lib/billing/server";
 import { getAnalysis, getUsage } from "@/lib/data";
+import { isPreviewMode } from "@/lib/preview";
+import { isTranscriptionConfigured } from "@/lib/transcription/assemblyai";
 
 export const metadata: Metadata = { title: "New analysis" };
 
@@ -37,7 +39,7 @@ export default function NewAnalysisPage({ searchParams }: PageProps<"/analyses/n
     <div className="space-y-8">
       <PageHeader
         title="New analysis"
-        description="Paste a sales conversation. Every finding comes back tied to quotes."
+        description="Paste a sales conversation, or upload recordings and transcripts. Every finding comes back tied to quotes."
       />
       <Suspense fallback={<TranscriptFormSkeleton />}>
         <NewAnalysisContent searchParams={searchParams} />
@@ -65,12 +67,16 @@ async function NewAnalysisContent({ searchParams }: { searchParams: PageProps<"/
         transcript: from.transcript,
       }
     : undefined;
+  // In preview the upload tab shows recordings too, so the form can be tried; submitting explains preview.
+  const recordingsEnabled = isPreviewMode() || isTranscriptionConfigured();
 
   return (
     <TranscriptForm
       remaining={remaining}
       billingAvailable={isBillingConfigured()}
       initialValues={initialValues}
+      initialMode={from && from.source !== "paste" ? "upload" : params.mode === "upload" ? "upload" : "paste"}
+      recordingsEnabled={recordingsEnabled}
       initialSampleId={!from && typeof params.sample === "string" ? params.sample : undefined}
     />
   );

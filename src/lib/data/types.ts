@@ -19,7 +19,17 @@ export type AnalysisSummary = {
 /** A full analysis, for the report page. */
 export type AnalysisDetail = AnalysisSummary & {
   dealContext: string | null;
+  /** Empty while a recording is still being transcribed. */
   transcript: string;
+  /** Where the conversation came from: pasted text, a transcript file or an audio recording. */
+  source: "paste" | "file" | "recording";
+  /** The uploaded file's name, for uploads. */
+  sourceName: string | null;
+  /** While processing: waiting for the transcript, or the agents are running. */
+  stage: "transcribing" | "analyzing" | null;
+  /** Only the first 60,000 characters were analyzed. */
+  transcriptTruncated: boolean;
+  recordingSeconds: number | null;
   completedAt: string | null;
   /** Null unless status is "completed" and the stored result is valid. */
   result: AnalysisResult | null;

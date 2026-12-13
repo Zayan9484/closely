@@ -18,7 +18,10 @@ function supabaseOrigin(): string {
  * - Paddle.js: its script (cdn.paddle.com), checkout frame and styles
  *   (*.paddle.com; sandbox and live), and the error reporting Paddle.js
  *   sends to Sentry;
- * - the Supabase project, for browser requests.
+ * - the Supabase project, for browser requests (including recording
+ *   uploads to Storage with signed upload URLs);
+ * - blob: media, so the upload form can read a picked recording's length
+ *   locally (the file isn't sent anywhere for that).
  * The Paddle customer portal is a redirect target, hence form-action.
  */
 const csp = [
@@ -27,6 +30,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline' https://*.paddle.com",
   "img-src 'self' data: blob: https://*.paddle.com",
   "font-src 'self' data:",
+  "media-src 'self' blob:",
   `connect-src 'self' ${supabaseOrigin()} https://*.paddle.com https://*.ingest.sentry.io${isDev ? " ws: wss:" : ""}`.replace(/\s+/g, " "),
   "frame-src https://*.paddle.com",
   "form-action 'self' https://*.paddle.com",

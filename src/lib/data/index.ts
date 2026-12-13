@@ -42,7 +42,7 @@ type Options = {
 const PLAN_IDS: PlanId[] = ["free", "starter", "growth", "business"];
 // call_score is read from the stored result (v2 analyses); older rows return null.
 const SUMMARY_COLUMNS =
-  "id, title, prospect_company, created_at, status, interest_score, buying_signal_count, call_score:result->call_score->score";
+  "id, title, prospect_company, created_at, status, processing_stage, analysis_started_at, interest_score, buying_signal_count, call_score:result->call_score->score";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type SummaryRow = {
@@ -51,6 +51,8 @@ type SummaryRow = {
   prospect_company: string | null;
   created_at: string;
   status: string;
+  processing_stage?: string | null;
+  analysis_started_at?: string | null;
   interest_score: number | null;
   buying_signal_count: number | null;
   call_score?: unknown;
@@ -202,6 +204,11 @@ export async function getAnalysis(id: string): Promise<AnalysisDetail | null> {
       ...summary,
       dealContext: null,
       transcript: report.transcript,
+      source: "paste",
+      sourceName: null,
+      stage: null,
+      transcriptTruncated: false,
+      recordingSeconds: null,
       completedAt: summary.createdAt,
       result: report.result,
       errorMessage: null,
@@ -214,7 +221,7 @@ export async function getAnalysis(id: string): Promise<AnalysisDetail | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("analyses")
-    .select(`${SUMMARY_COLUMNS}, deal_context, transcript, completed_at, result, error_message`)
+    .select(`${SUMMARY_COLUMNS}, deal_context, transcript, completed_at, result, error_message, source, source_name, transcript_truncated, recording_seconds`)
     .eq("id", id)
     .maybeSingle();
   if (error || !data) return null;
@@ -234,7 +241,15 @@ export async function getAnalysis(id: string): Promise<AnalysisDetail | null> {
     ...summary,
     status: summary.status === "completed" && !result ? "failed" : summary.status,
     dealContext: (data.deal_context as string | null) ?? null,
-    transcript: data.transcript as string,
+    transcript: (data.transcript as string | null) ?? "",
+    source: data.source === "file" || data.source === "recording" ? data.source : "paste",
+    sourceName: (data.source_name as string | null) ?? null,
+    stage:
+      summary.status === "processing" && (data.processing_stage === "transcribing" || data.processing_stage === "analyzing")
+        ? data.processing_stage
+        : null,
+    transcriptTruncated: data.transcript_truncated === true,
+    recordingSeconds: typeof data.recording_seconds === "number" ? data.recording_seconds : null,
     completedAt: (data.completed_at as string | null) ?? null,
     result,
     errorMessage,
