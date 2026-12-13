@@ -379,6 +379,52 @@
   font-weight: 400;
 }
 
+/*
+ * Tones: set --tone (marks), --tone-text (text/icons) and --tone-subtle
+ * (washes) for everything inside. The report gives each tab its own tone;
+ * report cards, tiles and the tab bar read these variables.
+ */
+@utility tone-brand {
+  --tone: var(--brand);
+  --tone-text: var(--brand-text);
+  --tone-subtle: var(--brand-subtle);
+}
+@utility tone-amber {
+  --tone: var(--warning);
+  --tone-text: var(--warning);
+  --tone-subtle: var(--warning-subtle);
+}
+@utility tone-indigo {
+  --tone: var(--indigo);
+  --tone-text: var(--indigo);
+  --tone-subtle: var(--indigo-subtle);
+}
+@utility tone-sky {
+  --tone: var(--sky);
+  --tone-text: var(--sky);
+  --tone-subtle: var(--sky-subtle);
+}
+@utility tone-violet {
+  --tone: var(--violet);
+  --tone-text: var(--violet);
+  --tone-subtle: var(--violet-subtle);
+}
+@utility tone-success {
+  --tone: var(--success);
+  --tone-text: var(--success);
+  --tone-subtle: var(--success-subtle);
+}
+@utility tone-danger {
+  --tone: var(--destructive);
+  --tone-text: var(--destructive-text);
+  --tone-subtle: var(--destructive-subtle);
+}
+@utility tone-neutral {
+  --tone: var(--muted-foreground);
+  --tone-text: var(--foreground);
+  --tone-subtle: var(--muted);
+}
+
 /* Decorative backgrounds (landing page, auth panel). */
 @utility bg-grid {
   background-image:

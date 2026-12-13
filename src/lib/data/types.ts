@@ -62,3 +62,13 @@ export type Viewer = {
   email: string;
   initials: string;
 };
+
+/** The top priorities from the latest completed analysis, for the sidebar "Next up" list. */
+export type ActionPlan = {
+  analysisId: string;
+  title: string;
+  prospectCompany: string | null;
+  /** "brief" when taken from the lead strategist's priorities, else the analysis' next steps. */
+  source: "brief" | "next_steps";
+  items: { action: string; owner: string; timing: string }[];
+};

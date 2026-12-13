@@ -5,8 +5,9 @@ import {
   AppSidebar,
   SidebarAccount,
   SidebarAccountSkeleton,
-  SidebarRecentSection,
-  SidebarRecentSkeleton,
+  AppCommandPalette,
+  SidebarExtras,
+  SidebarExtrasSkeleton,
 } from "@/components/app/app-sidebar";
 import { AppTopbar } from "@/components/app/app-topbar";
 import { isPreviewMode } from "@/lib/preview";
@@ -23,9 +24,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <AppTopbar
           isPreview={isPreviewMode()}
-          recentSlot={
-            <Suspense fallback={<SidebarRecentSkeleton />}>
-              <SidebarRecentSection />
+          extrasSlot={
+            <Suspense fallback={<SidebarExtrasSkeleton />}>
+              <SidebarExtras />
             </Suspense>
           }
           accountSlot={
@@ -34,6 +35,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </Suspense>
           }
         />
+        <Suspense fallback={null}>
+          <AppCommandPalette />
+        </Suspense>
         <main id="main" className="mx-auto w-full max-w-[1200px] flex-1 px-5 py-8 lg:px-10 lg:py-10">
           {children}
         </main>

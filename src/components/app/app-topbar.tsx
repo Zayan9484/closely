@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
-import { ChevronRight, Menu, Moon, Plus, Sun } from "lucide-react";
+import { ChevronRight, Menu, Moon, Plus, Search, Sun } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
 import { AppNav } from "@/components/app/app-nav";
+import { openCommandPalette } from "@/components/app/command-palette";
 import { PreviewBadge } from "@/components/app/preview-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,12 +95,12 @@ function ThemeToggle() {
  */
 export function AppTopbar({
   isPreview,
-  recentSlot,
+  extrasSlot,
   accountSlot,
 }: {
   isPreview: boolean;
-  /** Recent analyses, shown under the navigation in the mobile menu. */
-  recentSlot?: React.ReactNode;
+  /** "Next up" and the discovery tip, shown under the navigation in the mobile menu. */
+  extrasSlot?: React.ReactNode;
   /** Usage card + account row, rendered at the bottom of the sheet. */
   accountSlot: React.ReactNode;
 }) {
@@ -127,6 +128,9 @@ export function AppTopbar({
             </Link>
           </Button>
         </div>
+        <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={openCommandPalette} className="text-muted-foreground lg:hidden">
+          <Search />
+        </Button>
         <Suspense fallback={null}>
           <CloseOnNavigate onChange={close} />
         </Suspense>
@@ -144,7 +148,7 @@ export function AppTopbar({
             </SheetHeader>
             <div className="flex flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-3 py-5">
               <AppNav onNavigate={close} />
-              {recentSlot && <div className="border-t pt-5">{recentSlot}</div>}
+              {extrasSlot && <div className="mt-auto">{extrasSlot}</div>}
             </div>
             <div className="space-y-3 border-t p-3">{accountSlot}</div>
           </SheetContent>

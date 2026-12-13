@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AnalysisResult } from "@/lib/ai/schema";
 import type { Turn } from "@/lib/ai/preprocess";
+import { cn } from "@/lib/utils";
 import { conversationStats, dealHealth, speakerTimeline, topicShares } from "@/lib/insights";
 
 type Props = {
@@ -30,6 +31,18 @@ type Props = {
 const TABS = ["overview", "insights", "qualification", "discovery", "coaching", "follow-up", "ask", "transcript"] as const;
 type TabId = (typeof TABS)[number];
 const isTab = (v: string): v is TabId => (TABS as readonly string[]).includes(v);
+
+/** Each tab's colour: its tab-bar marker and every card inside it use this tone. */
+const TAB_TONE: Record<TabId, string> = {
+  overview: "tone-brand",
+  insights: "tone-amber",
+  qualification: "tone-indigo",
+  discovery: "tone-sky",
+  coaching: "tone-violet",
+  "follow-up": "tone-success",
+  ask: "tone-brand",
+  transcript: "tone-neutral",
+};
 
 /**
  * The report: six tabs (overview, deal insights, qualification & risks,
@@ -156,7 +169,7 @@ export function ReportView({ analysisId, isSample, result, turns }: Props) {
           <div ref={tabsRef} className="sticky top-14 z-20 -mx-5 scroll-mt-14 bg-background/90 px-5 backdrop-blur-xl lg:top-16 lg:-mx-10 lg:scroll-mt-16 lg:px-10">
             <TabsList aria-label="Report sections">
               {tabList.map((t) => (
-                <TabsTrigger key={t.id} value={t.id}>
+                <TabsTrigger key={t.id} value={t.id} className={cn(TAB_TONE[t.id], "[&_svg]:text-[var(--tone-text)]")}>
                   <t.icon aria-hidden="true" />
                   {t.label}
                   {t.count !== undefined && <span className="text-meta text-muted-foreground tabular">{t.count}</span>}
@@ -165,29 +178,29 @@ export function ReportView({ analysisId, isSample, result, turns }: Props) {
             </TabsList>
           </div>
 
-          <TabsContent value="overview">
+          <TabsContent value="overview" className={TAB_TONE["overview"]}>
             <OverviewPanel data={data} />
           </TabsContent>
-          <TabsContent value="insights">
+          <TabsContent value="insights" className={TAB_TONE["insights"]}>
             <InsightsPanel result={result} />
           </TabsContent>
-          <TabsContent value="qualification">
+          <TabsContent value="qualification" className={TAB_TONE["qualification"]}>
             <QualificationPanel data={data} failed={agents?.dynamics === "failed"} />
           </TabsContent>
-          <TabsContent value="discovery">
+          <TabsContent value="discovery" className={TAB_TONE["discovery"]}>
             <DiscoveryPanel result={result} failed={agents?.domain === "failed"} />
           </TabsContent>
-          <TabsContent value="coaching">
+          <TabsContent value="coaching" className={TAB_TONE["coaching"]}>
             <CoachingPanel data={data} failed={agents?.coach === "failed"} />
           </TabsContent>
-          <TabsContent value="follow-up">
+          <TabsContent value="follow-up" className={TAB_TONE["follow-up"]}>
             <FollowUpPanel data={data} />
           </TabsContent>
           {/* Kept mounted so the chat survives switching tabs. */}
-          <TabsContent value="ask" forceMount className="data-[state=inactive]:hidden">
+          <TabsContent value="ask" forceMount className={cn(TAB_TONE.ask, "data-[state=inactive]:hidden")}>
             <AskPanel analysisId={analysisId} result={result} isSample={isSample} />
           </TabsContent>
-          <TabsContent value="transcript" forceMount className="data-[state=inactive]:hidden">
+          <TabsContent value="transcript" forceMount className={cn(TAB_TONE.transcript, "data-[state=inactive]:hidden")}>
             <TranscriptPanel result={result} turns={turns} highlighted={highlighted} registerTurn={registerTurn} />
           </TabsContent>
         </Tabs>

@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { PREVIEW_VIEWER, previewAnalyses } from "@/lib/data/preview-data";
 import { getPreviewReport } from "@/lib/data/preview-reports";
 import type {
+  ActionPlan,
   AnalysisDetail,
   AnalysisPage,
   AnalysisSummary,
@@ -252,4 +253,58 @@ export async function getViewer(): Promise<Viewer> {
   const { data } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
   const fullName = (data?.full_name as string | null) ?? null;
   return { name: fullName || user.email, email: user.email, initials: initialsFrom(fullName, user.email) };
+}
+
+/** Turns stored priorities or next steps (untrusted JSON) into plan items. */
+function planItems(raw: unknown): ActionPlan["items"] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null && typeof (x as { action?: unknown }).action === "string")
+    .map((x) => ({
+      action: String(x.action),
+      owner: typeof x.owner === "string" ? x.owner : "",
+      timing: typeof x.timing === "string" ? x.timing : "",
+    }))
+    .filter((x) => x.action.trim().length > 0)
+    .slice(0, 3);
+}
+
+/**
+ * The latest completed analysis' top three actions: the deal brief's
+ * priorities when there is a brief, otherwise its next steps. Null when the
+ * viewer has no completed analysis.
+ */
+export async function getActionPlan(): Promise<ActionPlan | null> {
+  const at = await now();
+
+  if (isPreviewMode()) {
+    const latest = previewAnalyses(at).find((a) => a.status === "completed");
+    const result = latest ? getPreviewReport(latest.id)?.result : null;
+    if (!latest || !result) return null;
+    const fromBrief = planItems(result.brief?.priorities);
+    const items = fromBrief.length ? fromBrief : planItems(result.next_steps);
+    if (!items.length) return null;
+    return { analysisId: latest.id, title: latest.title, prospectCompany: latest.prospectCompany, source: fromBrief.length ? "brief" : "next_steps", items };
+  }
+
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("analyses")
+    .select("id, title, prospect_company, priorities:result->brief->priorities, next_steps:result->next_steps")
+    .eq("status", "completed")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  const fromBrief = planItems(data.priorities);
+  const items = fromBrief.length ? fromBrief : planItems(data.next_steps);
+  if (!items.length) return null;
+  return {
+    analysisId: data.id as string,
+    title: data.title as string,
+    prospectCompany: (data.prospect_company as string | null) ?? null,
+    source: fromBrief.length ? "brief" : "next_steps",
+    items,
+  };
 }

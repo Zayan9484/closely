@@ -54,7 +54,7 @@ function Section({ label, items, pathname, onNavigate }: { label: string; items:
 
 function NavLists({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <Section label="Workspace" items={primaryNav} pathname={pathname} onNavigate={onNavigate} />
       <Section label="Account" items={secondaryNav} pathname={pathname} onNavigate={onNavigate} />
     </div>

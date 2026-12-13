@@ -109,9 +109,9 @@ function CountLink({ icon: Icon, label, count, detail, tab }: { icon: LucideIcon
 }
 
 const outcomeCopy = {
-  positive: { label: "Positive", icon: TrendingUp, className: "bg-success-subtle text-success", context: "Moved the deal forward" },
-  neutral: { label: "Neutral", icon: Minus, className: "bg-muted text-muted-foreground", context: "Deal stayed where it was" },
-  negative: { label: "Negative", icon: TrendingDown, className: "bg-destructive-subtle text-destructive-text", context: "Set the deal back" },
+  positive: { label: "Positive", icon: TrendingUp, tone: "success", context: "Moved the deal forward" },
+  neutral: { label: "Neutral", icon: Minus, tone: "neutral", context: "Deal stayed where it was" },
+  negative: { label: "Negative", icon: TrendingDown, tone: "danger", context: "Set the deal back" },
 } as const;
 
 export { healthCopy };
@@ -146,20 +146,22 @@ export function OverviewPanel({ data }: { data: ReportData }) {
           <button
             type="button"
             onClick={() => openTab("qualification")}
-            className="flex min-w-0 items-center gap-4 rounded-card border bg-card shadow-card p-5 text-left transition-colors duration-150 ease-out outline-hidden hover:bg-accent focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
+            className="group relative isolate flex min-w-0 items-center gap-4 overflow-hidden rounded-card border bg-card p-5 text-left shadow-card transition-[box-shadow,transform] duration-200 ease-out outline-hidden hover:-translate-y-0.5 hover:shadow-card-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
           >
+            <span className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-sky-subtle via-card/60 to-card" aria-hidden="true" />
+            <span className="pointer-events-none absolute -top-12 -right-12 -z-10 size-32 rounded-full bg-sky/25 blur-2xl" aria-hidden="true" />
             <span className="relative shrink-0">
               <ScoreRing value={health.score} />
               <span className="absolute inset-0 flex items-center justify-center text-subheading text-foreground tabular">{health.score}</span>
             </span>
             <span className="min-w-0">
-              <span className="block text-meta text-muted-foreground">Deal health</span>
+              <span className="block text-eyebrow text-muted-foreground">Deal health</span>
               <span className={cn("mt-0.5 block text-heading", healthCopy[health.band].className)}>{healthCopy[health.band].label}</span>
               <span className="mt-0.5 block text-meta text-muted-foreground">Interest, BANT, outcome, risks</span>
             </span>
           </button>
         ) : (
-          <StatTile icon={HeartPulse} label="Deal health" value="—" context="Not available for this report" />
+          <StatTile icon={HeartPulse} label="Deal health" value="—" context="Not available for this report" tone="sky" />
         )}
         <StatTile
           icon={Gauge}
@@ -167,7 +169,7 @@ export function OverviewPanel({ data }: { data: ReportData }) {
           value={result.interest.score}
           suffix="/100"
           context={<InterestBadge score={result.interest.score} />}
-          iconClassName="bg-brand-subtle text-brand-text"
+          tone="brand"
         >
           <ScoreBar value={result.interest.score} label="Customer interest" className="bg-chart-customer" />
         </StatTile>
@@ -178,17 +180,17 @@ export function OverviewPanel({ data }: { data: ReportData }) {
             value={result.call_score.score}
             suffix="/100"
             context={callScoreLabel(result.call_score.score)}
-            iconClassName="bg-violet-subtle text-violet"
+            tone="violet"
           >
             <ScoreBar value={result.call_score.score} label="Call score" className="bg-chart-rep" />
           </StatTile>
         ) : (
-          <StatTile icon={Award} label="Call score" value="—" context="Not available for this report" />
+          <StatTile icon={Award} label="Call score" value="—" context="Not available for this report" tone="violet" />
         )}
         {outcome ? (
-          <StatTile icon={outcome.icon} label="Call outcome" value={outcome.label} context={outcome.context} iconClassName={outcome.className} />
+          <StatTile icon={outcome.icon} label="Call outcome" value={outcome.label} context={outcome.context} tone={outcome.tone} />
         ) : (
-          <StatTile icon={TrendingUp} label="Call outcome" value="—" context="Not available for this report" />
+          <StatTile icon={TrendingUp} label="Call outcome" value="—" context="Not available for this report" tone="success" />
         )}
       </div>
 
