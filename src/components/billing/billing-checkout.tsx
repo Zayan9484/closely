@@ -161,10 +161,15 @@ export function BillingCheckoutProvider({
           items: [{ priceId: result.priceId, quantity: 1 }],
           customer: { email: result.email },
           customData: { user_id: result.userId },
+          // Overlay looks are set here and by one brand colour in Paddle
+          // (Checkout > Checkout configuration > Styling; see README).
           settings: {
             displayMode: "overlay",
+            variant: "one-page",
             theme: resolvedTheme === "dark" ? "dark" : "light",
             allowLogout: false,
+            // No coupons in Closely yet: don't show a field that can't be used.
+            showAddDiscounts: false,
           },
         });
       })();

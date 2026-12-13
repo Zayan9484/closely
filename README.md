@@ -250,7 +250,8 @@ With `DATABASE_URL` set, `npm run dev` / `npm start` applies it automatically. W
    2. Name: `Closely`. Tax category: the **SaaS** option (`saas`; `standard` and `saas` are available on every account). Click **Save**.
    3. Open the product. Under **Prices**, click **New price**: base price **19.00 USD**, type **Recurring**, billing period **Monthly** (every 1 month), no trial, name `Starter`. Click **Save**.
    4. Repeat for **49.00** `Growth` and **99.00** `Business`.
-   5. Copy each price ID (`pri_…`) into `PADDLE_PRICE_STARTER`, `PADDLE_PRICE_GROWTH` and `PADDLE_PRICE_BUSINESS`.
+   5. On each price, set the **maximum quantity to 1**. Closely sells one plan per account; with a higher maximum, Paddle's checkout shows a quantity stepper and someone could pay for two plans and get one.
+   6. Copy each price ID (`pri_…`) into `PADDLE_PRICE_STARTER`, `PADDLE_PRICE_GROWTH` and `PADDLE_PRICE_BUSINESS`.
 3. **API key:**
    1. Go to **My account → Settings → Authentication → API keys → New API key** (direct link: https://sandbox-vendors.paddle.com/settings/authentication).
    2. Name: `Closely local`. Permissions: **Subscriptions: write** (`subscription.write`, includes read) and **Customer portal sessions: write** (`customer_portal_session.write`).
@@ -264,7 +265,11 @@ With `DATABASE_URL` set, `npm run dev` / `npm start` applies it automatically. W
    1. Go to **Checkout → Checkout configuration** and find the **Default payment link** heading.
    2. Enter `http://localhost:3000/billing` and click **Save**. Overlay checkout opens on any domain in sandbox, including localhost, with no domain approval.
    3. If the field rejects `localhost` (Paddle's docs recommend your own domain), enter your tunnel URL instead, e.g. `https://<random>.trycloudflare.com/billing` (see the next section).
-6. **Notification destination (webhook):**
+6. **Checkout look:**
+   1. Go to **Checkout → Checkout configuration → Styling**.
+   2. Set the brand colour to **`#0F766E`** (Closely's primary teal; overlay checkout uses it for the button and highlights). Optionally set the font to the system font, which is closer to the app's Inter than the default Lato. Click **Save**.
+   3. The app already opens the overlay as a one-page checkout, matched to light or dark mode, without the discount field (`src/components/billing/billing-checkout.tsx`). The layout and order summary of the overlay belong to Paddle; full control would need Paddle's inline checkout.
+7. **Notification destination (webhook):**
    1. Start the tunnel (next section) and copy its URL.
    2. Go to **Events → Notifications → New destination**.
    3. Description: `Closely local`. Type: **Webhook (URL)**. URL: `https://<random>.trycloudflare.com/api/webhooks/paddle`. API version: the latest.
@@ -272,10 +277,10 @@ With `DATABASE_URL` set, `npm run dev` / `npm start` applies it automatically. W
    5. Events: `subscription.created`, `subscription.activated`, `subscription.updated`, `subscription.canceled`, `subscription.paused` and `transaction.completed`. `subscription.resumed`, `subscription.past_due` and `subscription.trialing` are optional; they're handled the same way.
    6. Click **Save destination**.
    7. Open the destination's **⋯** menu, choose **Edit destination**, and copy the **secret key** (`pdl_ntfset_…`) into `PADDLE_WEBHOOK_SECRET`.
-7. **Environment:**
+8. **Environment:**
    1. Set `PADDLE_ENVIRONMENT=sandbox` and `NEXT_PUBLIC_PADDLE_ENVIRONMENT=sandbox` in `.env.local`.
    2. Restart `npm run dev`. Public variables are read at start.
-8. **Test cards** (sandbox only; any future expiry date, any name, CVC `100`):
+9. **Test cards** (sandbox only; any future expiry date, any name, CVC `100`):
    - `4242 4242 4242 4242`: succeeds, no 3-D Secure.
    - `4000 0566 5566 5556`: succeeds (Visa debit).
    - `4000 0038 0000 0446`: succeeds after the 3-D Secure challenge.
