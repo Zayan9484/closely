@@ -74,7 +74,32 @@ async function page(path: string, cookie: string) {
   return { status: res.status, location: res.headers.get("location"), html: await res.text() };
 }
 
-function actionId(exportedName: string): string {
+const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(baseUrl);
+const remoteActionIds = new Map<string, string>();
+
+/**
+ * A Server Action's id. Every build has its own ids, so against a deployed
+ * server they're read from that server's client JavaScript (the page that
+ * uses the action, fetched with the session); locally from .next's manifest.
+ */
+async function actionId(exportedName: string, cookie?: string): Promise<string> {
+  if (!isLocal) {
+    const cached = remoteActionIds.get(exportedName);
+    if (cached) return cached;
+    // Signed out the proxy redirects before the id is resolved, so any well-formed id will do.
+    if (!cookie) return "0".repeat(42);
+    const html = await (await fetch(`${baseUrl}/analyses/new`, { headers: { cookie } })).text();
+    const chunks = [...new Set(html.match(/\/_next\/static\/[^"' ]+?\.js/g) ?? [])];
+    for (const chunk of chunks) {
+      const js = await (await fetch(`${baseUrl}${chunk}`)).text();
+      const m = js.match(new RegExp(`createServerReference\\)\\("([0-9a-f]{40,})",[^)]*?"${exportedName}"\\)`));
+      if (m) {
+        remoteActionIds.set(exportedName, m[1]);
+        return m[1];
+      }
+    }
+    throw new Error(`No Server Action named ${exportedName} found in ${baseUrl}'s client bundles.`);
+  }
   const manifest = JSON.parse(readFileSync(join(process.cwd(), ".next", "server", "server-reference-manifest.json"), "utf8"));
   for (const [id, entry] of Object.entries(manifest.node ?? {})) {
     if ((entry as { exportedName?: string }).exportedName === exportedName) return id;
@@ -89,7 +114,7 @@ async function callCreateAnalysis(cookie: string, fields: Record<string, string>
   const body = await encodeReply([{ status: "idle" }, form]);
   const res = await fetch(`${baseUrl}/analyses/new`, {
     method: "POST",
-    headers: { cookie, "Next-Action": actionId("createAnalysis"), Accept: "text/x-component" },
+    headers: { cookie, "Next-Action": await actionId("createAnalysis", cookie), Accept: "text/x-component" },
     body: body as BodyInit,
     redirect: "manual",
   });
@@ -116,6 +141,15 @@ async function rowsFor(userId: string): Promise<Row[]> {
   return (data ?? []) as Row[];
 }
 
+/** Monthly allowance per plan (mirrors src/lib/plans.ts; this script runs without the app's path aliases). */
+const PLAN_LIMITS: Record<string, number> = { free: 3, starter: 30, growth: 100, business: 250 };
+
+async function planLimitFor(userId: string): Promise<number> {
+  const { data, error } = await admin().from("profiles").select("plan").eq("id", userId).maybeSingle();
+  if (error) throw new Error("Couldn't read the profile with the secret key.");
+  return PLAN_LIMITS[(data?.plan as string | undefined) ?? "free"] ?? 3;
+}
+
 async function deleteRows(ids: string[]) {
   if (!ids.length) return;
   const { error } = await admin().from("analyses").delete().in("id", ids);
@@ -137,7 +171,7 @@ async function checkSmoke() {
   form.set("transcript", transcript);
   const res = await fetch(`${baseUrl}/analyses/new`, {
     method: "POST",
-    headers: { "Next-Action": actionId("createAnalysis"), Accept: "text/x-component" },
+    headers: { "Next-Action": await actionId("createAnalysis"), Accept: "text/x-component" },
     body: (await encodeReply([{ status: "idle" }, form])) as BodyInit,
     redirect: "manual",
   });
@@ -170,7 +204,11 @@ async function checkUserA() {
   const scores = month.map((r) => r.interest_score).filter((n): n is number => n !== null);
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
   const text = visibleText(dash.html);
-  result("KPI: analyses this month", text.includes(`Analyses this month${allMonth.length} / 3`), `expected ${allMonth.length} / 3`);
+  // Usage counts the ledger too (deleted analyses keep their credit), so it can exceed the rows that still exist.
+  const limit = await planLimitFor(userId);
+  // Adjacent text runs together in visibleText(), so match the exact string for each plausible count.
+  const used = Array.from({ length: 51 }, (_, i) => allMonth.length + i).find((n) => text.includes(`Analyses this month${n} / ${limit}`));
+  result("KPI: analyses this month", used !== undefined, `expected at least ${allMonth.length} / ${limit}${used !== undefined ? `, shown ${used} / ${limit}` : ""}`);
   result("KPI: buying signals", text.includes(`Buying signals${month.length ? signals : "—"}`), `expected ${signals}`);
   result("KPI: average interest", avg === null || text.includes(`Avg. customer interest${avg}/100`), `expected ${avg}`);
 
