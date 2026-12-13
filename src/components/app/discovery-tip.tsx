@@ -23,6 +23,10 @@ const dayOfYear = () => {
 /**
  * Tip of the day: one discovery topic from the playbooks the analysis scores
  * against, rotating daily, with a button for another.
+ *
+ * It's the optional part of the sidebar, so on short desktop windows it gives
+ * way first: no description at 800px tall or less, hidden at 760px or less,
+ * so navigation and "Next up" fit without scrolling.
  */
 export function DiscoveryTip() {
   // The day is only known in the browser; the server renders the first tip.
@@ -31,7 +35,7 @@ export function DiscoveryTip() {
   const tip = TIPS[(day + offset) % TIPS.length];
 
   return (
-    <section aria-labelledby="tip-title" className="relative overflow-hidden rounded-card bg-ink p-3.5 text-ink-foreground">
+    <section aria-labelledby="tip-title" className="relative overflow-hidden rounded-card bg-ink p-3.5 text-ink-foreground lg:[@media(max-height:760px)]:hidden">
       <div className="pointer-events-none absolute -top-8 -right-8 size-28 rounded-full bg-indigo/40 blur-2xl" aria-hidden="true" />
       <div className="pointer-events-none absolute -bottom-10 -left-6 size-24 rounded-full bg-brand/30 blur-2xl" aria-hidden="true" />
       <div className="relative flex items-center gap-2">
@@ -49,7 +53,7 @@ export function DiscoveryTip() {
         </button>
       </div>
       <p className="relative mt-2 text-label">Ask about {tip.label.charAt(0).toLowerCase() + tip.label.slice(1)}</p>
-      <p className="relative mt-1 line-clamp-2 text-caption text-ink-muted">{tip.why}</p>
+      <p className="relative mt-1 line-clamp-2 text-caption text-ink-muted lg:[@media(max-height:800px)]:hidden">{tip.why}</p>
     </section>
   );
 }

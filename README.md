@@ -222,6 +222,7 @@ Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in t
   - The plan itself still changes via the webhook.
 - **Manage billing:** `openBillingPortal` creates a Paddle customer portal session and redirects there. The portal handles the payment method, invoices and cancelling. A cancel at period end shows "Cancels on {date}" on /billing.
 - **Usage period:** the quota stays per UTC calendar month for every plan ("Resets on the 1st of each month"). It is not tied to the billing period.
+- **Upgrade nudge:** the sidebar's Billing item shows this month's usage ("1/3"). For free users at 80% or more, with billing configured, it becomes an "Upgrade" pill.
 - **Test mode:** while `PADDLE_ENVIRONMENT=sandbox`, /billing, the plan cards, the landing pricing and the quota-reached prompt show a "Test mode" badge.
 
 ### Database: migration 0004
@@ -311,7 +312,7 @@ Webhook logs appear in the `npm run dev` window, one line per event. Paddle also
    1. Signed in as a free user, open /billing and click **Upgrade to Starter**.
    2. Pay with `4242 4242 4242 4242`.
    3. The page shows "Confirming your upgrade…", then "You're on Starter".
-   4. The usage card shows "0 of 30 analyses" (or your count this month), and the log shows `subscription.created … result=applied plan=starter`.
+   4. The usage tile shows "0 / 30" (or your count this month), and the log shows `subscription.created … result=applied plan=starter`.
 2. **Upgrade to Growth:**
    1. Click **Upgrade to Growth** and confirm.
    2. Paddle charges the prorated difference, and the plan becomes Growth after the `subscription.updated` webhook.
@@ -412,7 +413,7 @@ All colours, type sizes, radii and shadows live in `src/app/globals.css`. Compon
 - **Backgrounds:** `bg-grid`, `bg-grid-ink` and `bg-dots` patterns, faded with `mask-fade-radial` or `mask-fade-b`, plus blurred brand/indigo glows. `text-gradient-brand` is used once, on the hero headline.
 - **Layout:**
   - Landing content is max 1240px with 32px side padding; sections are 96–128px apart.
-  - The app sidebar is 256px (white, grouped Workspace / Account navigation, usage card, account menu). The top bar is 64px on desktop (breadcrumbs, preview badge, theme toggle, New analysis) and 56px on mobile.
+  - The app sidebar is 256px (white, grouped Workspace / Account navigation with this month's usage on Billing, "Next up", the daily tip, account menu). It fits without scrolling: on desktop windows 800px tall or less the tip drops its description, and at 760px or less it hides. The top bar is 64px on desktop (breadcrumbs, preview badge, theme toggle, New analysis) and 56px on mobile.
   - Page padding is 40px desktop / 20px mobile, content max 1200px. Card padding is 20–24px.
   - The report's tab bar sticks under the top bar.
 - **Motion:** 150–200ms colour, shadow and transform transitions; floating hero cards drift slowly (`animate-float`). `prefers-reduced-motion` turns all of it off.

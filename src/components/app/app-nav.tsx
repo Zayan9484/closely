@@ -7,14 +7,19 @@ import { Suspense } from "react";
 import { isNavItemActive, primaryNav, secondaryNav, type AppNavItem } from "@/config/app-nav";
 import { cn } from "@/lib/utils";
 
+/** Optional content shown at the right end of a nav item, keyed by its href (e.g. usage on Billing). */
+export type NavTrailing = Partial<Record<string, React.ReactNode>>;
+
 function NavLink({
   item,
   pathname,
   onNavigate,
+  trailing,
 }: {
   item: AppNavItem;
   pathname: string | null;
   onNavigate?: () => void;
+  trailing?: React.ReactNode;
 }) {
   const active = pathname !== null && isNavItemActive(item, pathname);
   const Icon = item.icon;
@@ -35,42 +40,57 @@ function NavLink({
         aria-hidden="true"
       />
       {item.label}
+      {trailing && <span className="ml-auto flex items-center">{trailing}</span>}
     </Link>
   );
 }
 
-function Section({ label, items, pathname, onNavigate }: { label: string; items: AppNavItem[]; pathname: string | null; onNavigate?: () => void }) {
+function Section({
+  label,
+  items,
+  pathname,
+  onNavigate,
+  trailing,
+}: {
+  label: string;
+  items: AppNavItem[];
+  pathname: string | null;
+  onNavigate?: () => void;
+  trailing?: NavTrailing;
+}) {
   return (
     <nav aria-label={label}>
       <p className="px-3 pb-2 text-eyebrow text-tertiary-foreground">{label}</p>
       <div className="grid gap-0.5">
         {items.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+          <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} trailing={trailing?.[item.href]} />
         ))}
       </div>
     </nav>
   );
 }
 
-function NavLists({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
+type NavProps = { onNavigate?: () => void; trailing?: NavTrailing };
+
+function NavLists({ pathname, onNavigate, trailing }: NavProps & { pathname: string | null }) {
   return (
     <div className="flex flex-col gap-5">
-      <Section label="Workspace" items={primaryNav} pathname={pathname} onNavigate={onNavigate} />
-      <Section label="Account" items={secondaryNav} pathname={pathname} onNavigate={onNavigate} />
+      <Section label="Workspace" items={primaryNav} pathname={pathname} onNavigate={onNavigate} trailing={trailing} />
+      <Section label="Account" items={secondaryNav} pathname={pathname} onNavigate={onNavigate} trailing={trailing} />
     </div>
   );
 }
 
-function NavWithActiveState({ onNavigate }: { onNavigate?: () => void }) {
+function NavWithActiveState(props: NavProps) {
   // usePathname() is request-time data on dynamic routes, hence the Suspense below.
-  return <NavLists pathname={usePathname()} onNavigate={onNavigate} />;
+  return <NavLists pathname={usePathname()} {...props} />;
 }
 
 /** Navigation shared by the desktop sidebar and the mobile sheet. */
-export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
+export function AppNav(props: NavProps) {
   return (
-    <Suspense fallback={<NavLists pathname={null} onNavigate={onNavigate} />}>
-      <NavWithActiveState onNavigate={onNavigate} />
+    <Suspense fallback={<NavLists pathname={null} {...props} />}>
+      <NavWithActiveState {...props} />
     </Suspense>
   );
 }

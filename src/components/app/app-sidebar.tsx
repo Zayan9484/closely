@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
 import { AppNav } from "@/components/app/app-nav";
-import { shouldNudgeUpgrade, UsageMeter, UsageMeterSkeleton } from "@/components/app/usage-meter";
+import { shouldNudgeUpgrade, UsageNavBadge } from "@/components/app/usage-meter";
 import { CommandPalette, SearchButton } from "@/components/app/command-palette";
 import { DiscoveryTip } from "@/components/app/discovery-tip";
 import { NextUp } from "@/components/app/next-up";
@@ -14,14 +14,24 @@ import { isBillingConfigured } from "@/lib/billing/server";
 import { isPreviewMode } from "@/lib/preview";
 
 async function SidebarAccount() {
-  const [usage, viewer] = await Promise.all([getUsage(), getViewer()]);
-  return (
-    <>
-      <UsageMeter usage={usage} showUpgrade={shouldNudgeUpgrade(usage, isBillingConfigured())} />
-      <UserMenu viewer={viewer} isPreview={isPreviewMode()} />
-    </>
-  );
+  const viewer = await getViewer();
+  return <UserMenu viewer={viewer} isPreview={isPreviewMode()} />;
 }
+
+/** This month's usage on the Billing nav item (replaces the old usage card, which made the sidebar scroll). */
+async function BillingUsage() {
+  const usage = await getUsage();
+  return <UsageNavBadge usage={usage} showUpgrade={shouldNudgeUpgrade(usage, isBillingConfigured())} />;
+}
+
+/** Nav-item extras for AppNav, shared by the desktop sidebar and the mobile sheet. */
+export const navTrailing = {
+  "/billing": (
+    <Suspense fallback={null}>
+      <BillingUsage />
+    </Suspense>
+  ),
+};
 
 /** "Next up" (the latest brief's priorities) and the daily discovery tip, below the navigation. */
 export async function SidebarExtras() {
@@ -51,13 +61,10 @@ export async function AppCommandPalette() {
 
 export function SidebarAccountSkeleton() {
   return (
-    <>
-      <UsageMeterSkeleton />
-      <div className="flex h-12 items-center gap-2.5 px-2" aria-hidden="true">
-        <Skeleton className="size-8 rounded-full" />
-        <Skeleton className="h-4 flex-1" />
-      </div>
-    </>
+    <div className="flex h-9 items-center gap-2 px-2.5" aria-hidden="true">
+      <Skeleton className="size-6 rounded-full" />
+      <Skeleton className="h-4 flex-1" />
+    </div>
   );
 }
 
@@ -70,14 +77,14 @@ export function AppSidebar() {
       </div>
       <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto px-3 py-4 [scrollbar-width:thin]">
         <SearchButton />
-        <AppNav />
+        <AppNav trailing={navTrailing} />
         <div className="mt-auto">
           <Suspense fallback={<SidebarExtrasSkeleton />}>
             <SidebarExtras />
           </Suspense>
         </div>
       </div>
-      <div className="space-y-3 border-t p-3">
+      <div className="border-t p-3">
         <Suspense fallback={<SidebarAccountSkeleton />}>
           <SidebarAccount />
         </Suspense>

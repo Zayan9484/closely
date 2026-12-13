@@ -7,7 +7,7 @@ import { useTheme } from "next-themes";
 import { ChevronRight, Menu, Moon, Plus, Search, Sun } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
-import { AppNav } from "@/components/app/app-nav";
+import { AppNav, type NavTrailing } from "@/components/app/app-nav";
 import { openCommandPalette } from "@/components/app/command-palette";
 import { PreviewBadge } from "@/components/app/preview-badge";
 import { Button } from "@/components/ui/button";
@@ -97,11 +97,14 @@ export function AppTopbar({
   isPreview,
   extrasSlot,
   accountSlot,
+  navTrailing,
 }: {
   isPreview: boolean;
+  /** Extras on nav items, e.g. usage on Billing (same as the desktop sidebar). */
+  navTrailing?: NavTrailing;
   /** "Next up" and the discovery tip, shown under the navigation in the mobile menu. */
   extrasSlot?: React.ReactNode;
-  /** Usage card + account row, rendered at the bottom of the sheet. */
+  /** Account row, rendered at the bottom of the sheet. */
   accountSlot: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -147,10 +150,10 @@ export function AppTopbar({
               <Logo href="/dashboard" size="sm" />
             </SheetHeader>
             <div className="flex flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-3 py-5">
-              <AppNav onNavigate={close} />
+              <AppNav onNavigate={close} trailing={navTrailing} />
               {extrasSlot && <div className="mt-auto">{extrasSlot}</div>}
             </div>
-            <div className="space-y-3 border-t p-3">{accountSlot}</div>
+            <div className="border-t p-3">{accountSlot}</div>
           </SheetContent>
         </Sheet>
       </div>

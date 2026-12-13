@@ -1,7 +1,3 @@
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-
-import { Skeleton } from "@/components/ui/skeleton";
 import type { UsageSummary } from "@/lib/data/types";
 import { getPlan } from "@/lib/plans";
 import { cn } from "@/lib/utils";
@@ -36,7 +32,7 @@ export function UsageBar({
   );
 }
 
-/** At or above this share of the allowance, free users see an "Upgrade" link. */
+/** At or above this share of the allowance, free users see an "Upgrade" nudge. */
 export const UPGRADE_NUDGE_AT = 0.8;
 
 /** True when the sidebar should nudge: free plan, at least 80% used, and billing can take payments. */
@@ -44,52 +40,28 @@ export function shouldNudgeUpgrade(usage: UsageSummary, billingAvailable: boolea
   return billingAvailable && usage.planId === "free" && usage.limit > 0 && usage.used / usage.limit >= UPGRADE_NUDGE_AT;
 }
 
-/** Sidebar usage card: plan, "2 of 3 analyses", bar and a link to billing. */
-export function UsageMeter({
-  usage,
-  showUpgrade = false,
-  className,
-}: {
-  usage: UsageSummary;
-  /** Small "Upgrade" text link (see shouldNudgeUpgrade). */
-  showUpgrade?: boolean;
-  className?: string;
-}) {
+/**
+ * Usage on the sidebar's Billing item: "1/3", or an "Upgrade" pill when the
+ * free allowance is nearly used (see shouldNudgeUpgrade). The whole item
+ * links to /billing.
+ */
+export function UsageNavBadge({ usage, showUpgrade = false }: { usage: UsageSummary; showUpgrade?: boolean }) {
   const plan = getPlan(usage.planId);
+  const label = `${plan.name} plan: ${usage.used} of ${usage.limit} analyses used this month`;
+  if (showUpgrade) {
+    return (
+      <span className="rounded-full bg-primary px-2 py-0.5 text-caption text-primary-foreground" title={label}>
+        Upgrade
+        <span className="sr-only">. {label}</span>
+      </span>
+    );
+  }
   return (
-    <div className={cn("rounded-card border bg-background p-3.5", className)}>
-      <div className="flex items-center justify-between">
-        <p className="text-label text-foreground">{plan.name} plan</p>
-        <Link
-          href="/billing"
-          className="inline-flex items-center gap-0.5 rounded-badge text-caption text-brand-text outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-        >
-          Plans
-          <ArrowUpRight className="size-3" aria-hidden="true" />
-        </Link>
-      </div>
-      <p className="mt-1 text-caption text-muted-foreground tabular">
-        {usage.used} of {usage.limit} analyses this month
-      </p>
-      <UsageBar used={usage.used} limit={usage.limit} thin className="mt-2.5" />
-      {showUpgrade && (
-        <Link
-          href="/billing"
-          className="mt-2 inline-block rounded-badge text-caption text-brand-text outline-hidden hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-        >
-          Upgrade
-        </Link>
-      )}
-    </div>
-  );
-}
-
-export function UsageMeterSkeleton() {
-  return (
-    <div className="space-y-2 rounded-card border bg-background p-3.5" aria-hidden="true">
-      <Skeleton className="h-4.5 w-24" />
-      <Skeleton className="h-4 w-36" />
-      <Skeleton className="h-1.5" />
-    </div>
+    <span className="rounded-full bg-muted px-1.5 py-0.5 text-caption text-muted-foreground tabular" title={label}>
+      <span aria-hidden="true">
+        {usage.used}/{usage.limit}
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }
