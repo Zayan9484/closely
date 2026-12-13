@@ -97,7 +97,7 @@ const avatarTones = [
 ];
 
 /** Two-letter company monogram with a stable tint. */
-function CompanyAvatar({ name }: { name: string }) {
+export function CompanyAvatar({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
   const letters = name
     .split(/\s+/)
     .filter(Boolean)
@@ -108,7 +108,11 @@ function CompanyAvatar({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cn("flex size-9 shrink-0 items-center justify-center rounded-control text-caption font-semibold", avatarTones[hash % avatarTones.length])}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-control text-caption font-semibold",
+        size === "sm" ? "size-6 rounded-badge" : "size-9",
+        avatarTones[hash % avatarTones.length]
+      )}
     >
       {letters || "?"}
     </span>

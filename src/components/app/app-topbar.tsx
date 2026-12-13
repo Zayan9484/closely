@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { ChevronRight, Menu, Moon, Plus, Sun } from "lucide-react";
 
@@ -62,6 +62,15 @@ function Breadcrumbs() {
 
 const noopSubscribe = () => () => {};
 
+/** Closes the mobile menu whenever the route changes (e.g. a recent-analysis link). */
+function CloseOnNavigate({ onChange }: { onChange: () => void }) {
+  const pathname = usePathname();
+  useEffect(() => {
+    onChange();
+  }, [pathname, onChange]);
+  return null;
+}
+
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
@@ -85,13 +94,17 @@ function ThemeToggle() {
  */
 export function AppTopbar({
   isPreview,
+  recentSlot,
   accountSlot,
 }: {
   isPreview: boolean;
+  /** Recent analyses, shown under the navigation in the mobile menu. */
+  recentSlot?: React.ReactNode;
   /** Usage card + account row, rendered at the bottom of the sheet. */
   accountSlot: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-background/85 px-5 backdrop-blur-xl lg:h-16 lg:px-10">
       <div className="lg:hidden">
@@ -114,6 +127,9 @@ export function AppTopbar({
             </Link>
           </Button>
         </div>
+        <Suspense fallback={null}>
+          <CloseOnNavigate onChange={close} />
+        </Suspense>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="Open navigation" className="-mr-1.5 lg:hidden">
@@ -126,8 +142,9 @@ export function AppTopbar({
               <SheetDescription className="sr-only">App navigation and account</SheetDescription>
               <Logo href="/dashboard" size="sm" />
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto px-3 pt-5">
-              <AppNav onNavigate={() => setOpen(false)} />
+            <div className="flex flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-3 py-5">
+              <AppNav onNavigate={close} />
+              {recentSlot && <div className="border-t pt-5">{recentSlot}</div>}
             </div>
             <div className="space-y-3 border-t p-3">{accountSlot}</div>
           </SheetContent>

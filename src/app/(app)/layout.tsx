@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AppSidebar, SidebarAccount, SidebarAccountSkeleton } from "@/components/app/app-sidebar";
+import {
+  AppSidebar,
+  SidebarAccount,
+  SidebarAccountSkeleton,
+  SidebarRecentSection,
+  SidebarRecentSkeleton,
+} from "@/components/app/app-sidebar";
 import { AppTopbar } from "@/components/app/app-topbar";
 import { isPreviewMode } from "@/lib/preview";
 
@@ -17,6 +23,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <AppTopbar
           isPreview={isPreviewMode()}
+          recentSlot={
+            <Suspense fallback={<SidebarRecentSkeleton />}>
+              <SidebarRecentSection />
+            </Suspense>
+          }
           accountSlot={
             <Suspense fallback={<SidebarAccountSkeleton />}>
               <SidebarAccount />
