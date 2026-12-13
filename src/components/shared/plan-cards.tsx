@@ -9,14 +9,20 @@ import { cn } from "@/lib/utils";
 type PlanCardsProps = {
   /** Marks the user's current plan. */
   currentPlanId?: PlanId;
+  /**
+   * The button for each plan, from the caller (checkout, plan change, links).
+   * A paid plan without one shows a disabled "Available soon": that's the
+   * fallback whenever billing isn't configured, so nothing implies a
+   * checkout that doesn't work.
+   */
+  actions?: Partial<Record<PlanId, React.ReactNode>>;
+  /** Shown under the current plan's button, e.g. "Cancels on Jan 3". */
+  currentNote?: React.ReactNode;
   className?: string;
 };
 
-/**
- * Plan comparison. Billing isn't connected, so paid plans always show a
- * disabled "Available soon" button: nothing here implies a working checkout.
- */
-export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
+/** Plan comparison, shared by the landing page and /billing. */
+export function PlanCards({ currentPlanId, actions, currentNote, className }: PlanCardsProps) {
   return (
     <div className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-4", className)}>
       {plans.map((plan) => {
@@ -52,7 +58,9 @@ export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
             </p>
 
             <div className="mt-6">
-              {isCurrent ? (
+              {actions?.[plan.id] ? (
+                actions[plan.id]
+              ) : isCurrent ? (
                 <Button className="w-full" size="lg" variant="secondary" disabled>
                   Your current plan
                 </Button>
@@ -65,6 +73,7 @@ export function PlanCards({ currentPlanId, className }: PlanCardsProps) {
                   <Link href="/signup">Start free</Link>
                 </Button>
               )}
+              {isCurrent && currentNote && <p className="mt-2 text-center text-caption text-muted-foreground">{currentNote}</p>}
             </div>
 
             <ul className="mt-6 space-y-2.5 border-t pt-6">

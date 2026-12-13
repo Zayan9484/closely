@@ -11,10 +11,13 @@ import type {
   AnalysisDetail,
   AnalysisPage,
   AnalysisSummary,
+  BillingSummary,
   DashboardStats,
   UsageSummary,
   Viewer,
 } from "@/lib/data/types";
+import { isSubscriptionStatus, PAID_PLAN_IDS, type PaidPlanId } from "@/lib/billing/config";
+import { getBillingConfig } from "@/lib/billing/server";
 import { getPlan, type PlanId } from "@/lib/plans";
 import { isPreviewMode } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
@@ -306,5 +309,40 @@ export async function getActionPlan(): Promise<ActionPlan | null> {
     prospectCompany: (data.prospect_company as string | null) ?? null,
     source: fromBrief.length ? "brief" : "next_steps",
     items,
+  };
+}
+
+/**
+ * Billing state for /billing. The subscription row is read with the user's
+ * session (RLS: own row only). Before migration 0004 is applied the table
+ * doesn't exist yet: that reads as "no subscription".
+ */
+export async function getBilling(): Promise<BillingSummary> {
+  const config = getBillingConfig();
+  const base = {
+    configured: Boolean(config),
+    sandbox: config?.environment === "sandbox",
+    client: config ? { token: config.clientToken, environment: config.clientEnvironment } : null,
+    prices: config ? config.prices : null,
+  };
+  if (isPreviewMode()) return { ...base, subscription: null };
+
+  await requireUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("subscriptions")
+    .select("status, plan, current_period_end, cancel_at_period_end")
+    .maybeSingle();
+  if (error || !data || !isSubscriptionStatus(data.status) || !PAID_PLAN_IDS.includes(data.plan as PaidPlanId)) {
+    return { ...base, subscription: null };
+  }
+  return {
+    ...base,
+    subscription: {
+      status: data.status,
+      plan: data.plan as PaidPlanId,
+      currentPeriodEnd: (data.current_period_end as string | null) ?? null,
+      cancelAtPeriodEnd: Boolean(data.cancel_at_period_end),
+    },
   };
 }

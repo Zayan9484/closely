@@ -44,6 +44,25 @@ export type UsageSummary = {
   resetsAt: string;
 };
 
+/** The viewer's billing state, for /billing. */
+export type BillingSummary = {
+  /** Paddle is fully configured and the app is in real mode: checkout is available. */
+  configured: boolean;
+  /** Configured against Paddle's sandbox: show "Test mode". */
+  sandbox: boolean;
+  /** Public Paddle.js settings (safe for the browser). Null when not configured. */
+  client: { token: string; environment: "sandbox" | "production" } | null;
+  /** Allowed monthly price per paid plan. Null when not configured. */
+  prices: Record<"starter" | "growth" | "business", string> | null;
+  /** Mirror of the Paddle subscription, written by the webhook. Null for users who never subscribed. */
+  subscription: {
+    status: "active" | "trialing" | "past_due" | "paused" | "canceled";
+    plan: "starter" | "growth" | "business";
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
+};
+
 export type DashboardStats = {
   usage: UsageSummary;
   /** Completed analyses created this month. */
