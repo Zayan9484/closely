@@ -163,10 +163,13 @@ async function PlanCardsForUser() {
       actions[id] = <ChangePlanButton priceId={prices[id]} from={live.plan} to={id} />;
     }
   }
-  actions.free = live ? (
-    <ManageBillingButton label="Cancel in Manage billing" size="lg" />
-  ) : (
+  actions.free = !live ? (
     <CurrentOrDisabled isCurrent={usage.planId === "free"} />
+  ) : live.cancelAtPeriodEnd ? (
+    // Already canceled at period end: don't offer to cancel again.
+    <DisabledButton label={live.currentPeriodEnd ? `Free from ${formatDate(live.currentPeriodEnd)}` : "Cancellation scheduled"} />
+  ) : (
+    <ManageBillingButton label="Cancel in Manage billing" size="lg" />
   );
 
   const currentNote =
