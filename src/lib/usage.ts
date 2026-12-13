@@ -5,7 +5,10 @@
  * - Failed analyses don't consume credit.
  * - A row stuck in `processing` longer than PROCESSING_STALE_MS (5.5 min) is treated as
  *   failed: the request that created it was cut off before it could record
- *   the failure, so it must not hold a credit forever.
+ *   the failure, so it must not hold a credit forever. The clock starts when
+ *   the agents started (analysis_started_at), or at creation for older rows.
+ * - A recording still waiting for its transcript (processing_stage
+ *   'transcribing') counts as failed after TRANSCRIBING_STALE_MS (45 min).
  * - Deleting an analysis doesn't give the credit back: a completed analysis
  *   writes a usage event (table `usage_events`, migration 0003) that stays
  *   after the analysis is deleted.
@@ -18,7 +21,20 @@
  */
 export const PROCESSING_STALE_MS = 330 * 1000;
 
-export type UsageRow = { id?: string; status: string; created_at: string };
+/**
+ * When a recording waiting for its transcript counts as failed. Transcribing
+ * a 90-minute recording usually takes a few minutes; 45 minutes covers a
+ * provider backlog without holding a credit forever.
+ */
+export const TRANSCRIBING_STALE_MS = 45 * 60 * 1000;
+
+export type UsageRow = {
+  id?: string;
+  status: string;
+  created_at: string;
+  processing_stage?: string | null;
+  analysis_started_at?: string | null;
+};
 /** A credit consumed (usage_events row). analysis_id is null once the analysis was deleted. */
 export type UsageEvent = { analysis_id: string | null; created_at: string };
 
@@ -30,7 +46,12 @@ export function monthWindow(at: Date): { start: Date; end: Date } {
 }
 
 export function isStaleProcessing(row: UsageRow, now: Date): boolean {
-  return row.status === "processing" && now.getTime() - new Date(row.created_at).getTime() > PROCESSING_STALE_MS;
+  if (row.status !== "processing") return false;
+  if (row.processing_stage === "transcribing") {
+    return now.getTime() - new Date(row.created_at).getTime() > TRANSCRIBING_STALE_MS;
+  }
+  const started = new Date(row.analysis_started_at ?? row.created_at).getTime();
+  return now.getTime() - started > PROCESSING_STALE_MS;
 }
 
 /** The status to show and count: stale `processing` rows become `failed`. */
