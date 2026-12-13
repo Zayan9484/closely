@@ -22,6 +22,7 @@ export async function verifyPassword(userId: string, email: string, password: st
   if (error || !data.session) return false;
   const sameUser = data.user?.id === userId;
   // Only this temporary session. The default ("global") would sign the user out everywhere.
-  await client.auth.signOut({ scope: "local" }).catch(() => {});
+  const { error: signOutError } = await client.auth.signOut({ scope: "local" });
+  if (signOutError) console.warn(`[billing] temporary re-check session not revoked (${signOutError.code ?? signOutError.name})`);
   return sameUser;
 }

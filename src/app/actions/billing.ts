@@ -5,11 +5,22 @@ import { ApiError } from "@paddle/paddle-node-sdk";
 import { z } from "zod";
 
 import { getAuthUser } from "@/lib/auth";
-import { blocksNewCheckout, isSubscriptionStatus, isUpgrade, prorationFor, resolveAllowedPrice, type PaidPlanId } from "@/lib/billing/config";
+import {
+  blocksNewCheckout,
+  isSubscriptionStatus,
+  isUpgrade,
+  planForPriceId,
+  prorationFor,
+  resolveAllowedPrice,
+  type BillingConfig,
+  type PaidPlanId,
+} from "@/lib/billing/config";
 import { cardBrandLabel, createAttemptLimiter, createInFlightLock, formatPaddleAmount } from "@/lib/billing/guard";
+import { signCheckoutLink, type CheckoutLink } from "@/lib/billing/link";
 import { verifyPassword } from "@/lib/billing/reauth";
 import { getBillingConfig, getPaddle } from "@/lib/billing/server";
 import { getPlan, type PlanId } from "@/lib/plans";
+import { isPreviewMode } from "@/lib/preview";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -46,13 +57,26 @@ async function loadSubscription(userId: string): Promise<SubscriptionRow | null>
   return (data as SubscriptionRow | null) ?? null;
 }
 
+/**
+ * The verified user and the billing config, in that order: a signed-out
+ * caller learns nothing, not even whether billing is configured.
+ */
+async function signedInWithBilling(): Promise<{ ok: true; user: { id: string; email: string }; config: BillingConfig } | Failure> {
+  if (isPreviewMode()) return NOT_AVAILABLE;
+  const user = await getAuthUser();
+  if (!user) return SIGNED_OUT;
+  const config = getBillingConfig();
+  if (!config) return NOT_AVAILABLE;
+  return { ok: true, user, config };
+}
+
 function paddleErrorCode(error: unknown): string {
   if (error instanceof ApiError) return error.code ?? "api_error";
   return error instanceof Error ? error.name : "unknown";
 }
 
 export type CheckoutStart =
-  | { ok: true; priceId: string; plan: PaidPlanId; email: string; userId: string }
+  | { ok: true; priceId: string; plan: PaidPlanId; email: string; customData: CheckoutLink }
   | Failure;
 
 /**
@@ -62,10 +86,9 @@ export type CheckoutStart =
  * 3-D Secure check when the card requires it.
  */
 export async function startCheckout(priceId: unknown): Promise<CheckoutStart> {
-  const config = getBillingConfig();
-  if (!config) return NOT_AVAILABLE;
-  const user = await getAuthUser();
-  if (!user) return SIGNED_OUT;
+  const session = await signedInWithBilling();
+  if (!session.ok) return session;
+  const { user, config } = session;
 
   const allowed = resolveAllowedPrice(priceId, config.prices);
   if (!allowed) {
@@ -90,19 +113,31 @@ export async function startCheckout(priceId: unknown): Promise<CheckoutStart> {
     };
   }
 
-  return { ok: true, priceId: allowed.priceId, plan: allowed.plan, email: user.email, userId: user.id };
+  // Signed here so the webhook can trust which account this checkout is for.
+  return {
+    ok: true,
+    priceId: allowed.priceId,
+    plan: allowed.plan,
+    email: user.email,
+    customData: signCheckoutLink(user.id, config.webhookSecret),
+  };
 }
 
 /** Password tries and plan changes per user: 6 per 15 minutes (per server instance). */
 const changeAttempts = createAttemptLimiter({ max: 6, windowMs: 15 * 60 * 1000 });
 /** One plan change at a time per user. */
 const changeLock = createInFlightLock();
+/** Each preview costs Paddle API calls shared by everyone: 20 per user per 15 minutes. */
+const previewAttempts = createAttemptLimiter({ max: 20, windowMs: 15 * 60 * 1000 });
 
-/** The user's subscription if it can be changed, or the reason it can't. */
-async function changeableSubscription(
-  userId: string,
-  target: PaidPlanId
-): Promise<{ ok: true; sub: SubscriptionRow; current: PlanId } | Failure> {
+type Changeable = { ok: true; sub: SubscriptionRow; current: PaidPlanId };
+
+/**
+ * The user's subscription if it can be changed, or the reason it can't. The
+ * current plan comes from Paddle, not our row: while a change waits for its
+ * webhook the row is behind, and proration must use what Paddle bills now.
+ */
+async function changeableSubscription(config: BillingConfig, userId: string, target: PaidPlanId): Promise<Changeable | Failure> {
   let sub: SubscriptionRow | null;
   try {
     sub = await loadSubscription(userId);
@@ -110,18 +145,74 @@ async function changeableSubscription(
     console.error(`[billing] plan change failed: ${error instanceof Error ? error.message : "unknown"}`);
     return { ok: false, message: "We couldn't load your subscription. Try again." };
   }
-  if (!sub || (sub.status !== "active" && sub.status !== "trialing")) {
-    return {
-      ok: false,
-      message:
-        sub?.status === "past_due"
-          ? "Your last payment didn't go through. Update your payment method in Manage billing first."
-          : "You don't have an active subscription to change. Choose a plan to subscribe.",
-    };
+  if (!sub) return { ok: false, message: "You don't have an active subscription to change. Choose a plan to subscribe." };
+
+  let live;
+  try {
+    live = await getPaddle(config).subscriptions.get(sub.paddle_subscription_id);
+  } catch (error) {
+    console.error(`[billing] plan change failed: paddle ${paddleErrorCode(error)}`);
+    return { ok: false, message: "We couldn't reach Paddle to check your subscription. Try again in a minute." };
   }
-  const current = (PAID_PLANS.has(sub.plan as PlanId) ? sub.plan : "free") as PlanId;
+  if (live.status === "past_due") {
+    return { ok: false, message: "Your last payment didn't go through. Update your payment method in Manage billing first." };
+  }
+  if (live.status !== "active" && live.status !== "trialing") {
+    return { ok: false, message: "You don't have an active subscription to change. Choose a plan to subscribe." };
+  }
+  if (live.scheduledChange) {
+    return { ok: false, message: "Your subscription has a scheduled change (such as a cancellation). Manage it in Manage billing first." };
+  }
+  const current = planForPriceId(live.items.find((i) => i.status !== "inactive")?.price?.id, config.prices);
+  if (!current) return { ok: false, message: "Your subscription is on a price this page can't change. Contact support." };
   if (current === target) return { ok: false, message: `You're already on ${getPlan(target).name}.` };
   return { ok: true, sub, current };
+}
+
+type Quote = {
+  chargeNow: string | null;
+  creditNext: string | null;
+  nextAmount: string | null;
+  nextDate: string | null;
+};
+
+/** Paddle's price for a change, from its preview endpoint. Nothing is charged. */
+async function quoteChange(config: BillingConfig, state: Changeable, priceId: string, target: PaidPlanId): Promise<Quote> {
+  const preview = await getPaddle(config).subscriptions.previewUpdate(state.sub.paddle_subscription_id, {
+    items: [{ priceId, quantity: 1 }],
+    prorationBillingMode: prorationFor(state.current, target),
+  });
+  const currency = preview.currencyCode;
+  const immediate = preview.immediateTransaction?.details.totals.grandTotal ?? null;
+  const summary = preview.updateSummary?.result ?? null;
+  const next = preview.nextTransaction;
+  return {
+    chargeNow: immediate && Number(immediate) > 0 ? formatPaddleAmount(immediate, currency) : null,
+    creditNext:
+      summary?.action === "credit" && Number(summary.amount) > 0 ? formatPaddleAmount(summary.amount, summary.currencyCode) : null,
+    nextAmount: next ? formatPaddleAmount(next.details.totals.grandTotal, currency) : null,
+    nextDate: next?.billingPeriod.startsAt ?? preview.nextBilledAt ?? null,
+  };
+}
+
+/** The card on the latest captured payment (needs the API key's transaction.read; null without it). */
+async function cardOnFile(config: BillingConfig, subscriptionId: string): Promise<{ brand: string; last4: string } | null> {
+  try {
+    const page = getPaddle(config).transactions.list({ subscriptionId: [subscriptionId], status: ["completed"], perPage: 5 });
+    let seen = 0;
+    for await (const txn of page) {
+      const method = [...(txn.payments ?? [])]
+        .reverse()
+        .find((p) => p.status === "captured" && p.methodDetails?.card)?.methodDetails;
+      if (method?.card) return { brand: cardBrandLabel(method.card.type), last4: method.card.last4 };
+      if (++seen >= 5) break; // one page at most
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === "forbidden")) {
+      console.warn(`[billing] card lookup failed: paddle ${paddleErrorCode(error)}`);
+    }
+  }
+  return null;
 }
 
 export type PlanChangePreview =
@@ -146,73 +237,41 @@ export type PlanChangePreview =
  * the confirmation shows the exact amount and the card on file. Read-only.
  */
 export async function previewPlanChange(priceId: unknown): Promise<PlanChangePreview> {
-  const config = getBillingConfig();
-  if (!config) return NOT_AVAILABLE;
-  const user = await getAuthUser();
-  if (!user) return SIGNED_OUT;
+  const session = await signedInWithBilling();
+  if (!session.ok) return session;
+  const { user, config } = session;
+  if (!previewAttempts.take(user.id)) return { ok: false, message: "Too many requests. Try again in a few minutes." };
   const allowed = resolveAllowedPrice(priceId, config.prices);
   if (!allowed) return INVALID_PLAN;
-  const state = await changeableSubscription(user.id, allowed.plan);
+  const state = await changeableSubscription(config, user.id, allowed.plan);
   if (!state.ok) return state;
 
-  const paddle = getPaddle(config);
-  let preview;
+  let quote: Quote;
   try {
-    preview = await paddle.subscriptions.previewUpdate(state.sub.paddle_subscription_id, {
-      items: [{ priceId: allowed.priceId, quantity: 1 }],
-      prorationBillingMode: prorationFor(state.current, allowed.plan),
-    });
+    quote = await quoteChange(config, state, allowed.priceId, allowed.plan);
   } catch (error) {
     console.error(`[billing] plan change preview failed: paddle ${paddleErrorCode(error)}`);
     return { ok: false, message: "We couldn't get the price for this change from Paddle. Try again in a minute." };
   }
-
-  const currency = preview.currencyCode;
-  const immediate = preview.immediateTransaction?.details.totals.grandTotal ?? null;
-  const summary = preview.updateSummary?.result ?? null;
-  const next = preview.nextTransaction;
-
-  // The card on file, from the latest captured payment. Needs the API key's
-  // transaction.read permission; without it the dialog says "the card on file".
-  let card: { brand: string; last4: string } | null = null;
-  try {
-    const page = paddle.transactions.list({ subscriptionId: [state.sub.paddle_subscription_id], status: ["completed"], perPage: 5 });
-    for await (const txn of page) {
-      const method = [...(txn.payments ?? [])]
-        .reverse()
-        .find((p) => p.status === "captured" && p.methodDetails?.card)?.methodDetails;
-      if (method?.card) {
-        card = { brand: cardBrandLabel(method.card.type), last4: method.card.last4 };
-        break;
-      }
-    }
-  } catch (error) {
-    if (!(error instanceof ApiError && error.code === "forbidden")) {
-      console.warn(`[billing] card lookup failed: paddle ${paddleErrorCode(error)}`);
-    }
-  }
-
   return {
     ok: true,
     plan: allowed.plan,
     upgrade: isUpgrade(state.current, allowed.plan),
-    chargeNow: immediate && Number(immediate) > 0 ? formatPaddleAmount(immediate, currency) : null,
-    creditNext:
-      summary?.action === "credit" && Number(summary.amount) > 0 ? formatPaddleAmount(summary.amount, summary.currencyCode) : null,
-    nextAmount: next ? formatPaddleAmount(next.details.totals.grandTotal, currency) : null,
-    nextDate: next?.billingPeriod.startsAt ?? preview.nextBilledAt ?? null,
-    card,
+    ...quote,
+    card: await cardOnFile(config, state.sub.paddle_subscription_id),
   };
 }
 
 const ChangePlanInput = z.object({
   priceId: z.string().min(1).max(100),
   password: z.string().min(1).max(200),
+  /** The "charged now" amount the user confirmed, from the preview (null = nothing). */
+  expectedChargeNow: z.string().max(40).nullable(),
 });
 
 export type ChangePlanResult =
   | { ok: true; plan: PaidPlanId }
-  | (Failure & { code?: "password" | "rate_limited" | "payment" | "busy" });
+  | (Failure & { code?: "password" | "rate_limited" | "payment" | "busy" | "price_changed" | "unknown" });
 
 /**
  * Moves an existing subscription to another price, charging the saved
@@ -228,10 +287,9 @@ export type ChangePlanResult =
  * The plan itself still changes only via the verified webhook.
  */
 export async function changePlan(input: unknown): Promise<ChangePlanResult> {
-  const config = getBillingConfig();
-  if (!config) return NOT_AVAILABLE;
-  const user = await getAuthUser();
-  if (!user) return SIGNED_OUT;
+  const session = await signedInWithBilling();
+  if (!session.ok) return session;
+  const { user, config } = session;
 
   if (!changeAttempts.take(user.id)) {
     const minutes = Math.ceil(changeAttempts.retryAfterSeconds(user.id) / 60);
@@ -255,8 +313,22 @@ export async function changePlan(input: unknown): Promise<ChangePlanResult> {
     return { ok: false, code: "busy", message: "A plan change is already in progress. Wait for it to finish." };
   }
   try {
-    const state = await changeableSubscription(user.id, allowed.plan);
+    const state = await changeableSubscription(config, user.id, allowed.plan);
     if (!state.ok) return state;
+
+    // Charge only the amount the user saw: price it again and compare.
+    let quote: Quote;
+    try {
+      quote = await quoteChange(config, state, allowed.priceId, allowed.plan);
+    } catch (error) {
+      console.error(`[billing] plan change failed at preview: paddle ${paddleErrorCode(error)}`);
+      return { ok: false, message: "We couldn't get the price for this change from Paddle. Nothing was charged. Try again." };
+    }
+    if (quote.chargeNow !== parsed.data.expectedChargeNow) {
+      console.warn("[billing] plan change stopped: amount differs from the confirmed preview");
+      return { ok: false, code: "price_changed", message: "The amount for this change has changed. Review the new amount, then confirm again. Nothing was charged." };
+    }
+
     try {
       await getPaddle(config).subscriptions.update(state.sub.paddle_subscription_id, {
         items: [{ priceId: allowed.priceId, quantity: 1 }],
@@ -266,6 +338,15 @@ export async function changePlan(input: unknown): Promise<ChangePlanResult> {
     } catch (error) {
       const code = paddleErrorCode(error);
       console.error(`[billing] plan change failed: paddle ${code}`);
+      const definite = error instanceof ApiError && error.status !== null && error.status >= 400 && error.status < 500;
+      if (!definite) {
+        // Timeout, 5xx or network: Paddle may have applied it. Don't claim either way.
+        return {
+          ok: false,
+          code: "unknown",
+          message: "We couldn't confirm the result with Paddle. We'll keep checking; your plan updates here if the change went through.",
+        };
+      }
       if (/payment|declin|card|authenticat|3ds|verif/i.test(code)) {
         return {
           ok: false,
@@ -286,10 +367,9 @@ export async function changePlan(input: unknown): Promise<ChangePlanResult> {
 export type PortalState = { error: string | null };
 
 async function portalRedirect(target: "overview" | "payment_method"): Promise<PortalState> {
-  const config = getBillingConfig();
-  if (!config) return { error: NOT_AVAILABLE.message };
-  const user = await getAuthUser();
-  if (!user) return { error: SIGNED_OUT.message };
+  const session = await signedInWithBilling();
+  if (!session.ok) return { error: session.message };
+  const { user, config } = session;
 
   let url: string;
   try {
@@ -320,9 +400,9 @@ export async function openPaymentMethodUpdate(): Promise<PortalState> {
 
 /** The signed-in user's current plan, for polling after checkout or a plan change. */
 export async function getCurrentPlan(): Promise<{ plan: PlanId } | null> {
-  if (!getBillingConfig()) return null;
-  const user = await getAuthUser();
-  if (!user) return null;
+  const session = await signedInWithBilling();
+  if (!session.ok) return null;
+  const { user } = session;
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("plan").eq("id", user.id).maybeSingle();
   const plan = data?.plan as PlanId | undefined;

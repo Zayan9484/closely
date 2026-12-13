@@ -167,7 +167,7 @@ export function BillingCheckoutProvider({
         paddle.Checkout.open({
           items: [{ priceId: result.priceId, quantity: 1 }],
           customer: { email: result.email },
-          customData: { user_id: result.userId },
+          customData: result.customData,
           // Overlay looks are set here and by one brand colour in Paddle
           // (Checkout > Checkout configuration > Styling; see README).
           settings: {
@@ -282,16 +282,33 @@ export function ChangePlanButton({ priceId, from, to }: { priceId: string; from:
     setSubmitting(true);
     setError(null);
     setBusyPriceId(priceId);
-    const result = await changePlan({ priceId, password }).catch(() => ({ ok: false as const, message: "Something went wrong. Nothing was charged." }));
+    const result = await changePlan({ priceId, password, expectedChargeNow: preview.chargeNow }).catch(() => ({
+      ok: false as const,
+      code: "unknown" as const,
+      message: "We couldn't confirm the result. We'll keep checking; your plan updates here if the change went through.",
+    }));
     setBusyPriceId(null);
     setSubmitting(false);
-    if (!result.ok) {
-      setError(result.message);
-      setPassword("");
+    if (result.ok) {
+      setOpen(false);
+      confirmChange(to);
       return;
     }
-    setOpen(false);
-    confirmChange(to);
+    if ("code" in result && result.code === "unknown") {
+      // The outcome isn't known: watch for the webhook instead of claiming nothing happened.
+      setOpen(false);
+      toast.warning(result.message);
+      confirmChange(to);
+      return;
+    }
+    setError(result.message);
+    setPassword("");
+    if ("code" in result && result.code === "price_changed") {
+      setPreview(null);
+      void previewPlanChange(priceId).then(setPreview, () =>
+        setPreview({ ok: false, message: "We couldn't reach Paddle. Check your connection and try again." })
+      );
+    }
   }
 
   const busy = busyPriceId === priceId;
