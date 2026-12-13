@@ -13,7 +13,7 @@ Closely is a SaaS platform for sales conversation intelligence. It analyzes sale
 | 2 — Core | Supabase auth & data, transcript submission, AI analysis, reports | ✅ Done |
 | Rebrand | CallProof → Closely, new logo and icons, design system v2 | ✅ Done |
 | Revamp | Design system v3, new landing page, split auth screens, app shell with breadcrumbs, redesigned dashboard | On `design/revamp` |
-| 3 — Monetization | Plans, credit tracking, upgrade flows, Stripe test mode | Not started |
+| 3 — Monetization | Plans, credit tracking, upgrade flows, Paddle Billing in sandbox (test mode) | On `feat/billing-paddle` |
 | 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
 
 The app runs in **preview mode** with fictional sample data, marked by a small "Preview · sample data" badge. Auth forms validate input but don't create sessions, the transcript form validates but doesn't call the AI, and paid plans are marked "Available soon".
@@ -61,6 +61,14 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 | `CLAUDE_MODEL_<AGENT>` / `CLAUDE_EFFORT_<AGENT>` | Optional per-agent overrides; AGENT is `SIGNALS`, `FOLLOWUP`, `COACH`, `DYNAMICS`, `DOMAIN`, `LEAD` or `ASK`. Effort: `low` to `max` | Server only |
 | `CLAUDE_MAX_RETRIES` | Optional. SDK retries for 429, 5xx, timeouts and dropped connections; default 2 | Server only |
 | `CLAUDE_REFUSAL_FALLBACK` | Optional: `default` (on, for models that support it) or `off` | Server only |
+| `PADDLE_ENVIRONMENT` | `sandbox` (test mode) or `production`; must match `NEXT_PUBLIC_PADDLE_ENVIRONMENT` | Server only |
+| `PADDLE_API_KEY` | Paddle > My account > Settings > Authentication > **API keys** (`pdl_sdbx_apikey_…` in sandbox) | **Server only** |
+| `PADDLE_WEBHOOK_SECRET` | Paddle > Events > Notifications > your destination > **Edit destination** > secret key (`pdl_ntfset_…`) | **Server only** |
+| `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | Paddle > My account > Settings > Authentication > **Client-side tokens** (`test_…` in sandbox) | Public (by design) |
+| `NEXT_PUBLIC_PADDLE_ENVIRONMENT` | `sandbox` or `production` | Public |
+| `PADDLE_PRICE_STARTER` / `PADDLE_PRICE_GROWTH` / `PADDLE_PRICE_BUSINESS` | Paddle > Catalog > Products > Closely > Prices (`pri_…`) | Server only |
+
+Billing turns on only when all eight Paddle variables are set (plus Supabase and `SUPABASE_SECRET_KEY`). If any is missing, paid plans show "Available soon", the quota message says paid plans are coming soon, and every billing action refuses. Nothing else changes.
 
 Without `ANTHROPIC_API_KEY` or `SUPABASE_SECRET_KEY`, real mode still works for sign-in and history, and "Analyze" returns "Analysis isn't configured on this server yet. No credit was used."
 
@@ -182,6 +190,150 @@ Blue and violet never share a chart. Each chart has a legend or labels, hover de
   - A buying committee and a transcript without speaker labels.
   - A prompt-injection attempt and an upsell with unanswered questions.
 
+## Billing (Paddle)
+
+Billing uses **Paddle Billing** (not Paddle Classic) as merchant of record, in the **sandbox** until you go live. Stripe isn't available in Pakistan, so there's no Stripe code. SDKs: `@paddle/paddle-node-sdk` (server) and `@paddle/paddle-js` (browser).
+
+**The client never changes a plan.** `profiles.plan` is still the single field the quota reads, and only the webhook handler changes it, from a verified Paddle event.
+
+### How it works
+
+- **Checkout** (`src/components/billing/billing-checkout.tsx`, `src/app/actions/billing.ts`):
+  1. On /billing, a free user clicks **Upgrade to …**.
+  2. `startCheckout` verifies the user and accepts the price only if it's one of the three configured price IDs. It refuses if the user already has a live subscription.
+  3. The browser opens Paddle's overlay checkout with that price, the user's email and `customData: { user_id }`.
+  4. On `checkout.completed` the page shows "Confirming your upgrade…" and polls the plan every 2 s for up to 60 s. It then shows success, or "This is taking longer than usual. Refresh in a minute."
+- **Webhook** (`POST /api/webhooks/paddle`, `src/lib/billing/webhook.ts`):
+  1. Verifies `Paddle-Signature` against the raw body with the SDK (HMAC-SHA256, 5 s tolerance). An invalid signature gets a 401 and changes nothing.
+  2. Skips event IDs already in `paddle_events`. An event is recorded only after it was applied, so a database failure (500) is retried by Paddle.
+  3. `subscription.*` events upsert the `subscriptions` row and map the price to a plan:
+     - `active` and `trialing` set the plan.
+     - `past_due` keeps the paid plan (grace while Paddle retries the payment).
+     - `paused` and `canceled` set the plan to `free`.
+  4. `transaction.completed` is recorded only.
+  5. The user comes from `custom_data.user_id`, falling back to the stored subscription. If neither is known, the handler logs a warning and returns 200, so Paddle doesn't retry forever.
+  6. Out-of-order events are ignored using `occurred_at`. An old subscription ending doesn't downgrade a user who has another live one.
+  7. Each event writes one sanitized log line, e.g. `[paddle] event=subscription.updated id=evt_… result=applied status=active plan=growth`. It never includes payloads, emails or card data.
+  8. `src/proxy.ts` skips `/api/webhooks/` entirely, so the webhook is never redirected to /login.
+- **Plan changes** (paid users): `changePlan` calls Paddle's update-subscription API.
+  - Upgrades use `prorated_immediately`.
+  - Downgrades use `prorated_next_billing_period`: nothing is charged now and the unused time is credited on the next bill.
+  - Paddle Billing can't schedule an item change for a later date (scheduled changes are only cancel, pause and resume), so a downgrade's new plan and lower allowance apply as soon as Paddle confirms it. The confirmation dialog says so.
+  - The plan itself still changes via the webhook.
+- **Manage billing:** `openBillingPortal` creates a Paddle customer portal session and redirects there. The portal handles the payment method, invoices and cancelling. A cancel at period end shows "Cancels on {date}" on /billing.
+- **Usage period:** the quota stays per UTC calendar month for every plan ("Resets on the 1st of each month"). It is not tied to the billing period.
+- **Test mode:** while `PADDLE_ENVIRONMENT=sandbox`, /billing, the plan cards, the landing pricing and the quota-reached prompt show a "Test mode" badge.
+
+### Database: migration 0004
+
+The spec called this file `0003_billing.sql`. `0003_usage_events.sql` already exists, so it's **`supabase/migrations/0004_billing.sql`**. It adds two tables:
+
+- **`subscriptions`**, one row per user: `user_id` (pk), `paddle_customer_id`, `paddle_subscription_id` (unique), `status`, `plan`, `price_id`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, `last_event_at` (for out-of-order events) and `updated_at`. RLS: users can SELECT their own row. There are no insert, update or delete policies.
+- **`paddle_events`**: `event_id` (pk), `event_type`, `received_at`. RLS is on with no policies, so users have no access at all.
+
+With `DATABASE_URL` set, `npm run dev` / `npm start` applies it automatically. Without it, apply it by hand:
+
+1. Open your Supabase project, then **SQL Editor** → **New query**.
+2. Paste the whole of `supabase/migrations/0004_billing.sql`, then click **Run**.
+3. Check **Table Editor**: `subscriptions` and `paddle_events` exist, both with RLS enabled.
+
+### Set up Paddle (sandbox), click by click
+
+1. **Sandbox account:**
+   1. Go to https://sandbox-vendors.paddle.com/signup.
+   2. Enter your personal and business details, then click **Continue**.
+   3. Confirm your email.
+   4. The sandbox is a separate account from any live one, and it needs no website approval.
+2. **Product and prices:**
+   1. Go to **Catalog → Products → New product**.
+   2. Name: `Closely`. Tax category: the **SaaS** option (`saas`; `standard` and `saas` are available on every account). Click **Save**.
+   3. Open the product. Under **Prices**, click **New price**: base price **19.00 USD**, type **Recurring**, billing period **Monthly** (every 1 month), no trial, name `Starter`. Click **Save**.
+   4. Repeat for **49.00** `Growth` and **99.00** `Business`.
+   5. Copy each price ID (`pri_…`) into `PADDLE_PRICE_STARTER`, `PADDLE_PRICE_GROWTH` and `PADDLE_PRICE_BUSINESS`.
+3. **API key:**
+   1. Go to **My account → Settings → Authentication → API keys → New API key** (direct link: https://sandbox-vendors.paddle.com/settings/authentication).
+   2. Name: `Closely local`. Permissions: **Subscriptions: write** (`subscription.write`, includes read) and **Customer portal sessions: write** (`customer_portal_session.write`).
+   3. Keep the default expiry, or set up to one year. Click **Save**.
+   4. Copy the key into `PADDLE_API_KEY`. Paddle shows it only once.
+4. **Client-side token:**
+   1. On the same page, go to **Client-side tokens → New client-side token**.
+   2. Name: `Closely web`. Click **Save**.
+   3. Use the **⋯** button next to the token, choose **Copy**, and paste it into `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` (`test_…`).
+5. **Default payment link** (required before Paddle will create any checkout):
+   1. Go to **Checkout → Checkout configuration** and find the **Default payment link** heading.
+   2. Enter `http://localhost:3000/billing` and click **Save**. Overlay checkout opens on any domain in sandbox, including localhost, with no domain approval.
+   3. If the field rejects `localhost` (Paddle's docs recommend your own domain), enter your tunnel URL instead, e.g. `https://<random>.trycloudflare.com/billing` (see the next section).
+6. **Notification destination (webhook):**
+   1. Start the tunnel (next section) and copy its URL.
+   2. Go to **Events → Notifications → New destination**.
+   3. Description: `Closely local`. Type: **Webhook (URL)**. URL: `https://<random>.trycloudflare.com/api/webhooks/paddle`. API version: the latest.
+   4. Usage type: **Platform and simulation**, so the simulator works too.
+   5. Events: `subscription.created`, `subscription.activated`, `subscription.updated`, `subscription.canceled`, `subscription.paused` and `transaction.completed`. `subscription.resumed`, `subscription.past_due` and `subscription.trialing` are optional; they're handled the same way.
+   6. Click **Save destination**.
+   7. Open the destination's **⋯** menu, choose **Edit destination**, and copy the **secret key** (`pdl_ntfset_…`) into `PADDLE_WEBHOOK_SECRET`.
+7. **Environment:**
+   1. Set `PADDLE_ENVIRONMENT=sandbox` and `NEXT_PUBLIC_PADDLE_ENVIRONMENT=sandbox` in `.env.local`.
+   2. Restart `npm run dev`. Public variables are read at start.
+8. **Test cards** (sandbox only; any future expiry date, any name, CVC `100`):
+   - `4242 4242 4242 4242`: succeeds, no 3-D Secure.
+   - `4000 0566 5566 5556`: succeeds (Visa debit).
+   - `4000 0038 0000 0446`: succeeds after the 3-D Secure challenge.
+   - `4000 0000 0000 0002`: declined.
+   - `4000 0027 6000 3184`: succeeds first, declines on renewal (tests `past_due`).
+
+### Local webhook testing (tunnel)
+
+Paddle must reach the webhook from the internet. A Cloudflare quick tunnel needs no account and adds no project dependency. In a second PowerShell window, with `npm run dev` running:
+
+```powershell
+npx --yes cloudflared tunnel --url http://localhost:3000
+```
+
+(Or install it once with `winget install --id Cloudflare.cloudflared`, then run `cloudflared tunnel --url http://localhost:3000`.)
+
+It prints a URL like `https://random-words.trycloudflare.com`. Paste **`https://random-words.trycloudflare.com/api/webhooks/paddle`** into the notification destination. A quick tunnel gets a new URL every time it starts, so update the destination (**Edit destination → URL**) after each restart. If you have ngrok, `ngrok http 3000` works the same way.
+
+To check the route is reachable, run this in PowerShell. A 401 means the route works: the forged request is rejected.
+
+```powershell
+Invoke-WebRequest -Method Post -Uri "https://random-words.trycloudflare.com/api/webhooks/paddle" -Body '{}' -ContentType 'application/json' -SkipHttpErrorCheck | Select-Object StatusCode
+```
+
+(`-SkipHttpErrorCheck` needs PowerShell 7. In Windows PowerShell 5.1, drop it and read the 401 from the error.)
+
+Webhook logs appear in the `npm run dev` window, one line per event. Paddle also shows each delivery under **Events → Notifications → (destination) → Logs**. Paddle rejects signatures more than 5 seconds old, so if every event fails with 401, sync your clock: Settings → Time & language → Date & time → **Sync now**.
+
+### Live sandbox test
+
+1. **Upgrade to Starter:**
+   1. Signed in as a free user, open /billing and click **Upgrade to Starter**.
+   2. Pay with `4242 4242 4242 4242`.
+   3. The page shows "Confirming your upgrade…", then "You're on Starter".
+   4. The usage card shows "0 of 30 analyses" (or your count this month), and the log shows `subscription.created … result=applied plan=starter`.
+2. **Upgrade to Growth:**
+   1. Click **Upgrade to Growth** and confirm.
+   2. Paddle charges the prorated difference, and the plan becomes Growth after the `subscription.updated` webhook.
+3. **Cancel:**
+   1. Click **Manage billing**, then cancel in the portal.
+   2. /billing shows "Cancels on {date}" (`cancel_at_period_end`), and the plan stays Growth until then.
+   3. To end it now, cancel the subscription in the dashboard:
+      1. Go to **Customers**, open the customer, and click the subscription under **Subscriptions**.
+      2. Choose **Cancel subscription**, pick the option that cancels immediately (not at the next billing period), and confirm.
+      3. Paddle sends a real `subscription.canceled` and the plan becomes Free.
+      4. Paddle refuses cancellations within 30 minutes of the next billing date.
+   4. Or use **Events → Simulations → New simulation** with your destination and the scenario **Subscription cancellation** (or single event `subscription.canceled`). Click **View → Payload** and set `data.id` to the real subscription ID (`sub_…`, shown in the dashboard), then **Replay**. The handler links it through the stored subscription even if the sample payload's `custom_data` or price is different.
+4. **Forged webhook:** send the `Invoke-WebRequest` above, or any body with a wrong `Paddle-Signature`. It gets a 401 and nothing changes.
+5. **Disallowed price:** `startCheckout` and `changePlan` reject any price ID other than the three configured ones ("That plan isn't available"). This is covered by `scripts/tests/billing.test.ts`.
+
+### Before taking real payments
+
+- Complete Paddle's **account verification** for the live account (vendors.paddle.com): business details, identity and payout details.
+- **Website approval:** the live domain must be approved under **My account → Settings → Website approval**, and every subdomain needs its own approval.
+- Paddle requires these to be published on that domain: **terms of service**, a **privacy policy** and a **refund policy**, plus clear pricing and the product description. Closely doesn't have these pages yet.
+- Set the live **default payment link** to the production /billing URL.
+- Create live products and prices, a live API key (`pdl_live_apikey_…`), a client-side token (`live_…`) and a notification destination pointing at the production URL. Then set both environment variables to `production`. The "Test mode" badge disappears.
+- Optionally allowlist Paddle's webhook IPs in front of the app.
+
 ## Project structure
 
 ```
@@ -189,7 +341,8 @@ src/
   app/
     (marketing)/          Landing page (/)
     (auth)/               /login, /signup, /forgot-password, /reset-password, /auth/confirm, /auth/error
-    actions/              Server Actions (auth, analyses)
+    actions/              Server Actions (auth, analyses, billing)
+    api/webhooks/paddle/  Paddle webhook (POST /api/webhooks/paddle)
     (app)/                Authenticated app shell
       dashboard/          /dashboard
       analyses/           /analyses, /analyses/new, /analyses/[id] (report)
@@ -204,10 +357,11 @@ src/
     marketing/            Landing page sections
     auth/                 Auth forms and fields
     app/                  App shell, dashboard widgets, transcript form
+    billing/              Paddle.js checkout, plan-change dialog, Manage billing, Test mode badge
     shared/               Used across marketing and app (plan cards, finding labels, synthetic badge)
   config/                 Site config, plans, finding categories, app nav
   hooks/                  Form validation timing hook
-  lib/                    Data seam (lib/data), auth, Supabase clients, preview switch, samples, validation
+  lib/                    Data seam (lib/data), auth, Supabase clients, preview switch, samples, validation, billing (lib/billing)
   proxy.ts                Session refresh + optimistic route protection
 supabase/migrations/      SQL migrations (applied on dev/start by scripts/migrate.ts)
 fixtures/transcripts/     Fictional test transcripts for `npm run fixtures`
