@@ -61,6 +61,10 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 | `CLAUDE_MODEL_<AGENT>` / `CLAUDE_EFFORT_<AGENT>` | Optional per-agent overrides; AGENT is `SIGNALS`, `FOLLOWUP`, `COACH`, `DYNAMICS`, `DOMAIN`, `LEAD` or `ASK`. Effort: `low` to `max` | Server only |
 | `CLAUDE_MAX_RETRIES` | Optional. SDK retries for 429, 5xx, timeouts and dropped connections; default 2 | Server only |
 | `CLAUDE_REFUSAL_FALLBACK` | Optional: `default` (on, for models that support it) or `off` | Server only |
+| `ASSEMBLYAI_API_KEY` | Optional. AssemblyAI dashboard → API keys. Turns on audio recording uploads | **Server only** |
+| `ASSEMBLYAI_WEBHOOK_SECRET` | A long random string you make up; AssemblyAI sends it back to `/api/webhooks/assemblyai` | **Server only** |
+| `ASSEMBLYAI_BASE_URL` | Optional. Default `https://api.eu.assemblyai.com` (EU) | Server only |
+| `CRON_SECRET` | A long random string; Vercel sends it to the daily recording cleanup cron | **Server only** |
 | `PADDLE_ENVIRONMENT` | `sandbox` (test mode) or `production`; must match `NEXT_PUBLIC_PADDLE_ENVIRONMENT` | Server only |
 | `PADDLE_API_KEY` | Paddle > My account > Settings > Authentication > **API keys** (`pdl_sdbx_apikey_…` in sandbox) | **Server only** |
 | `PADDLE_WEBHOOK_SECRET` | Paddle > Events > Notifications > your destination > **Edit destination** > secret key (`pdl_ntfset_…`) | **Server only** |
@@ -70,7 +74,7 @@ One switch, `isPreviewMode()` in `src/lib/preview.ts`: real mode turns on when *
 
 Billing turns on only when all eight Paddle variables are set (plus Supabase and `SUPABASE_SECRET_KEY`). If any is missing, paid plans show "Available soon", the quota message says paid plans are coming soon, and every billing action refuses. Nothing else changes.
 
-Without `ANTHROPIC_API_KEY` or `SUPABASE_SECRET_KEY`, real mode still works for sign-in and history, and "Analyze" returns "Analysis isn't configured on this server yet. No credit was used."
+Without `ANTHROPIC_API_KEY` or `SUPABASE_SECRET_KEY`, real mode still works for sign-in and history, and "Analyze" returns "Analysis isn't configured on this server yet. No credit was used." Without `ASSEMBLYAI_API_KEY`, the upload tab accepts transcript files only.
 
 Put them in `.env.local` (never committed) and in Vercel → Project → Settings → Environment Variables.
 
@@ -146,6 +150,22 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 **Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 5.5 minutes is treated as failed (`src/lib/usage.ts`). Every completed analysis writes a row to the `usage_events` ledger (migration 0003), which outlives the analysis: **deleting an analysis doesn't restore its credit**. Usage = this month's ledger rows plus analyses that count but have no ledger row yet (in flight, or completed before the ledger existed). Until migration 0003 is applied, usage falls back to counting analyses.
 
 **Function duration:** `/analyses/new` exports `maxDuration = 300`, and the background run lives within it. That's the Vercel Hobby maximum (see [Deployment](#deployment-vercel)).
+
+### Uploads: recordings and transcript files
+
+The New analysis page has two tabs: **Paste text** (as before) and **Upload** (recordings or transcript files). Each uploaded file becomes **its own analysis and uses one credit**; up to 5 files at once (`src/lib/uploads.ts`). Quota for the whole batch is checked before anything is uploaded or started, so a batch starts whole or not at all. Failed files use no credit, as always. The shared conversation name, prospect company and deal context apply to every file (with several files, the name is put before each file name).
+
+- **Transcript files** (`.txt`, `.vtt`, `.srt`, `.docx`, up to 5 MB) are read **in the browser** and converted to `Speaker: text` lines (`src/lib/transcript-files.ts`, `src/lib/docx.ts`; no extra packages: `.docx` is unzipped with the browser's `DecompressionStream`). WebVTT voice tags (Teams), `Name: text` captions (Zoom) and `[Name]` SubRip labels become speakers; consecutive lines from one speaker are merged. Only the text is sent to the server.
+- **Audio recordings** (MP3, M4A, WAV, OGG, FLAC, AAC; 30 s to 90 min; no video) need `ASSEMBLYAI_API_KEY`. Without it, the tab takes transcript files only.
+  1. The browser reads the length. Files over 50 MB (the Supabase Free plan's per-file cap, also set on the bucket) are **compressed in the browser** to mono 16 kHz Opus at 24 kbps (about 11 MB per hour) with Web Audio + WebCodecs and a small Ogg muxer (`src/lib/audio/`). Browsers without WebCodecs audio encoding get a clear message.
+  2. `prepareRecordingUploads` checks quota for the batch and returns a **signed upload URL** per file. The browser uploads straight to the private `recordings` bucket (`<user id>/<random id>.<ext>`), never through our functions (Vercel's request limit is 4.5 MB). The bucket has no storage policies: users can't list or read it, only the server can.
+  3. `createUploadedAnalyses` verifies each path is the user's own, inserts one row per file (`processing`, `processing_stage = 'transcribing'`) and, in `after()`, gives AssemblyAI a 2-hour signed download URL (`src/lib/transcription/assemblyai.ts`, EU endpoint, speaker labels on, language detection on).
+  4. When the transcript is ready, AssemblyAI calls **`/api/webhooks/assemblyai`** (header secret `ASSEMBLYAI_WEBHOOK_SECRET`; used only when `NEXT_PUBLIC_SITE_URL` is a public https URL). As a fallback, and locally, the report page calls **`/api/analyses/:id/sync`** every 5 seconds while transcribing. Either one **claims the row atomically** (`transcribing → analyzing`), so the analysis runs once (`src/lib/analysis-runner.ts`).
+  5. A short Claude call (`speakers` agent, Sonnet at low effort) labels diarized speakers `Rep` / `Customer` (numbered if there are several; unknown ones stay `Speaker C`). The transcript is saved, cut to 60,000 characters at a line break if longer (the report then says only the first 60,000 were analyzed), the recording and AssemblyAI's transcript are **deleted**, and the normal analysis runs.
+  6. Abandoned uploads (never submitted, or left by a cut-off function) are deleted after 3 hours: when the user next uploads, and by a **daily Vercel Cron** (`/api/cron/cleanup-recordings`, `vercel.json`, needs `CRON_SECRET`).
+- **Timing and usage:** a recording waiting for its transcript counts as failed after 45 minutes (`TRANSCRIBING_STALE_MS`); once the agents start, the usual 5.5 minutes runs from `analysis_started_at`.
+- **Migration 0007** adds the bucket, and the `source`, `source_name`, `batch_id`, `processing_stage`, `analysis_started_at`, `recording_path`, `recording_seconds`, `transcription_id` and `transcript_truncated` columns. `transcript` may be null only while a recording is transcribing (or after it failed).
+- **Cost:** AssemblyAI is about $0.21 per audio hour plus $0.02 for speaker labels (Dec 2026), and new accounts get free credit. The CSP gains only `media-src 'self' blob:` (reading a picked file's length); uploads go to the Supabase origin, already in `connect-src`.
 
 **Ask about this call** (`src/lib/ai/ask.ts`, `src/app/actions/ask.ts`): a chat on each report.
 - **Model:** Claude Sonnet 5.5.
@@ -361,7 +381,8 @@ Closely deploys to Vercel's free Hobby plan as a Next.js project. **Every push t
 - **Framework:** Next.js. Vercel detects it; keep the default build command (`next build`) and output.
 - **Region:** `vercel.json` pins functions to **Tokyo (`hnd1`)**, next to the Supabase database (`ap-northeast-1`).
 - **Function duration:** the analysis runs in `after()` within `/analyses/new`'s `maxDuration = 300`. That's the Hobby maximum with Fluid compute, which is on by default, and `after()` work shares it. The analysis itself has a 240 s budget: sub-agents get up to 160 s, the lead strategist the rest. A typical analysis takes 25–40 s. A row the platform cuts off counts as failed after 5.5 minutes (`PROCESSING_STALE_MS`), so its credit is freed.
-- **Migrations:** Vercel runs only `next build`, not `npm start`, so migrations don't apply there. The same Supabase project serves local and production, and `npm run dev` already applies new files. For a separate production database, run `npm run db:migrate` with its `DATABASE_URL` before deploying, or paste the files into the SQL editor.
+- **Cron:** `vercel.json` runs `/api/cron/cleanup-recordings` once a day (03:00 UTC), the Hobby maximum.
+- **Migrations:** Vercel runs only `next build`, not `npm start`, so migrations don't apply there. **Apply 0007 before deploying the upload feature**: the app reads its new columns. The same Supabase project serves local and production, and `npm run dev` already applies new files. For a separate production database, run `npm run db:migrate` with its `DATABASE_URL` before deploying, or paste the files into the SQL editor.
 
 ### Environment variables
 
@@ -381,6 +402,9 @@ In Vercel → Project → **Settings → Environment Variables**, add each one b
 | `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | ✓ | ✓ | Public. |
 | `PADDLE_PRICE_STARTER` / `_GROWTH` / `_BUSINESS` | ✓ | ✓ | |
 | `CLAUDE_*` | optional | optional | Only to override models or effort. |
+| `ASSEMBLYAI_API_KEY` | ✓ | ✓ | Server only. Turns on recording uploads. |
+| `ASSEMBLYAI_WEBHOOK_SECRET` | ✓ | ✓ | Server only. Any long random string. |
+| `CRON_SECRET` | ✓ | — | Server only. For the daily recording cleanup cron. |
 
 Don't add `DATABASE_URL` to Vercel. It's only for the migration runner on your machine. Never prefix a server-only key with `NEXT_PUBLIC_`.
 
@@ -422,6 +446,9 @@ src/
     (auth)/               /login, /signup, /forgot-password, /reset-password, /auth/confirm, /auth/error
     actions/              Server Actions (auth, analyses, billing)
     api/webhooks/paddle/  Paddle webhook (POST /api/webhooks/paddle)
+    api/webhooks/assemblyai/  Transcript-ready webhook (POST /api/webhooks/assemblyai)
+    api/analyses/[id]/sync/   Transcription status check from the report page
+    api/cron/cleanup-recordings/  Daily deletion of abandoned recording uploads
     (app)/                Authenticated app shell
       dashboard/          /dashboard
       analyses/           /analyses, /analyses/new, /analyses/[id] (report)

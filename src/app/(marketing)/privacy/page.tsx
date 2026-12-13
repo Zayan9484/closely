@@ -15,8 +15,14 @@ const sections: LegalSection[] = [
           authentication provider).
         </li>
         <li>
-          <strong>Conversations you submit:</strong> the transcript, and the optional conversation name, prospect company and deal
-          context you enter.
+          <strong>Conversations you submit:</strong> the transcript (pasted, read from a transcript file you upload, or transcribed
+          from an audio recording you upload), the uploaded file&apos;s name, and the optional conversation name, prospect company
+          and deal context you enter.
+        </li>
+        <li>
+          <strong>Audio recordings, briefly:</strong> a recording you upload is stored only until it has been transcribed, then
+          deleted (see &ldquo;Keeping and deleting your data&rdquo;). Transcript files are read in your browser; only the text is
+          sent to us.
         </li>
         <li>
           <strong>Analysis results:</strong> the report generated from each transcript.
@@ -49,13 +55,20 @@ const sections: LegalSection[] = [
     body: (
       <ul>
         <li>
-          <strong>Supabase</strong> stores your account, transcripts, reports and usage records in a database (hosted in the Tokyo
-          region) and sends account emails such as sign-up confirmation and password reset.
+          <strong>Supabase</strong> stores your account, transcripts, reports and usage records in a database, and uploaded
+          recordings in private file storage, both hosted in the Tokyo region, and sends account emails such as sign-up
+          confirmation and password reset.
         </li>
         <li>
           <strong>Anthropic (Claude)</strong> processes the transcript and deal context you submit, through its API, to produce the
-          analysis, and processes your questions when you use &ldquo;Ask about this call&rdquo;. Questions and answers in that chat
-          aren&apos;t stored by Closely.
+          analysis (and, for recordings, to label which speaker is the seller and which the customer), and processes your questions
+          when you use &ldquo;Ask about this call&rdquo;. Questions and answers in that chat aren&apos;t stored by Closely.
+        </li>
+        <li>
+          <strong>AssemblyAI</strong> transcribes audio recordings you upload, through its EU API (servers in the European Union).
+          It fetches the recording from our storage with a link that expires after two hours. Audio processed on its EU servers
+          isn&apos;t used to train its models. We delete the transcript at AssemblyAI as soon as we have saved it, and AssemblyAI
+          deletes the audio it fetched within 48 hours at most.
         </li>
         <li>
           <strong>Paddle</strong> is our merchant of record: it runs checkout, takes payment, handles taxes and invoices, and runs
@@ -83,6 +96,11 @@ const sections: LegalSection[] = [
         <p>
           Your data is kept while your account exists. You can delete any analysis at any time from your history; its transcript
           and report are deleted with it. A small usage record (the month it counted against) remains so plan limits stay correct.
+        </p>
+        <p>
+          Uploaded recordings are kept in private storage that only our server can read, and only until transcription finishes
+          or fails, usually a few minutes; then they are deleted. A recording that was uploaded but never submitted for analysis is
+          deleted within a day. We keep the transcript, not the audio.
         </p>
         <p>
           To delete your whole account, contact us (see below) and we&apos;ll delete your account and the data linked to it.
