@@ -69,12 +69,14 @@ export function failureMessage(err: unknown): string {
   return "Something went wrong while analyzing.";
 }
 
+/** Marks the analysis failed (no credit). Callers delete any recording themselves; the pointer is cleared here. */
 export async function markFailed(admin: Admin, id: string, userId: string, message: string) {
   await admin
     .from("analyses")
     .update({
       status: "failed",
       processing_stage: null,
+      recording_path: null,
       error_message: `${message} No credit was used.`.slice(0, 500),
       completed_at: new Date().toISOString(),
     })
@@ -231,6 +233,7 @@ export async function advanceTranscription(
         : {
             status: "failed",
             processing_stage: null,
+            recording_path: null,
             error_message: "We couldn't transcribe this recording. Check that it contains speech and try again. No credit was used.",
             completed_at: new Date().toISOString(),
           }
@@ -245,7 +248,6 @@ export async function advanceTranscription(
   if (t.status === "error") {
     console.error(`[recording ${row.id}] transcription failed reason="${(t.error ?? "").replace(/\s+/g, " ").slice(0, 200)}"`);
     await deleteRecording(admin, row.recording_path);
-    await admin.from("analyses").update({ recording_path: null }).eq("id", row.id).eq("user_id", row.user_id);
     await deleteTranscription(row.transcription_id);
     return "failed";
   }
@@ -258,7 +260,6 @@ export async function advanceTranscription(
   await deleteTranscription(row.transcription_id);
 
   if (text.length < TRANSCRIPT_MIN_CHARS) {
-    await admin.from("analyses").update({ recording_path: null }).eq("id", row.id).eq("user_id", row.user_id);
     await markFailed(admin, row.id, row.user_id, "We couldn't hear enough conversation in this recording to analyze it.");
     return "failed";
   }
