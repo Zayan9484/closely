@@ -12,9 +12,9 @@ Closely is a SaaS platform for sales conversation intelligence. It analyzes sale
 | 1.5 — Design refinement | Geist + neutral palette with teal accent, component pass, dashboard hierarchy, validation timing | ✅ Done |
 | 2 — Core | Supabase auth & data, transcript submission, AI analysis, reports | ✅ Done |
 | Rebrand | CallProof → Closely, new logo and icons, design system v2 | ✅ Done |
-| Revamp | Design system v3, new landing page, split auth screens, app shell with breadcrumbs, redesigned dashboard | On `design/revamp` |
-| 3 — Monetization | Plans, credit tracking, upgrade flows, Paddle Billing in sandbox (test mode) | On `feat/billing-paddle` |
-| 4 — Polish & deploy | Journey testing, fixes, Vercel deployment | Not started |
+| Revamp | Design system v3, new landing page, split auth screens, app shell with breadcrumbs, redesigned dashboard | ✅ Done |
+| 3 — Monetization | Plans, credit tracking, upgrade flows, Paddle Billing in sandbox (test mode) | ✅ Done |
+| 4 — Polish & deploy | Security headers, error and legal pages, Vercel deployment | In progress (`feat/deploy-polish`) |
 
 The app runs in **preview mode** with fictional sample data, marked by a small "Preview · sample data" badge. Auth forms validate input but don't create sessions, the transcript form validates but doesn't call the AI, and paid plans are marked "Available soon".
 
@@ -143,9 +143,9 @@ Put them in `.env.local` (never committed) and in Vercel → Project → Setting
 
 **Lifecycle** (`src/app/actions/analyses.ts`): verify user → validate input → check quota → insert row (`processing`) → redirect to the report. The pipeline runs after the response (`after()`), then updates the row to `completed` or `failed` (with a sanitized message). The report page shows progress and refreshes until then; a typical analysis takes 25–40 seconds. Writes use the secret key and are always scoped to the verified user's id; RLS lets users only read and delete their own rows. Transcript text and model output are never logged.
 
-**Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 6 minutes is treated as failed (`src/lib/usage.ts`). Every completed analysis writes a row to the `usage_events` ledger (migration 0003), which outlives the analysis: **deleting an analysis doesn't restore its credit**. Usage = this month's ledger rows plus analyses that count but have no ledger row yet (in flight, or completed before the ledger existed). Until migration 0003 is applied, usage falls back to counting analyses.
+**Usage:** free 3, starter 30, growth 100, business 250 analyses per UTC calendar month (`src/lib/plans.ts`). Failed analyses don't count. A row stuck in `processing` for more than 5.5 minutes is treated as failed (`src/lib/usage.ts`). Every completed analysis writes a row to the `usage_events` ledger (migration 0003), which outlives the analysis: **deleting an analysis doesn't restore its credit**. Usage = this month's ledger rows plus analyses that count but have no ledger row yet (in flight, or completed before the ledger existed). Until migration 0003 is applied, usage falls back to counting analyses.
 
-**Function duration:** `/analyses/new` exports `maxDuration = 300` (the background run lives within it). Check that your hosting plan allows 300-second functions.
+**Function duration:** `/analyses/new` exports `maxDuration = 300`, and the background run lives within it. That's the Vercel Hobby maximum (see [Deployment](#deployment-vercel)).
 
 **Ask about this call** (`src/lib/ai/ask.ts`, `src/app/actions/ask.ts`): a chat on each report.
 - **Model:** Claude Sonnet 5.5.
@@ -351,6 +351,67 @@ Webhook logs appear in the `npm run dev` window, one line per event. Paddle also
 - Make sure your host or reverse proxy sets `X-Forwarded-Host` itself (Vercel does). Next's Server Action origin check trusts it.
 - With several server instances, move the plan-change rate limit and lock from memory to the database.
 - In Supabase, leave "single session per user" off. The password re-check signs in briefly, and with that setting on it would end the user's real session.
+
+## Deployment (Vercel)
+
+Closely deploys to Vercel's free Hobby plan as a Next.js project. **Every push to `main` deploys to production automatically**; pushes to other branches get preview deployments.
+
+### Settings
+
+- **Framework:** Next.js. Vercel detects it; keep the default build command (`next build`) and output.
+- **Region:** `vercel.json` pins functions to **Tokyo (`hnd1`)**, next to the Supabase database (`ap-northeast-1`).
+- **Function duration:** the analysis runs in `after()` within `/analyses/new`'s `maxDuration = 300`. That's the Hobby maximum with Fluid compute, which is on by default, and `after()` work shares it. The analysis itself has a 240 s budget: sub-agents get up to 160 s, the lead strategist the rest. A typical analysis takes 25–40 s. A row the platform cuts off counts as failed after 5.5 minutes (`PROCESSING_STALE_MS`), so its credit is freed.
+- **Migrations:** Vercel runs only `next build`, not `npm start`, so migrations don't apply there. The same Supabase project serves local and production, and `npm run dev` already applies new files. For a separate production database, run `npm run db:migrate` with its `DATABASE_URL` before deploying, or paste the files into the SQL editor.
+
+### Environment variables
+
+In Vercel → Project → **Settings → Environment Variables**, add each one below for **Production**. Tick **Preview** too if you'll use preview deployments, since they share the same sandbox. Changes apply to the next deployment, so redeploy after editing.
+
+| Variable | Production | Preview | Notes |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | ✓ | — | `https://<project>.vercel.app` (no trailing slash). Used in auth email links. |
+| `NEXT_PUBLIC_SUPABASE_URL` | ✓ | ✓ | Public. Also allowed in the CSP's `connect-src`, so it must be set at build time. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✓ | ✓ | Public. |
+| `SUPABASE_SECRET_KEY` | ✓ | ✓ | Server only. |
+| `ANTHROPIC_API_KEY` | ✓ | ✓ | Server only. |
+| `PADDLE_ENVIRONMENT` | ✓ | ✓ | `sandbox` |
+| `NEXT_PUBLIC_PADDLE_ENVIRONMENT` | ✓ | ✓ | `sandbox` |
+| `PADDLE_API_KEY` | ✓ | ✓ | Server only. |
+| `PADDLE_WEBHOOK_SECRET` | ✓ | ✓ | Server only, from the Vercel destination (see below). |
+| `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | ✓ | ✓ | Public. |
+| `PADDLE_PRICE_STARTER` / `_GROWTH` / `_BUSINESS` | ✓ | ✓ | |
+| `CLAUDE_*` | optional | optional | Only to override models or effort. |
+
+Don't add `DATABASE_URL` to Vercel. It's only for the migration runner on your machine. Never prefix a server-only key with `NEXT_PUBLIC_`.
+
+### Supabase URL settings
+
+Go to **Authentication → URL Configuration**:
+
+- **Site URL:** `https://<project>.vercel.app`
+- **Redirect URLs:** keep `http://localhost:3000/**`, then add `https://<project>.vercel.app/**`. For preview deployments, also add `https://*-<your-vercel-account-slug>.vercel.app/**`.
+
+### Paddle sandbox settings
+
+- **Checkout → Checkout configuration → Default payment link:** `https://<project>.vercel.app/billing`. The sandbox needs no website approval.
+- **Events → Notifications:** add a destination with URL `https://<project>.vercel.app/api/webhooks/paddle` and the same events as the local one. Put its secret key in Vercel as `PADDLE_WEBHOOK_SECRET`. Keep the tunnel destination for local testing if you like: each destination has its own secret, and `.env.local` keeps the local one.
+
+### Redeploy
+
+Push to `main` and Vercel builds and deploys. To redeploy without a change (e.g. after editing env vars), go to **Deployments → ⋯ → Redeploy**.
+
+### Email
+
+Auth emails (confirmation, password reset) use Supabase's built-in sender. It's rate-limited and fine for a demo. Configure custom SMTP before real users arrive (**Authentication → Emails → SMTP Settings**).
+
+### Before real launch
+
+- **Custom domain:** add it in Vercel → Settings → Domains, then update `NEXT_PUBLIC_SITE_URL`, the Supabase Site URL and redirect URLs, and Paddle's default payment link and webhook URL.
+- **Custom SMTP** for auth emails, with your own sending domain.
+- **Paddle live:** complete account verification and website approval, create live products and prices, keys and a notification destination, then switch both Paddle environments to `production`. See [Before taking real payments](#before-taking-real-payments).
+- **Legal review:** /terms, /privacy and /refund are drafts marked "not legal advice". They need a real review, a contact address, the legal entity and a decided refund window.
+- **Final product name** and brand check.
+- **Shared rate limits:** move the plan-change rate limit and lock to the database if you run more than one instance.
 
 ## Project structure
 
