@@ -3,7 +3,7 @@
  *
  * - The allowance is per calendar month in UTC.
  * - Failed analyses don't consume credit.
- * - A row stuck in `processing` longer than PROCESSING_STALE_MS is treated as
+ * - A row stuck in `processing` longer than PROCESSING_STALE_MS (5.5 min) is treated as
  *   failed: the request that created it was cut off before it could record
  *   the failure, so it must not hold a credit forever.
  * - Deleting an analysis doesn't give the credit back: a completed analysis
@@ -11,8 +11,12 @@
  *   after the analysis is deleted.
  */
 
-/** Longer than the 240s analysis budget, with headroom. */
-export const PROCESSING_STALE_MS = 6 * 60 * 1000;
+/**
+ * When a `processing` row counts as failed. The analysis runs in after()
+ * within the route's maxDuration of 300s (Vercel Hobby's maximum), which
+ * stops it for good; its own budget is 240s. 5.5 minutes = 300s + 30s margin.
+ */
+export const PROCESSING_STALE_MS = 330 * 1000;
 
 export type UsageRow = { id?: string; status: string; created_at: string };
 /** A credit consumed (usage_events row). analysis_id is null once the analysis was deleted. */

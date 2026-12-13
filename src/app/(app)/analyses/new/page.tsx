@@ -13,8 +13,9 @@ export const metadata: Metadata = { title: "New analysis" };
 /**
  * createAnalysis returns right away and runs the Claude agents in after(),
  * which lives within this route's maxDuration: sub-agents get up to 160s,
- * the lead the rest of a 240s budget. Check that your hosting plan allows a
- * 300s function duration (Vercel: Project → Settings → Functions).
+ * the lead the rest of a 240s budget. 300s is the maximum on Vercel Hobby
+ * (Fluid compute), and after() work shares it; a row the platform cuts off
+ * counts as failed after PROCESSING_STALE_MS (src/lib/usage.ts).
  */
 export const maxDuration = 300;
 
