@@ -230,7 +230,12 @@ test("the apply rules match the SQL function: stale events and old subscriptions
   assert.equal(decideApply(row({}), row({ paddle_subscription_id: "sub_old", status: "canceled" })), "other_subscription");
   assert.equal(decideApply(row({}), row({ paddle_subscription_id: "sub_old", last_event_at: "2026-12-13T11:00:00.000Z" })), "stale_event");
   assert.equal(decideApply(row({}), row({ paddle_subscription_id: "sub_new", last_event_at: "2026-12-13T13:00:00.000Z" })), "applied");
-  assert.equal(decideApply(row({ status: "canceled" }), row({ paddle_subscription_id: "sub_new", last_event_at: "2026-12-01T00:00:00.000Z" })), "applied", "a new subscription after a canceled one");
+  assert.equal(decideApply(row({ status: "canceled" }), row({ paddle_subscription_id: "sub_new", last_event_at: "2026-12-13T12:05:00.000Z" })), "applied", "a new subscription after a canceled one");
+  assert.equal(
+    decideApply(row({ status: "canceled" }), row({ paddle_subscription_id: "sub_old", status: "active", last_event_at: "2026-12-13T09:00:00.000Z" })),
+    "stale_event",
+    "a late retry of an older subscription can't restore a paid plan over a newer canceled row"
+  );
 });
 
 test("an older event never overwrites a newer one (out-of-order delivery)", async () => {
@@ -337,7 +342,7 @@ test("missing custom_data on a new subscription: warn, 200, no change", async ()
   assert.equal(outcome.status, 200);
   assert.equal(outcome.result, "unverified_link");
   assert.equal(store.writes, 0);
-  assert.equal(store.events.has("evt_01"), true, "recorded so Paddle stops retrying");
+  assert.equal(store.events.has("evt_01"), false, "not recorded: once fixed, it can be replayed from Paddle");
 });
 
 test("a correctly signed link for a user who doesn't exist: warn, 200, no change", async () => {

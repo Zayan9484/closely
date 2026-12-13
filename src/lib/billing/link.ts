@@ -5,7 +5,8 @@
  * customData. Without a signature, a buyer could put another user's id in
  * customData and attach a subscription to that account. The server therefore
  * signs { user_id, issued_at } when it starts a checkout, and the webhook only
- * links a NEW subscription to a user when the signature is valid and fresh.
+ * links a NEW subscription to a user when the signature is valid and at most
+ * 30 days old.
  * Subscriptions we already know are linked by their Paddle id instead.
  */
 
@@ -13,8 +14,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PURPOSE = "closely-checkout-link:v1";
-/** A checkout must turn into a subscription within a day of being started. */
-export const LINK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * How long a started checkout can take to become a subscription (abandoned-
+ * checkout emails, tabs left open). The signature already binds the user id,
+ * so a long window only lets a link attach a subscription to its own user.
+ */
+export const LINK_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Allowance for clock differences between this server and Paddle. */
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -32,7 +37,7 @@ export function signCheckoutLink(userId: string, secret: string, now = Date.now(
 
 /**
  * The user id from a subscription's custom_data, if the server signed it and
- * the checkout started at most a day before the event (and not in the future).
+ * the checkout started at most 30 days before the event (and not in the future).
  */
 export function verifyCheckoutLink(customData: unknown, secret: string, eventAt: string | number): string | null {
   if (!customData || typeof customData !== "object" || !secret) return null;

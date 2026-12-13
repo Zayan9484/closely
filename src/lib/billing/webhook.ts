@@ -69,12 +69,11 @@ const LIVE: SubscriptionStatus[] = ["active", "trialing", "past_due", "paused"];
 export function decideApply(existing: StoredSubscription | null, incoming: StoredSubscription): ApplyResult {
   if (!existing) return "applied";
   const newer = (a: string | null, b: string | null) => !a || !b || Date.parse(b) >= Date.parse(a);
-  if (existing.paddle_subscription_id === incoming.paddle_subscription_id) {
-    return newer(existing.last_event_at, incoming.last_event_at) ? "applied" : "stale_event";
-  }
-  if (LIVE.includes(existing.status)) {
+  // Older than what we hold, whichever subscription it's from (e.g. a late
+  // retry of a canceled subscription's "created" must not restore a plan).
+  if (!newer(existing.last_event_at, incoming.last_event_at)) return "stale_event";
+  if (existing.paddle_subscription_id !== incoming.paddle_subscription_id && LIVE.includes(existing.status)) {
     if (incoming.status === "canceled" || incoming.status === "paused") return "other_subscription";
-    if (!newer(existing.last_event_at, incoming.last_event_at)) return "stale_event";
   }
   return "applied";
 }
@@ -99,6 +98,8 @@ export type WebhookOutcome = {
   eventType?: string;
   /** The plan profiles.plan was set to, when it was. */
   plan?: PlanId;
+  /** Paddle's subscription id, for results that may need linking by hand. */
+  subscriptionId?: string;
   subscriptionStatus?: SubscriptionStatus;
 };
 
@@ -113,6 +114,9 @@ const SUBSCRIPTION_EVENTS = new Set([
   "subscription.past_due",
   "subscription.trialing",
 ]);
+
+/** Results that may need a fix and a replay from Paddle, so they aren't marked as processed. */
+const NOT_RECORDED = new Set<WebhookResult>(["unverified_link", "unknown_user", "unknown_price"]);
 
 /** Events recorded for idempotency and audit, with no plan change. */
 const RECORD_ONLY_EVENTS = new Set(["transaction.completed"]);
@@ -164,10 +168,10 @@ async function applySubscription(
   let userId = await store.findUserBySubscription(sub.id);
   if (!userId) {
     const linked = verifyCheckoutLink(sub.customData, linkSecret, event.occurredAt);
-    if (!linked) return { result: "unverified_link" };
+    if (!linked) return { result: "unverified_link", subscriptionId: sub.id };
     userId = linked;
   }
-  if (!(await store.userExists(userId))) return { result: "unknown_user" };
+  if (!(await store.userExists(userId))) return { result: "unknown_user", subscriptionId: sub.id };
 
   const existing = await store.getSubscription(userId);
   const ending = sub.status === "canceled" || sub.status === "paused";
@@ -179,7 +183,7 @@ async function applySubscription(
     priceId = existing.price_id;
     plan = existing.plan;
   }
-  if (!plan || !priceId) return { result: "unknown_price" };
+  if (!plan || !priceId) return { result: "unknown_price", subscriptionId: sub.id };
 
   const effective = planForStatus(sub.status, plan);
   const result = await store.applySubscription(
@@ -233,7 +237,10 @@ export async function processPaddleWebhook({
   }
 
   // Recorded after it was applied: if anything above threw, Paddle retries.
-  await store.recordEvent(event.eventId, event.eventType);
+  // Events we couldn't link or price are not recorded: they still get a 200
+  // (no endless retries), but once fixed they can be replayed from Paddle
+  // instead of coming back as "duplicate".
+  if (!NOT_RECORDED.has(outcome.result)) await store.recordEvent(event.eventId, event.eventType);
   return { status: 200, ...base, ...outcome };
 }
 
@@ -245,6 +252,8 @@ export function webhookLogLine(outcome: WebhookOutcome): string {
     `result=${outcome.result}`,
   ];
   if (outcome.subscriptionStatus) parts.push(`status=${outcome.subscriptionStatus}`);
+  // Paddle's own id (no personal data): lets someone find and link the subscription by hand.
+  if (outcome.subscriptionId && /^sub_[a-z0-9]+$/i.test(outcome.subscriptionId)) parts.push(`subscription=${outcome.subscriptionId}`);
   if (outcome.plan) parts.push(`plan=${outcome.plan}`);
   return parts.join(" ");
 }

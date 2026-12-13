@@ -4,6 +4,25 @@ import { processPaddleWebhook, webhookLogLine } from "@/lib/billing/webhook";
 /** 1 MB: generous for Paddle's JSON events (a few KB each). */
 const MAX_BODY_BYTES = 1024 * 1024;
 
+/** The body as UTF-8 text, or null as soon as it exceeds `limit` bytes. */
+async function readBodyUpTo(request: Request, limit: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 /**
  * Paddle notification destination: POST /api/webhooks/paddle
  *
@@ -25,9 +44,11 @@ export async function POST(request: Request) {
     return Response.json({ result: "too_large" }, { status: 413 });
   }
 
-  // The exact bytes Paddle signed: read as text, never parse first.
-  const rawBody = await request.text();
-  if (rawBody.length > MAX_BODY_BYTES) {
+  // The exact bytes Paddle signed: read as text, never parse first. Counted
+  // in bytes as they stream in, so a body without Content-Length can't be
+  // buffered past the limit either.
+  const rawBody = await readBodyUpTo(request, MAX_BODY_BYTES);
+  if (rawBody === null) {
     console.warn("[paddle] webhook rejected: body too large");
     return Response.json({ result: "too_large" }, { status: 413 });
   }
