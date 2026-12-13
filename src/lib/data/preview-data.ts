@@ -1,4 +1,4 @@
-import type { AnalysisSummary } from "@/lib/data/types";
+import type { AnalysisSummary, ImportedCallSummary } from "@/lib/data/types";
 import { getPreviewReport, PREVIEW_REPORT_SAMPLE_IDS } from "@/lib/data/preview-reports";
 import { getSampleConversation } from "@/lib/samples";
 
@@ -39,3 +39,16 @@ export const PREVIEW_VIEWER = {
   email: "Not signed in",
   initials: "P",
 };
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Fictional imported Retell calls for /calls in preview. The analyzed one opens a sample report. */
+export function previewImportedCalls(now: Date): ImportedCallSummary[] {
+  const at = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * HOUR_MS).toISOString();
+  return [
+    { id: "preview-call-1", agentName: "Outbound SDR", startedAt: at(3), durationSeconds: 248, direction: "outbound", status: "not_analyzed", analysisId: null, analyzable: true },
+    { id: "preview-call-2", agentName: "Inbound qualifier", startedAt: at(20), durationSeconds: 412, direction: "inbound", status: "not_analyzed", analysisId: null, analyzable: true },
+    { id: "preview-call-3", agentName: "Outbound SDR", startedAt: at(26), durationSeconds: 31, direction: "outbound", status: "not_analyzed", analysisId: null, analyzable: false },
+    { id: "preview-call-4", agentName: "Inbound qualifier", startedAt: at(24 * DAY_MS / HOUR_MS + 2), durationSeconds: 655, direction: "inbound", status: "analyzed", analysisId: "cloud-migration-discovery", analyzable: true },
+  ];
+}

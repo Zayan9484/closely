@@ -9,6 +9,8 @@ import {
   FileText,
   LayoutDashboard,
   Moon,
+  PhoneCall,
+  Plug,
   Search,
   Settings,
   Sparkles,
@@ -109,6 +111,8 @@ export function CommandPalette({ analyses, samples }: { analyses: PaletteAnalysi
       { id: "p-dashboard", group: "Go to", label: "Dashboard", icon: LayoutDashboard, keywords: "dashboard home", run: go("/dashboard") },
       { id: "p-new", group: "Go to", label: "New analysis", icon: SquarePen, keywords: "new analysis transcript paste", run: go("/analyses/new") },
       { id: "p-analyses", group: "Go to", label: "All analyses", icon: FileText, keywords: "analyses history reports", run: go("/analyses") },
+      { id: "p-calls", group: "Go to", label: "Calls", icon: PhoneCall, keywords: "calls retell imported voice agent", run: go("/calls") },
+      { id: "p-integrations", group: "Go to", label: "Integrations", icon: Plug, keywords: "integrations retell connect api key", run: go("/integrations") },
       { id: "p-billing", group: "Go to", label: "Billing", icon: CreditCard, keywords: "billing plan usage", run: go("/billing") },
       { id: "p-settings", group: "Go to", label: "Settings", icon: Settings, keywords: "settings profile", run: go("/settings") },
       ...samples.map((s) => ({

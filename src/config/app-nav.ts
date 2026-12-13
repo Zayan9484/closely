@@ -2,6 +2,8 @@ import {
   CreditCard,
   FileText,
   LayoutDashboard,
+  PhoneCall,
+  Plug,
   Settings,
   SquarePen,
   type LucideIcon,
@@ -19,9 +21,11 @@ export const primaryNav: AppNavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "New analysis", href: "/analyses/new", icon: SquarePen },
   { label: "Analyses", href: "/analyses", icon: FileText, matchNested: true },
+  { label: "Calls", href: "/calls", icon: PhoneCall },
 ];
 
 export const secondaryNav: AppNavItem[] = [
+  { label: "Integrations", href: "/integrations", icon: Plug },
   { label: "Billing", href: "/billing", icon: CreditCard },
   { label: "Settings", href: "/settings", icon: Settings },
 ];

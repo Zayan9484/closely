@@ -21,8 +21,8 @@ export type AnalysisDetail = AnalysisSummary & {
   dealContext: string | null;
   /** Empty while a recording is still being transcribed. */
   transcript: string;
-  /** Where the conversation came from: pasted text, a transcript file or an audio recording. */
-  source: "paste" | "file" | "recording";
+  /** Where the conversation came from: pasted text, a transcript file, an audio recording or a Retell AI call. */
+  source: "paste" | "file" | "recording" | "retell";
   /** The uploaded file's name, for uploads. */
   sourceName: string | null;
   /** While processing: waiting for the transcript, or the agents are running. */
@@ -100,4 +100,35 @@ export type ActionPlan = {
   /** "brief" when taken from the lead strategist's priorities, else the analysis' next steps. */
   source: "brief" | "next_steps";
   items: { action: string; owner: string; timing: string }[];
+};
+
+/** The viewer's Retell AI connection, for /integrations and /calls. The API key itself is never read. */
+export type RetellConnection =
+  | { status: "preview" }
+  | { status: "disconnected" }
+  | { status: "connected"; connectedAt: string; lastSyncedAt: string | null; lastSyncCount: number | null; importedCount: number };
+
+export type ImportedCallStatus = "not_analyzed" | "analyzing" | "analyzed" | "failed";
+export const IMPORTED_CALL_FILTERS = ["all", "not_analyzed", "analyzing", "analyzed", "failed"] as const;
+export type ImportedCallFilter = (typeof IMPORTED_CALL_FILTERS)[number];
+
+/** One imported call in the /calls table. */
+export type ImportedCallSummary = {
+  id: string;
+  agentName: string | null;
+  startedAt: string;
+  durationSeconds: number | null;
+  direction: "inbound" | "outbound" | "web" | null;
+  status: ImportedCallStatus;
+  analysisId: string | null;
+  /** Long enough to analyze (200+ characters of transcript). */
+  analyzable: boolean;
+};
+
+export type ImportedCallPage = {
+  items: ImportedCallSummary[];
+  page: number;
+  pageCount: number;
+  total: number;
+  filter: ImportedCallFilter;
 };

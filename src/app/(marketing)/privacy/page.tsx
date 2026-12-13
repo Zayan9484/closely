@@ -25,6 +25,11 @@ const sections: LegalSection[] = [
           sent to us.
         </li>
         <li>
+          <strong>Retell AI calls, if you connect Retell:</strong> a read-only Retell API key you paste in, and the calls you import
+          with it: transcript, agent name, start time, length, direction, phone numbers and call status. Importing doesn&apos;t
+          analyze anything; you choose which calls to analyze.
+        </li>
+        <li>
           <strong>Analysis results:</strong> the report generated from each transcript.
         </li>
         <li>
@@ -71,6 +76,10 @@ const sections: LegalSection[] = [
           deletes the audio it fetched within 48 hours at most.
         </li>
         <li>
+          <strong>Retell AI</strong>, if you connect it, is where your call transcripts come from. Our server reads your call history
+          from Retell&apos;s API with the key you gave us. We send Retell nothing but that key.
+        </li>
+        <li>
           <strong>Paddle</strong> is our merchant of record: it runs checkout, takes payment, handles taxes and invoices, and runs
           the customer portal. Paddle processes your payment details under its own privacy notice.
         </li>
@@ -101,6 +110,11 @@ const sections: LegalSection[] = [
           Uploaded recordings are kept in private storage that only our server can read, and only until transcription finishes
           or fails, usually a few minutes; then they are deleted. A recording that was uploaded but never submitted for analysis is
           deleted within a day. We keep the transcript, not the audio.
+        </p>
+        <p>
+          A Retell API key is stored encrypted (AES-256-GCM, with a key that exists only on our server), is never shown again,
+          and is deleted when you disconnect Retell. When you disconnect, you choose whether the imported calls are kept or deleted;
+          reports you already created stay until you delete them.
         </p>
         <p>
           To delete your whole account, contact us (see below) and we&apos;ll delete your account and the data linked to it.

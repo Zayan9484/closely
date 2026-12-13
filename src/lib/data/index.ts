@@ -242,7 +242,7 @@ export async function getAnalysis(id: string): Promise<AnalysisDetail | null> {
     status: summary.status === "completed" && !result ? "failed" : summary.status,
     dealContext: (data.deal_context as string | null) ?? null,
     transcript: (data.transcript as string | null) ?? "",
-    source: data.source === "file" || data.source === "recording" ? data.source : "paste",
+    source: data.source === "file" || data.source === "recording" || data.source === "retell" ? data.source : "paste",
     sourceName: (data.source_name as string | null) ?? null,
     stage:
       summary.status === "processing" && (data.processing_stage === "transcribing" || data.processing_stage === "analyzing")

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Building2, CalendarDays, FileAudio, FileText, Info, Loader2, RotateCcw } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, FileAudio, FileText, Info, Loader2, PhoneCall, RotateCcw } from "lucide-react";
 
 import { EmptyState } from "@/components/app/empty-state";
 import { SyntheticBadge } from "@/components/shared/synthetic-badge";
@@ -107,7 +107,9 @@ function ReportHeader({ analysis }: { analysis: AnalysisDetail }) {
             </span>
             {analysis.sourceName && (
               <span className="inline-flex min-w-0 items-center gap-1.5">
-                {analysis.source === "recording" ? (
+                {analysis.source === "retell" ? (
+                  <PhoneCall className="size-3.5 shrink-0" aria-hidden="true" />
+                ) : analysis.source === "recording" ? (
                   <FileAudio className="size-3.5 shrink-0" aria-hidden="true" />
                 ) : (
                   <FileText className="size-3.5 shrink-0" aria-hidden="true" />
@@ -158,7 +160,8 @@ function FailedState({ analysis }: { analysis: AnalysisDetail }) {
         description={analysis.errorMessage ?? "Something went wrong. No credit was used."}
       >
         <Button asChild>
-          <Link href={`/analyses/new?from=${analysis.id}`}>
+          {/* A Retell call runs again from Calls, so the call stays linked to its report. */}
+          <Link href={analysis.source === "retell" ? "/calls?status=failed" : `/analyses/new?from=${analysis.id}`}>
             <RotateCcw data-icon="inline-start" />
             Try again
           </Link>
