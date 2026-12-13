@@ -8,7 +8,7 @@ import {
   AppCommandPalette,
   SidebarExtras,
   SidebarExtrasSkeleton,
-  navTrailing,
+  billingNavSlot,
 } from "@/components/app/app-sidebar";
 import { AppTopbar } from "@/components/app/app-topbar";
 import { isPreviewMode } from "@/lib/preview";
@@ -25,7 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <AppTopbar
           isPreview={isPreviewMode()}
-          navTrailing={navTrailing}
+          billingSlot={billingNavSlot()}
           extrasSlot={
             <Suspense fallback={<SidebarExtrasSkeleton />}>
               <SidebarExtras />

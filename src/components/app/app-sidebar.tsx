@@ -24,15 +24,17 @@ async function BillingUsage() {
   return <UsageNavBadge usage={usage} showUpgrade={shouldNudgeUpgrade(usage, isBillingConfigured())} />;
 }
 
-/** Nav-item extras for AppNav, shared by the desktop sidebar and the mobile sheet. */
-export const navTrailing = {
-  "/billing": (
+/**
+ * The Billing item's usage badge. A function, so the desktop sidebar and the
+ * mobile sheet each get their own element.
+ */
+export function billingNavSlot() {
+  return (
     <Suspense fallback={null}>
       <BillingUsage />
     </Suspense>
-  ),
-};
-
+  );
+}
 /** "Next up" (the latest brief's priorities) and the daily discovery tip, below the navigation. */
 export async function SidebarExtras() {
   const plan = await getActionPlan();
@@ -77,7 +79,7 @@ export function AppSidebar() {
       </div>
       <div className="flex flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto px-3 py-4 [scrollbar-width:thin]">
         <SearchButton />
-        <AppNav trailing={navTrailing} />
+        <AppNav billingSlot={billingNavSlot()} />
         <div className="mt-auto">
           <Suspense fallback={<SidebarExtrasSkeleton />}>
             <SidebarExtras />

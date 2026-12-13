@@ -7,9 +7,6 @@ import { Suspense } from "react";
 import { isNavItemActive, primaryNav, secondaryNav, type AppNavItem } from "@/config/app-nav";
 import { cn } from "@/lib/utils";
 
-/** Optional content shown at the right end of a nav item, keyed by its href (e.g. usage on Billing). */
-export type NavTrailing = Partial<Record<string, React.ReactNode>>;
-
 function NavLink({
   item,
   pathname,
@@ -56,7 +53,7 @@ function Section({
   items: AppNavItem[];
   pathname: string | null;
   onNavigate?: () => void;
-  trailing?: NavTrailing;
+  trailing?: Record<string, React.ReactNode>;
 }) {
   return (
     <nav aria-label={label}>
@@ -70,9 +67,14 @@ function Section({
   );
 }
 
-type NavProps = { onNavigate?: () => void; trailing?: NavTrailing };
+type NavProps = {
+  onNavigate?: () => void;
+  /** Shown at the right end of the Billing item: this month's usage (see UsageNavBadge). */
+  billingSlot?: React.ReactNode;
+};
 
-function NavLists({ pathname, onNavigate, trailing }: NavProps & { pathname: string | null }) {
+function NavLists({ pathname, onNavigate, billingSlot }: NavProps & { pathname: string | null }) {
+  const trailing = { "/billing": billingSlot };
   return (
     <div className="flex flex-col gap-5">
       <Section label="Workspace" items={primaryNav} pathname={pathname} onNavigate={onNavigate} trailing={trailing} />
