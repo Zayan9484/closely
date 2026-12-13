@@ -1,56 +1,48 @@
-import { BadgeCheck, Check, TrendingUp } from "lucide-react";
+import Image from "next/image";
 
 import { Logo } from "@/components/brand/logo";
-import { getPreviewReport } from "@/lib/data/preview-reports";
 
-const points = ["Buying signals, objections and deal risks", "A call score with coaching you can act on", "A deal brief and a drafted follow-up email"];
+import callPhoto from "../../../public/images/landing-video-call.jpg";
 
-/** The brand panel beside the auth forms (≥1024px). */
+const facts = [
+  { value: "12", label: "insight types per call" },
+  { value: "<1 min", label: "from transcript to report" },
+  { value: "100%", label: "of quotes checked" },
+];
+
+/** The photo panel beside the auth forms (≥1024px). */
 function AuthAside() {
-  const signal = getPreviewReport("cloud-migration-discovery")?.result.buying_signals[0];
-  const quote = signal?.evidence[0];
   return (
-    <aside className="relative hidden overflow-hidden bg-ink text-ink-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-      <div className="pointer-events-none absolute inset-0 bg-grid-ink mask-fade-radial" aria-hidden="true" />
-      <div className="pointer-events-none absolute -top-40 -right-40 size-[560px] rounded-full bg-brand/25 blur-[120px]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -bottom-40 -left-20 size-[420px] rounded-full bg-indigo/20 blur-[120px]" aria-hidden="true" />
-
-      <div className="relative max-w-md">
-        <p className="text-eyebrow text-brand-text">Sales call intelligence</p>
-        <h2 className="mt-4 text-headline">
-          Know what every buyer meant, and what to do next.
-        </h2>
-        <ul className="mt-8 space-y-3">
-          {points.map((p) => (
-            <li key={p} className="flex items-center gap-3 text-body text-ink-muted">
-              <span className="flex size-5 items-center justify-center rounded-full bg-brand/20 text-brand-text" aria-hidden="true">
-                <Check className="size-3" strokeWidth={3} />
-              </span>
-              {p}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {signal && quote && (
-        <div className="relative mt-12 max-w-md rounded-card border border-ink-border bg-ink-raised/80 p-5 shadow-float backdrop-blur">
-          <div className="flex items-center gap-2 text-caption">
-            <span className="flex size-6 items-center justify-center rounded-badge bg-success-subtle text-success" aria-hidden="true">
-              <TrendingUp className="size-3.5" />
-            </span>
-            <span className="text-ink-foreground">Buying signal</span>
-            <span className="ml-auto inline-flex items-center gap-1 text-ink-muted">
-              <BadgeCheck className="size-3.5 text-brand-text" aria-hidden="true" />
-              Verified quote · {quote.turn_id}
-            </span>
-          </div>
-          <p className="mt-3 text-subheading">{signal.title}</p>
-          <blockquote className="mt-3 rounded-r-control border-l-2 border-brand bg-ink/60 px-3.5 py-2.5 text-body text-ink-foreground/90">
-            &ldquo;{quote.quote}&rdquo;
-          </blockquote>
-          <p className="mt-3 text-caption text-ink-muted">Fictional example</p>
+    <aside className="relative hidden p-3 lg:sticky lg:top-0 lg:block lg:h-dvh">
+      <div className="relative h-full overflow-hidden rounded-panel bg-ink">
+        <Image
+          src={callPhoto}
+          alt="A seller on a video call with four prospects, seen over their shoulder"
+          fill
+          preload
+          placeholder="blur"
+          sizes="(min-width: 1024px) 52vw, 0px"
+          className="object-cover object-[65%_center]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/5" aria-hidden="true" />
+        <div className="absolute inset-x-0 bottom-0 p-10 text-ink-foreground xl:p-14">
+          <h2 className="max-w-lg text-headline">Every sales call, turned into a clear next step.</h2>
+          <p className="mt-3 max-w-md text-lead text-ink-foreground/80">
+            Buying signals, risks and a follow-up email, each backed by the customer&apos;s own words.
+          </p>
+          <dl className="mt-10 grid max-w-lg grid-cols-3 gap-6 border-t border-ink-foreground/15 pt-6">
+            {facts.map((f) => (
+              <div key={f.label}>
+                <dt className="sr-only">{f.label}</dt>
+                <dd>
+                  <span className="block text-metric-sm text-ink-foreground">{f.value}</span>
+                  <span className="mt-1 block text-meta text-ink-foreground/70">{f.label}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      )}
+      </div>
     </aside>
   );
 }
