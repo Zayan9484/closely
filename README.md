@@ -301,6 +301,8 @@ Invoke-WebRequest -Method Post -Uri "https://random-words.trycloudflare.com/api/
 
 (`-SkipHttpErrorCheck` needs PowerShell 7. In Windows PowerShell 5.1, drop it and read the 401 from the error.)
 
+The destination URL must end in **`/api/webhooks/paddle`**. A POST that carries a `Paddle-Signature` header but goes to any other path (for example the bare tunnel URL) gets a 404, so a wrong URL shows as failed in Paddle's log instead of "Delivered".
+
 Webhook logs appear in the `npm run dev` window, one line per event. Paddle also shows each delivery under **Events → Notifications → (destination) → Logs**. Paddle rejects signatures more than 5 seconds old, so if every event fails with 401, sync your clock: Settings → Time & language → Date & time → **Sync now**.
 
 ### Live sandbox test
