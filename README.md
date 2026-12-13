@@ -179,6 +179,7 @@ Customers who run AI voice agents on [Retell AI](https://www.retellai.com) conne
 - **Statuses** on /calls come from the linked analysis: Not analyzed, Analyzing, Analyzed (opens the report), Failed (stale `processing` rows count as failed, as in `src/lib/usage.ts`). Deleting a report sets the call back to Not analyzed.
 - **Encryption key per environment:** local and production share one database. A key saved with one `INTEGRATIONS_ENCRYPTION_KEY` can't be read with another, so a connection made locally shows "needs to be set up again" in production (disconnect and connect).
 - **CSP:** unchanged; all Retell calls are server-side.
+- **Logo:** `public/integrations/retell-mark.svg` and `retell-mark-white.svg` are Retell's official "mark only" files from their brand page (retellai.com/logos), used only to label the integration.
 
 **Ask about this call** (`src/lib/ai/ask.ts`, `src/app/actions/ask.ts`): a chat on each report.
 - **Model:** Claude Sonnet 5.5.
