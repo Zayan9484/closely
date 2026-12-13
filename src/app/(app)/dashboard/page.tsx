@@ -39,7 +39,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
   const [stats, viewer] = await Promise.all([getDashboardStats({ empty }), getViewer()]);
   const { usage } = stats;
   const remaining = Math.max(usage.limit - usage.used, 0);
-  const firstName = isPreviewMode() ? "" : viewer.name.trim().split(/\s+/)[0];
+  // Accounts without a name fall back to their email as the name; greet those without one.
+  const firstName = isPreviewMode() || viewer.name.includes("@") ? "" : viewer.name.trim().split(/\s+/)[0];
 
   return (
     <div className="space-y-8">
