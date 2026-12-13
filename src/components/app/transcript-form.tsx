@@ -190,7 +190,8 @@ export function TranscriptForm({
   }
 
   const formError = activeState.status === "error" && !pending ? activeState : null;
-  const uses = mode === "upload" ? Math.max(uploads.entries.length, 1) : 1;
+  const usableFiles = uploads.entries.filter((e) => e.status !== "error").length;
+  const uses = mode === "upload" ? Math.max(usableFiles, 1) : 1;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-8">
@@ -394,7 +395,7 @@ export function TranscriptForm({
               : `${remaining} ${remaining === 1 ? "analysis" : "analyses"} left this month · uses ${uses}`}
           </p>
           <Button type="submit" size="lg" loading={pending}>
-            {pending ? "Analyzing…" : mode === "upload" && uploads.entries.length > 1 ? `Analyze ${uploads.entries.length} files` : "Analyze"}
+            {pending ? "Analyzing…" : mode === "upload" && usableFiles > 1 ? `Analyze ${usableFiles} files` : "Analyze"}
           </Button>
         </div>
       </form>
