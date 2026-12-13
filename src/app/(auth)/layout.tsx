@@ -2,7 +2,7 @@ import Image from "next/image";
 
 import { Logo } from "@/components/brand/logo";
 
-import callPhoto from "../../../public/images/landing-video-call.jpg";
+import authPhoto from "../../../public/images/auth-professional.jpg";
 
 const facts = [
   { value: "12", label: "insight types per call" },
@@ -16,15 +16,16 @@ function AuthAside() {
     <aside className="relative hidden p-3 lg:sticky lg:top-0 lg:block lg:h-dvh">
       <div className="relative h-full overflow-hidden rounded-panel bg-ink">
         <Image
-          src={callPhoto}
-          alt="A seller on a video call with four prospects, seen over their shoulder"
+          src={authPhoto}
+          alt="A professional in a tailored navy suit buttoning his jacket on a staircase"
           fill
           preload
           placeholder="blur"
           sizes="(min-width: 1024px) 52vw, 0px"
-          className="object-cover object-[65%_center]"
+          className="object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/5" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-ink/10" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-br from-brand/20 via-transparent to-indigo/20 mix-blend-overlay" aria-hidden="true" />
         <div className="absolute inset-x-0 bottom-0 p-10 text-ink-foreground xl:p-14">
           <h2 className="max-w-lg text-headline">Every sales call, turned into a clear next step.</h2>
           <p className="mt-3 max-w-md text-lead text-ink-foreground/80">

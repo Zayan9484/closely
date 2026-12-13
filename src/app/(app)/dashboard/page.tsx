@@ -81,12 +81,13 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
           value={
             <span>
               {usage.used}
-              <span className="text-heading font-normal text-muted-foreground"> / {usage.limit}</span>
+              <span className="text-heading text-muted-foreground"> / {usage.limit}</span>
             </span>
           }
+          meter={{ value: usage.limit ? (usage.used / usage.limit) * 100 : 0, label: "Share of this month's analyses used" }}
           context={`${remaining} remaining · resets ${formatShortDate(usage.resetsAt)}`}
         >
-          <UsageBar used={usage.used} limit={usage.limit} className="mt-3" />
+          <UsageBar used={usage.used} limit={usage.limit} className="mt-4" />
         </KpiCard>
         <KpiCard
           icon={TrendingUp}
@@ -110,12 +111,13 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
               <>
                 <span>
                   {stats.avgInterest}
-                  <span className="text-heading font-normal text-muted-foreground">/100</span>
+                  <span className="text-heading text-muted-foreground">/100</span>
                 </span>
                 <InterestBadge score={stats.avgInterest} />
               </>
             )
           }
+          meter={stats.avgInterest === null ? null : { value: stats.avgInterest, label: "Average customer interest" }}
           context={stats.avgInterest === null ? "Scored 0–100 for each analysis" : "Completed analyses this month"}
         />
         <KpiCard
@@ -128,10 +130,11 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/da
             ) : (
               <span>
                 {stats.avgCallScore}
-                <span className="text-heading font-normal text-muted-foreground">/100</span>
+                <span className="text-heading text-muted-foreground">/100</span>
               </span>
             )
           }
+          meter={stats.avgCallScore === null ? null : { value: stats.avgCallScore, label: "Average call score" }}
           context={stats.avgCallScore === null ? "How well each call was run" : "Five sales skills, scored per call"}
         />
       </section>
