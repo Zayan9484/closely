@@ -187,7 +187,7 @@ export async function startTranscription(admin: Admin, row: { id: string; userId
 }
 
 const RECORDING_COLUMNS =
-  "id, user_id, created_at, title, prospect_company, deal_context, status, processing_stage, recording_path, transcription_id";
+  "id, user_id, created_at, title, prospect_company, deal_context, status, processing_stage, analysis_started_at, recording_path, transcription_id";
 
 type RecordingRow = {
   id: string;
@@ -198,6 +198,7 @@ type RecordingRow = {
   deal_context: string | null;
   status: string;
   processing_stage: string | null;
+  analysis_started_at: string | null;
   recording_path: string | null;
   transcription_id: string | null;
 };
@@ -219,17 +220,20 @@ export async function advanceTranscription(
   const { data } = await query.maybeSingle();
   const row = data as RecordingRow | null;
   if (!row) return "missing";
-  if (row.status !== "processing" || row.processing_stage !== "transcribing" || !row.transcription_id) return "done";
+  // Already claimed (analysis_started_at set) or past transcription: nothing to do.
+  if (row.status !== "processing" || row.processing_stage !== "transcribing" || row.analysis_started_at || !row.transcription_id) return "done";
 
   const t = await getTranscription(row.transcription_id);
   if (t.status === "queued" || t.status === "processing") return "pending";
 
-  // Claim: only one caller moves the row past transcription.
-  const { data: claimed } = await admin
+  // Claim: only one caller moves the row on. The row stays 'transcribing'
+  // (a transcript is required past that stage) until the transcript is
+  // saved; analysis_started_at marks it claimed and starts the stuck timer.
+  const { data: claimed, error: claimError } = await admin
     .from("analyses")
     .update(
       t.status === "completed"
-        ? { processing_stage: "analyzing", analysis_started_at: new Date().toISOString() }
+        ? { analysis_started_at: new Date().toISOString() }
         : {
             status: "failed",
             processing_stage: null,
@@ -242,7 +246,9 @@ export async function advanceTranscription(
     .eq("user_id", row.user_id)
     .eq("status", "processing")
     .eq("processing_stage", "transcribing")
+    .is("analysis_started_at", null)
     .select("id");
+  if (claimError) console.error(`[recording ${row.id}] claim failed code=${claimError.code ?? "n/a"}`);
   if (!claimed?.length) return "done";
 
   if (t.status === "error") {
@@ -269,6 +275,7 @@ export async function advanceTranscription(
     .update({
       transcript: text,
       transcript_truncated: truncated,
+      processing_stage: "analyzing",
       recording_path: null,
       ...(t.seconds ? { recording_seconds: Math.round(t.seconds) } : {}),
     })

@@ -8,7 +8,8 @@
  *   the failure, so it must not hold a credit forever. The clock starts when
  *   the agents started (analysis_started_at), or at creation for older rows.
  * - A recording still waiting for its transcript (processing_stage
- *   'transcribing') counts as failed after TRANSCRIBING_STALE_MS (45 min).
+ *   'transcribing') counts as failed after TRANSCRIBING_STALE_MS (45 min). Once
+ *   claimed for analysis (analysis_started_at set), the 5.5-minute rule applies.
  * - Deleting an analysis doesn't give the credit back: a completed analysis
  *   writes a usage event (table `usage_events`, migration 0003) that stays
  *   after the analysis is deleted.
@@ -47,7 +48,8 @@ export function monthWindow(at: Date): { start: Date; end: Date } {
 
 export function isStaleProcessing(row: UsageRow, now: Date): boolean {
   if (row.status !== "processing") return false;
-  if (row.processing_stage === "transcribing") {
+  // Still waiting for the transcript (not yet claimed for analysis).
+  if (row.processing_stage === "transcribing" && !row.analysis_started_at) {
     return now.getTime() - new Date(row.created_at).getTime() > TRANSCRIBING_STALE_MS;
   }
   const started = new Date(row.analysis_started_at ?? row.created_at).getTime();

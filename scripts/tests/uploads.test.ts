@@ -263,6 +263,9 @@ test("recordings waiting for a transcript get 45 minutes; the agents get 5.5 fro
   const analyzing = { status: "processing", processing_stage: "analyzing", created_at: ago(20 * 60 * 1000), analysis_started_at: ago(60_000) };
   assert.equal(effectiveStatus(analyzing, now), "processing");
   assert.equal(effectiveStatus({ ...analyzing, analysis_started_at: ago(PROCESSING_STALE_MS + 1000) }, now), "failed");
+  // Claimed (transcript being saved) but cut off: the 5.5-minute rule, not 45.
+  const claimed = { ...transcribing, analysis_started_at: ago(PROCESSING_STALE_MS + 1000) };
+  assert.equal(effectiveStatus(claimed, now), "failed");
 });
 
 test("the speaker-naming agent defaults to low effort and ignores the sub-agent effort", () => {
