@@ -56,16 +56,6 @@ export default function BillingPage() {
         </Alert>
       )}
 
-      {sandbox && (
-        <Alert variant="warning">
-          <Info aria-hidden="true" />
-          <AlertTitle>Test mode</AlertTitle>
-          <AlertDescription>
-            Billing runs in Paddle&apos;s sandbox. Use Paddle&apos;s test cards; no real payment is taken.
-          </AlertDescription>
-        </Alert>
-      )}
-
       <Suspense fallback={<Skeleton className="h-52 rounded-card" />}>
         <CurrentPlan />
       </Suspense>
