@@ -195,24 +195,34 @@ async function quoteChange(config: BillingConfig, state: Changeable, priceId: st
   };
 }
 
-/** The card on the latest captured payment (needs the API key's transaction.read; null without it). */
+/**
+ * The card Paddle will charge: the card on the most recent successful
+ * payment, by the payment's own time. A card change is an "authorized"
+ * zero-amount payment, possibly on an older transaction, so both statuses
+ * count and the order is by payment, not transaction. Needs the API key's
+ * transaction.read permission; null without it.
+ */
 async function cardOnFile(config: BillingConfig, subscriptionId: string): Promise<{ brand: string; last4: string } | null> {
   try {
-    const page = getPaddle(config).transactions.list({ subscriptionId: [subscriptionId], status: ["completed"], perPage: 5 });
+    const page = getPaddle(config).transactions.list({ subscriptionId: [subscriptionId], orderBy: "updated_at[DESC]", perPage: 10 });
+    let latest: { at: number; brand: string; last4: string } | null = null;
     let seen = 0;
     for await (const txn of page) {
-      const method = [...(txn.payments ?? [])]
-        .reverse()
-        .find((p) => p.status === "captured" && p.methodDetails?.card)?.methodDetails;
-      if (method?.card) return { brand: cardBrandLabel(method.card.type), last4: method.card.last4 };
-      if (++seen >= 5) break; // one page at most
+      for (const p of txn.payments ?? []) {
+        const card = p.methodDetails?.card;
+        if (!card || (p.status !== "captured" && p.status !== "authorized")) continue;
+        const at = Date.parse(p.capturedAt ?? p.createdAt);
+        if (!latest || at > latest.at) latest = { at, brand: cardBrandLabel(card.type), last4: card.last4 };
+      }
+      if (++seen >= 10) break; // one page at most
     }
+    return latest ? { brand: latest.brand, last4: latest.last4 } : null;
   } catch (error) {
     if (!(error instanceof ApiError && error.code === "forbidden")) {
       console.warn(`[billing] card lookup failed: paddle ${paddleErrorCode(error)}`);
     }
+    return null;
   }
-  return null;
 }
 
 export type PlanChangePreview =
