@@ -57,7 +57,14 @@ function authMessage(error: { code?: string; status?: number }): string {
   }
 }
 
-/** Origin of the current request, used to accept absolute same-origin `next` URLs. */
+/**
+ * Origin of the current request. Used for absolute same-origin `next` URLs
+ * and for email links: a link must come back to the site the user is on,
+ * because the PKCE code verifier cookie was set there (a link to another
+ * origin, e.g. a stale NEXT_PUBLIC_SITE_URL, can't be exchanged). Supabase
+ * only redirects to URLs in its allow-list, so a forged Host can't send the
+ * link elsewhere.
+ */
 async function requestOrigin(): Promise<string> {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
@@ -109,7 +116,7 @@ export async function signUp(_prev: AuthActionState, formData: FormData): Promis
       data: { full_name: parsed.data.name },
       // With Supabase's default template, the email link sends the user here
       // with ?code=… (PKCE); /auth/confirm exchanges it for a session.
-      emailRedirectTo: `${getSiteUrl()}/auth/confirm?next=/dashboard`,
+      emailRedirectTo: `${await requestOrigin()}/auth/confirm?next=/dashboard`,
     },
   });
   if (error && error.code !== "user_already_exists") {
@@ -129,7 +136,7 @@ export async function requestPasswordReset(_prev: AuthActionState, formData: For
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${getSiteUrl()}/auth/confirm?next=/reset-password`,
+    redirectTo: `${await requestOrigin()}/auth/confirm?next=/reset-password`,
   });
   if (error && (error.status === 429 || error.code?.startsWith("over_"))) {
     return { status: "error", message: authMessage(error) };
@@ -175,12 +182,12 @@ export async function resendLink(_prev: AuthActionState, formData: FormData): Pr
   const { error } =
     parsed.data.type === "recovery"
       ? await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-          redirectTo: `${getSiteUrl()}/auth/confirm?next=/reset-password`,
+          redirectTo: `${await requestOrigin()}/auth/confirm?next=/reset-password`,
         })
       : await supabase.auth.resend({
           type: "signup",
           email: parsed.data.email,
-          options: { emailRedirectTo: `${getSiteUrl()}/auth/confirm?next=/dashboard` },
+          options: { emailRedirectTo: `${await requestOrigin()}/auth/confirm?next=/dashboard` },
         });
   if (error && (error.status === 429 || error.code?.startsWith("over_"))) {
     return { status: "error", message: authMessage(error) };
