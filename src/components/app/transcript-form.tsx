@@ -2,7 +2,7 @@
 
 import { useActionState, useId, useState, useTransition } from "react";
 import Link from "next/link";
-import { ClipboardPaste, Upload, X } from "lucide-react";
+import { ClipboardPaste, Info, Upload, X } from "lucide-react";
 
 import {
   createAnalysis,
@@ -15,9 +15,10 @@ import { putRecording, UploadPanel, useUploadEntries } from "@/components/app/up
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label, OptionalHint } from "@/components/ui/label";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFormValidation } from "@/hooks/use-form-validation";
 import { sampleConversations, type SampleConversation } from "@/lib/samples";
 import {
@@ -263,7 +264,7 @@ export function TranscriptForm({
               </TabsTrigger>
               <TabsTrigger value="upload">
                 <Upload aria-hidden="true" />
-                {recordingsEnabled ? "Upload recordings or files" : "Upload files"}
+                Upload files
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -280,60 +281,6 @@ export function TranscriptForm({
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              id={ids.title}
-              name="title"
-              label="Conversation name"
-              optional
-              value={values.title}
-              placeholder="e.g. Acme Corp — discovery call"
-              maxLength={TITLE_MAX_CHARS + 20}
-              error={errorFor("title")}
-              onChange={(v) => change("title", v)}
-              onBlur={(v) => validation.onFieldBlur("title", v, values)}
-            />
-            <TextField
-              id={ids.prospectCompany}
-              name="prospectCompany"
-              label="Prospect company"
-              optional
-              value={values.prospectCompany}
-              placeholder="e.g. Acme Corp"
-              maxLength={COMPANY_MAX_CHARS + 20}
-              error={errorFor("prospectCompany")}
-              onChange={(v) => change("prospectCompany", v)}
-              onBlur={(v) => validation.onFieldBlur("prospectCompany", v, values)}
-            />
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor={ids.dealContext}>
-              Deal context <OptionalHint />
-            </Label>
-            <Textarea
-              id={ids.dealContext}
-              name="dealContext"
-              value={values.dealContext}
-              onChange={(e) => change("dealContext", e.target.value)}
-              onBlur={(e) => validation.onFieldBlur("dealContext", e.target.value, values)}
-              placeholder="What you sell and where the deal stands, e.g. “Managed cloud services; second call, pricing not yet discussed.”"
-              aria-invalid={errorFor("dealContext") ? true : undefined}
-              aria-describedby={`${ids.dealContext}-${errorFor("dealContext") ? "error" : "hint"}`}
-              className="min-h-20 resize-y"
-            />
-            {errorFor("dealContext") ? (
-              <p id={`${ids.dealContext}-error`} className="text-meta text-destructive-text">
-                {errorFor("dealContext")}
-              </p>
-            ) : (
-              <p id={`${ids.dealContext}-hint`} className="text-meta text-muted-foreground">
-                Used as background only, never as something the customer said. Up to{" "}
-                {DEAL_CONTEXT_MAX_CHARS.toLocaleString("en-US")} characters.
-              </p>
-            )}
-          </div>
-
           {mode === "paste" ? (
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -348,42 +295,103 @@ export function TranscriptForm({
                 value={values.transcript}
                 onChange={(e) => change("transcript", e.target.value)}
                 onBlur={(e) => validation.onFieldBlur("transcript", e.target.value, values)}
-                placeholder={"Paste your conversation here, for example:\n\nRep: What prompted you to look at this now?\nCustomer: Our current contract ends in March and…"}
+                placeholder={"Rep: What prompted you to look at this now?\nCustomer: Our current contract ends in March…"}
                 aria-invalid={errorFor("transcript") ? true : undefined}
-                aria-describedby={`${ids.transcript}-${errorFor("transcript") ? "error" : "hint"}`}
-                className="min-h-80 resize-y [field-sizing:fixed]"
+                aria-describedby={errorFor("transcript") ? `${ids.transcript}-error` : undefined}
+                className="min-h-72 resize-y [field-sizing:fixed]"
               />
-              {errorFor("transcript") ? (
+              {errorFor("transcript") && (
                 <p id={`${ids.transcript}-error`} className="text-meta text-destructive-text">
                   {errorFor("transcript")}
-                </p>
-              ) : (
-                <p id={`${ids.transcript}-hint`} className="text-meta text-muted-foreground">
-                  Include speaker labels like &ldquo;Customer:&rdquo; and &ldquo;Rep:&rdquo; for best results.
                 </p>
               )}
             </div>
           ) : (
-            <div className="grid gap-1.5">
-              <span className="text-label text-foreground">Files</span>
-              <UploadPanel
-                entries={uploads.entries}
-                onAdd={(files) => {
-                  setUploadFieldError(undefined);
-                  setServerErrorsDismissed(true);
-                  uploads.add(files);
-                }}
-                onRemove={(id) => {
-                  setUploadFieldError(undefined);
-                  uploads.remove(id);
-                }}
-                disabled={pending}
-                recordingsEnabled={recordingsEnabled}
-                limitNote={uploads.limitNote}
-                error={uploadFieldError}
+            <UploadPanel
+              entries={uploads.entries}
+              onAdd={(files) => {
+                setUploadFieldError(undefined);
+                setServerErrorsDismissed(true);
+                uploads.add(files);
+              }}
+              onRemove={(id) => {
+                setUploadFieldError(undefined);
+                uploads.remove(id);
+              }}
+              disabled={pending}
+              recordingsEnabled={recordingsEnabled}
+              limitNote={uploads.limitNote}
+              error={uploadFieldError}
+            />
+          )}
+
+          <div className="grid gap-4 border-t pt-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="text-label text-foreground">Details</h3>
+              <span className="text-meta text-muted-foreground">Optional</span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                id={ids.title}
+                name="title"
+                label={mode === "upload" && usableFiles > 1 ? "Name prefix" : "Conversation name"}
+                value={values.title}
+                placeholder={mode === "upload" ? "Uses the file name if empty" : "e.g. Discovery call"}
+                maxLength={TITLE_MAX_CHARS + 20}
+                error={errorFor("title")}
+                onChange={(v) => change("title", v)}
+                onBlur={(v) => validation.onFieldBlur("title", v, values)}
+              />
+              <TextField
+                id={ids.prospectCompany}
+                name="prospectCompany"
+                label="Prospect company"
+                value={values.prospectCompany}
+                placeholder="e.g. Acme Corp"
+                maxLength={COMPANY_MAX_CHARS + 20}
+                error={errorFor("prospectCompany")}
+                onChange={(v) => change("prospectCompany", v)}
+                onBlur={(v) => validation.onFieldBlur("prospectCompany", v, values)}
               />
             </div>
-          )}
+            <div className="grid gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor={ids.dealContext}>Deal context</Label>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="rounded-full text-muted-foreground outline-hidden hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      aria-label="About deal context"
+                    >
+                      <Info className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-64">
+                    What you sell and where the deal stands. Used as background only, never as something the customer said. Up to{" "}
+                    {DEAL_CONTEXT_MAX_CHARS.toLocaleString("en-US")} characters.
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+              <Textarea
+                id={ids.dealContext}
+                name="dealContext"
+                rows={2}
+                value={values.dealContext}
+                onChange={(e) => change("dealContext", e.target.value)}
+                onBlur={(e) => validation.onFieldBlur("dealContext", e.target.value, values)}
+                placeholder="e.g. Managed cloud services, second call"
+                aria-invalid={errorFor("dealContext") ? true : undefined}
+                aria-describedby={errorFor("dealContext") ? `${ids.dealContext}-error` : undefined}
+                className="min-h-16 resize-y"
+              />
+              {errorFor("dealContext") && (
+                <p id={`${ids.dealContext}-error`} className="text-meta text-destructive-text">
+                  {errorFor("dealContext")}
+                </p>
+              )}
+            </div>
+          </div>
         </fieldset>
 
         <div className="mt-6 -mx-6 -mb-6 flex flex-col-reverse gap-3 rounded-b-card border-t bg-muted/50 px-6 py-4 sm:-mx-7 sm:-mb-7 sm:flex-row sm:items-center sm:justify-between sm:px-7">
@@ -407,7 +415,6 @@ function TextField({
   id,
   name,
   label,
-  optional,
   value,
   placeholder,
   maxLength,
@@ -418,7 +425,6 @@ function TextField({
   id: string;
   name: string;
   label: string;
-  optional?: boolean;
   value: string;
   placeholder?: string;
   maxLength?: number;
@@ -428,9 +434,7 @@ function TextField({
 }) {
   return (
     <div className="grid content-start gap-1.5">
-      <Label htmlFor={id}>
-        {label} {optional && <OptionalHint />}
-      </Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         name={name}

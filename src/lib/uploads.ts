@@ -77,7 +77,7 @@ export function classifyFile(file: { name: string; size: number }, recordingsEna
     if (file.size > COMPRESS_MAX_BYTES) return { ok: false, error: "Recordings can be up to 1 GB. Export a compressed copy (e.g. MP3 or M4A) and try again." };
     return { ok: true, kind: "recording", contentType: AUDIO_TYPES[ext] };
   }
-  if (VIDEO_EXTENSIONS.has(ext)) return { ok: false, error: "Video files aren't supported. Upload the audio (e.g. MP3, M4A or WAV) instead." };
+  if (VIDEO_EXTENSIONS.has(ext)) return { ok: false, error: "Video isn't supported. Upload the audio file (e.g. MP3 or M4A) instead." };
   return { ok: false, error: "Unsupported file type. Use an audio recording (MP3, M4A, WAV, OGG, FLAC, AAC) or a transcript (.txt, .vtt, .srt, .docx)." };
 }
 

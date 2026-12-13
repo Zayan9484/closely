@@ -31,7 +31,7 @@ test("files are classified as recordings, transcripts or refused (video, unknown
   assert.deepEqual(classifyFile({ name: "Call.M4A", size: 10 }, true), { ok: true, kind: "recording", contentType: "audio/mp4" });
   assert.deepEqual(classifyFile({ name: "notes.vtt", size: 10 }, true), { ok: true, kind: "transcript", extension: "vtt" });
   assert.equal(classifyFile({ name: "meeting.mp4", size: 10 }, true).ok, false);
-  assert.match((classifyFile({ name: "meeting.mov", size: 10 }, true) as { error: string }).error, /Video files aren't supported/);
+  assert.match((classifyFile({ name: "meeting.mov", size: 10 }, true) as { error: string }).error, /Video isn't supported/);
   assert.equal(classifyFile({ name: "deck.pdf", size: 10 }, true).ok, false);
   assert.equal(classifyFile({ name: "empty.txt", size: 0 }, true).ok, false);
   assert.match((classifyFile({ name: "call.mp3", size: 10 }, false) as { error: string }).error, /isn't available/);

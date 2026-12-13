@@ -230,6 +230,7 @@ export function UploadPanel({
   }, [busy]);
 
   const full = entries.length >= MAX_FILES_PER_BATCH;
+  const formats = [...(recordingsEnabled ? ["MP3", "M4A", "WAV", "OGG", "FLAC", "AAC"] : []), "TXT", "VTT", "SRT", "DOCX"];
   return (
     <div className="grid gap-3">
       <label
@@ -246,23 +247,34 @@ export function UploadPanel({
           if (!disabled && !full) onAdd(Array.from(e.dataTransfer.files));
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center gap-2 rounded-card border border-dashed border-border-strong bg-muted/40 px-6 py-8 text-center transition-[background-color,border-color] duration-150 ease-out hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+          "group/drop flex cursor-pointer flex-col items-center gap-2.5 rounded-card border border-dashed border-border-strong bg-muted/40 px-6 py-8 text-center transition-[background-color,border-color] duration-150 ease-out hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
           dragging && "border-brand bg-brand-subtle",
           (disabled || full) && "pointer-events-none opacity-60",
           error && "border-destructive"
         )}
       >
-        <span className="flex size-10 items-center justify-center rounded-full bg-card shadow-xs" aria-hidden="true">
-          <Upload className="size-5 text-muted-foreground" />
+        <span className="flex size-11 items-center justify-center rounded-full bg-brand-subtle text-brand-text" aria-hidden="true">
+          <Upload className="size-5" />
         </span>
-        <span className="text-label text-foreground">
-          {full ? `${MAX_FILES_PER_BATCH} files added` : "Drop files here or click to choose"}
+        <span className="text-body text-foreground">
+          {full ? (
+            `${MAX_FILES_PER_BATCH} files added`
+          ) : (
+            <>
+              Drop {recordingsEnabled ? "recordings or transcripts" : "transcripts"} here, or{" "}
+              <span className="text-brand-text underline-offset-4 group-hover/drop:underline">browse</span>
+            </>
+          )}
         </span>
-        <span className="max-w-md text-meta text-muted-foreground">
-          {recordingsEnabled
-            ? "Audio recordings (MP3, M4A, WAV, OGG, FLAC, AAC; up to 90 minutes) or transcripts (.txt, .vtt, .srt, .docx)."
-            : "Transcripts (.txt, .vtt, .srt, .docx)."}{" "}
-          Up to {MAX_FILES_PER_BATCH} files; each becomes its own analysis.
+        <span className="flex flex-wrap justify-center gap-1.5" aria-label={`Accepted: ${formats.join(", ")}`}>
+          {formats.map((f) => (
+            <span key={f} className="rounded-badge border bg-card px-1.5 py-0.5 text-caption text-muted-foreground" aria-hidden="true">
+              {f}
+            </span>
+          ))}
+        </span>
+        <span className="text-caption text-muted-foreground">
+          Up to {MAX_FILES_PER_BATCH} files{recordingsEnabled ? " · 90 min per recording" : ""}
         </span>
         <input
           id={inputId}
